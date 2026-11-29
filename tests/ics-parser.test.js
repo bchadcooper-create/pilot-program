@@ -2812,6 +2812,19 @@ test('Invite follow ids must be real member ids', () => {
   ['', 'abc', "7e41ca46-6e00-4c54-bc3f-2e45d923fe0b'", '../x'].forEach(v => { if (re.test(v)) throw new Error('accepts ' + v); });
 });
 
+test('Crew position: unset or pilot sees FAA Medical; other roles do not', () => {
+  const r = (code) => vm.runInContext(code, ctx);
+  r("ST.user = { id: 'u1' };");
+  const cases = [[null, true], ['pilot', true], ['fa', false], ['crew', false], ['other', false]];
+  for (const [role, want] of cases) {
+    r('ST.crewRole = ' + JSON.stringify(role) + ';');
+    if (r('medicalEnabled()') !== want) throw new Error('role ' + role);
+    if (r('profileTitle()') !== (want ? 'Pilot Profile' : 'Crew Profile')) throw new Error('title ' + role);
+  }
+  if (r("cleanCrewRole('captain')") !== null || r("cleanCrewRole('fa')") !== 'fa') throw new Error('cleanCrewRole');
+  r('ST.crewRole = null;');
+});
+
 (async () => {
   for (const [name, fn] of asyncTests) {
     try { await fn(); passed++; console.log('  ✓ ' + name); }

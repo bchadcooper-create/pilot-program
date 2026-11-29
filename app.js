@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.72.0 / 20261127_06
+ * Version/build: fcf-v5.73.0 / 20261128_01
  */
 
-const FCF_VERSION = 'fcf-v5.72.0';
-const FCF_BUILD   = '20261127_06';
+const FCF_VERSION = 'fcf-v5.73.0';
+const FCF_BUILD   = '20261128_01';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -2994,7 +2994,7 @@ const BADGES = [
   // earned it keeps the stored record; it is simply no longer shown.
   { id:'all_weather',  icon:'🌍', title:'All-Weather',      desc:'Trained in 3 different environments (room, gym, or bands)', check:s => s.envsTrained >= 3 },
   { id:'early_bird',   icon:'🌅', title:'Early Bird',       desc:'Logged a workout before 6 AM, 5 times',  check:s => s.earlyBirdCount >= 5 },
-  { id:'step_streak_5',icon:'👟', title:'Five-Day Stride',  desc:'Hit your daily step goal 5 days in a row (set one in Pilot Profile)', check:s => s.bestStepStreak >= 5 },
+  { id:'step_streak_5',icon:'👟', title:'Five-Day Stride',  desc:'Hit your daily step goal 5 days in a row (set one in your profile)', check:s => s.bestStepStreak >= 5 },
   { id:'month_miles',  icon:'🏃', title:'Monthly Miles',    desc:'Hit your monthly running distance challenge', check:s => s.monthChallengeMet },
   { id:'half_run',     icon:'🏅', title:'Thirteen Point One', desc:'Logged a single run of 13.1 miles or more', check:s => s.longestRunMi >= 13.1 },
   { id:'top_gun',      icon:'🎖️', title:'Top Gun',          desc:'Hold the #1 spot on any leaderboard',    check:null, live:true },
@@ -3223,6 +3223,50 @@ function openPendingFollow() {
   crewOpenProfile(f); // renderCrew clears the key once the profile actually shows
 }
 // The choices offered. The key is what is stored; keep keys stable.
+// Crew position (Chad, Nov 28 2026: "flight attendants and other crew do
+// not need medicals, only the pilots do"). Unset counts as pilot, so a member
+// who skips the question keeps seeing everything, as before.
+const CREW_ROLES = [['pilot', 'Pilot'], ['fa', 'Flight attendant'], ['crew', 'Other airline crew'], ['other', 'Not airline crew']];
+function cleanCrewRole(v) { return CREW_ROLES.some(r => r[0] === v) ? v : null; }
+function isPilot() { return !ST.crewRole || ST.crewRole === 'pilot'; }
+function profileTitle() { return isPilot() ? 'Pilot Profile' : 'Crew Profile'; }
+function crewRoleButtonsHtml(onPick) {
+  return '<div style="display:flex;flex-wrap:wrap;gap:8px">' + CREW_ROLES.map(([k, label]) => {
+    const on = ST.crewRole === k;
+    return '<button style="padding:9px 12px;border-radius:999px;font-size:0.8125rem;cursor:pointer;border:1px solid ' + (on ? 'var(--gold)' : 'var(--border)') + ';background:' + (on ? 'rgba(201,168,76,0.12)' : 'transparent') + ';color:var(--text);font-weight:' + (on ? 700 : 400) + '" onclick="' + onPick + '(\'' + k + '\')">' + label + '</button>';
+  }).join('') + '</div>';
+}
+async function setCrewRole(k) {
+  k = cleanCrewRole(k); if (!k || !ST.user) return;
+  haptic('selection');
+  const before = ST.crewRole;
+  ST.crewRole = k;
+  try { localStorage.setItem('fcf_role_asked_' + ST.user.id, '1'); } catch (e) { /* ignore */ }
+  try {
+    const profile = (await dbGetProfile()) || {};
+    profile.crewRole = k;
+    await dbSetProfile(profile);
+  } catch (e) {
+    ST.crewRole = before;
+    showBigToast('Could not save: the connection is slow or down. Try again in a moment.', 'warn');
+  }
+  renderPage();
+}
+// One-time card on Today for members who joined before the question existed.
+function roleCardHtml() {
+  if (!ST.user || ST.crewRole || ST.heardAsk) return '';
+  try { if (localStorage.getItem('fcf_role_asked_' + ST.user.id)) return ''; } catch (e) { return ''; }
+  return '<div class="card mb12" id="roleCard"><div class="fb" style="align-items:flex-start"><div class="section-label" style="margin-top:0">ONE QUICK QUESTION</div>' +
+    '<button class="btn-ghost" style="margin-left:auto;font-size:0.75rem;color:var(--muted);padding:0" onclick="skipCrewRole()">Skip</button></div>' +
+    '<div style="font-size:0.875rem;margin-bottom:4px">What do you do?</div>' +
+    '<div style="font-size:0.75rem;color:var(--muted);margin-bottom:10px;line-height:1.5">So the app only shows what fits your job. You can change it any time in your profile.</div>' +
+    crewRoleButtonsHtml('setCrewRole') + '</div>';
+}
+function skipCrewRole() {
+  haptic('light');
+  try { localStorage.setItem('fcf_role_asked_' + ST.user.id, '1'); } catch (e) { /* ignore */ }
+  const c = document.getElementById('roleCard'); if (c) c.remove();
+}
 const HEARD_OPTIONS = [
   ['crew', 'A crew member told me'],
   ['aac', 'Airplanes and Coffee'],
@@ -5150,6 +5194,7 @@ function applyProfileToState(profile) {
   if (profile.age)                          ST.age = profile.age;
   if (profile.username)                     ST.username = profile.username;
   if (profile.homeBase)                     ST.homeBase = cleanBase(profile.homeBase);
+  ST.crewRole = cleanCrewRole(profile.crewRole);
   ST.avatarPath = cleanAvatarPath(profile.avatarPath);
   ST.scheduleOutDay = cleanScheduleOutDay(profile.scheduleOutDay);
   ST.water = cleanWaterPrefs(profile.water);
@@ -9025,6 +9070,8 @@ function localTimezoneName() {
 // this just handles the request/response plumbing and error states.
 async function callAICoach(mode, context) {
   if (!isPro()) return { error: 'pro_required' };
+  // Non-pilots: the coach writes for their own job (fcf-ai-coach systemFor).
+  if (!isPilot()) context = Object.assign({}, context, { crewRole: ST.crewRole });
   try {
     const { data: { session } } = await SB.auth.getSession();
     if (!session) return { error: 'not_signed_in' };
@@ -17725,7 +17772,7 @@ function renderProfile(p) {
       '<div style="font-size:0.8125rem;line-height:1.9">' + done(!!ST.sex && !!ST.lastWeight) + ' 1. Body metrics: sex, height, age, weight<br>' + done(!!ST.goalPicked) + ' 2. Mission objective and fitness level<br>' + done(!!ST.nutritionGoals) + ' 3. Fuel plan (optional)</div>' +
       '</div>');
   }
-  parts.push('<div class="section-label" style="margin-top:0">PILOT PROFILE</div>');
+  parts.push('<div class="section-label" style="margin-top:0">' + profileTitle().toUpperCase() + '</div>');
 
   // Account card
   parts.push('<div class="card mb12">');
@@ -17733,6 +17780,11 @@ function renderProfile(p) {
   // The manual update check moved here from the header's status label.
   parts.push('<div style="font-size:0.6875rem;color:var(--muted);margin-top:4px;cursor:pointer" onclick="checkDB();checkForAppUpdate()">'+FCF_VERSION+' · Build '+FCF_BUILD+' · <span style="text-decoration:underline">Check for update</span></div>');
   parts.push('</div>');
+
+  // Crew position: decides pilot-only sections (FAA Medical) and coach wording.
+  parts.push('<div class="card mb12"><div class="section-label" style="margin-top:0">CREW POSITION</div>' +
+    '<div style="font-size:0.75rem;color:var(--muted);margin-bottom:10px;line-height:1.5">Pilots also get the FAA Medical section. Saves when you tap.</div>' +
+    crewRoleButtonsHtml('setCrewRole') + '</div>');
 
   // Body metrics (sex, height, BMI)
   parts.push('<div class="card mb12">');
@@ -17876,7 +17928,7 @@ const MED_SEATS = [['', 'Choose your seat'], ['capt', 'Captain (Part 121, or any
 // Oct 22 2026: open to every signed-in member (owner's call). Everything on
 // the Medical page stays on the device; the server never sees it.
 function medicalEnabled() {
-  return !!ST.user;
+  return !!ST.user && isPilot(); // FAA medicals are for pilots only
 }
 
 function medicalRecord() {
@@ -18426,6 +18478,10 @@ function medFooter() {
 }
 
 function renderMedical(p) {
+  if (!isPilot()) {
+    p.innerHTML = moreBackLink() + '<div class="section-label">FAA MEDICAL</div><div class="card mb12" style="font-size:0.8125rem;color:var(--muted);line-height:1.6">The FAA Medical section is for pilots. If you fly, change your crew position in your profile and it will show up.<button class="btn btn-outline mt12" onclick="switchTab(\'profile\')">Go to ' + profileTitle() + '</button></div>';
+    return;
+  }
   const rec = medicalRecord();
   const parts = [moreBackLink()];
   if (!rec.accepted) {
@@ -21158,6 +21214,7 @@ function renderToday(p) {
   setTimeout(crewCheckGoalShares, 1500);
   parts.push('<div id="ouraTopSection">'+buildOuraTopSectionHTML(ctx)+'</div>');
   parts.push(buildSetupChecklistHTML());
+  parts.push(roleCardHtml());
   parts.push(heardCardHtml());
   parts.push(buildBodyClockHTML());
 
@@ -21418,8 +21475,8 @@ function renderNutritionGoalsSetup(p) {
   parts.push('<div class="section-label" style="margin-top:0">FUEL PLAN SETUP</div>');
 
   if (!nutritionGoalsComplete()) {
-    parts.push('<div class="alert alert-info mb12"><div class="alert-icon">📋</div><div>Targets are calculated from your sex, age, height, and weight. Still needed: <strong>' + nutritionGoalsMissing().join(', ') + '</strong>. Add ' + (nutritionGoalsMissing().length > 1 ? 'them' : 'it') + ' under Body Metrics in Pilot Profile, tap Save, and come back. Nothing here works off guessed numbers.</div></div>');
-    parts.push('<button class="btn btn-outline" onclick="switchTab(\'profile\')">Go to Pilot Profile →</button>');
+    parts.push('<div class="alert alert-info mb12"><div class="alert-icon">📋</div><div>Targets are calculated from your sex, age, height, and weight. Still needed: <strong>' + nutritionGoalsMissing().join(', ') + '</strong>. Add ' + (nutritionGoalsMissing().length > 1 ? 'them' : 'it') + ' under Body Metrics in ' + profileTitle() + ', tap Save, and come back. Nothing here works off guessed numbers.</div></div>');
+    parts.push('<button class="btn btn-outline" onclick="switchTab(\'profile\')">Go to ' + profileTitle() + ' →</button>');
     p.innerHTML = parts.join('');
     return;
   }
@@ -21738,7 +21795,7 @@ function saveQuickWater(setMode) {
   // as 35 L and read NOMINAL). `entered` is always liters here.
   if (entered < 0 || (!setMode && entered === 0)) { showBigToast('Enter an amount above zero. To lower today\'s total, use "Correct today\'s total instead".', 'warn'); return; }
   if ((!setMode && entered > 3) || (setMode && entered > 12)) {
-    const other = unitWater() === 'oz' ? '' : ' If you meant ounces, switch Water to ounces under Pilot Profile, Units.';
+    const other = unitWater() === 'oz' ? '' : ' If you meant ounces, switch Water to ounces under ' + profileTitle() + ', Units.';
     showBigToast('That is ' + (Math.round(entered * 10) / 10) + ' liters' + (setMode ? ' for the day' : ' in one drink') + ', which looks like a typo.' + other, 'warn'); return;
   }
   applyWaterChange(setMode ? entered : (ST.waterIn || 0) + entered);

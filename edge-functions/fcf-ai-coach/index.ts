@@ -146,6 +146,24 @@ const HOUSE_STYLE = `
 STYLE, NON-NEGOTIABLE: never use an em dash or en dash anywhere; use a comma, a period, or the word "and"
 instead. No "literally". Plain spoken English a tired pilot reads in five seconds.`;
 
+// Crew position (Nov 28 2026). The app sends context.crewRole only for
+// members who are not pilots; everyone else gets the prompts unchanged.
+const CREW_ROLE_NOTES: Record<string, string> = {
+  fa: 'a flight attendant',
+  crew: 'airline crew who is not a pilot, such as a dispatcher, mechanic or gate agent',
+  other: 'not airline crew',
+};
+function roleKey(context: any): string {
+  return CREW_ROLE_NOTES[context?.crewRole] ? '_cr' + context.crewRole : '';
+}
+function systemFor(mode: string, context: any): string {
+  const base = (PROMPTS as any)[mode];
+  const who = CREW_ROLE_NOTES[context?.crewRole];
+  if (!who) return base;
+  return base + '\n\nWHO THIS MEMBER IS: ' + who + ', not a pilot. Wherever these instructions say pilot, apply them to this member\'s own job and schedule. Never call them a pilot, and never mention the cockpit, flying the aircraft, or an FAA medical certificate. Field names such as pilotCondition are only labels for their readiness.' +
+    (context.crewRole === 'fa' ? ' Flight attendants spend long duty days on their feet, push carts and lift bags into overhead bins, so back, shoulder, calf and grip strength matter for them; mention that only where it fits naturally.' : '');
+}
+
 const PROMPTS = {
   weekly_summary: `You're a strength coach talking to a pilot or flight crew member for about 15 seconds, this
 is a quick verbal note, not a written report.
@@ -468,7 +486,7 @@ Deno.serve(async (req) => {
     // already been trained), not every time the user opens Today.
     let tripPlanCacheKey = null;
     if (mode === 'trip_plan') {
-      tripPlanCacheKey = `${context.tripStart}_${context.tripEnd}_${context.sessionsLoggedThisTrip ?? 0}_s5`;
+      tripPlanCacheKey = `${context.tripStart}_${context.tripEnd}_${context.sessionsLoggedThisTrip ?? 0}_s5${roleKey(context)}`;
       const { data: cached } = await supabase
         .from('user_profiles').select('profile_data').eq('user_id', user.id).maybeSingle();
       const cachedKey = cached?.profile_data?.tripPlanCacheKey;
@@ -494,7 +512,7 @@ Deno.serve(async (req) => {
     let fuelCacheKey: string | null = null;
     if (mode === 'fuel_logistics') {
       const today = localDateKeyFor(context.timezone);
-      fuelCacheKey = `${today}_${context.mealsAlreadyLoggedToday?.length ?? 0}_v${FUEL_LOGISTICS_PROMPT_VERSION}`;
+      fuelCacheKey = `${today}_${context.mealsAlreadyLoggedToday?.length ?? 0}_v${FUEL_LOGISTICS_PROMPT_VERSION}${roleKey(context)}`;
       const { data: cached } = await supabase
         .from('user_profiles').select('profile_data').eq('user_id', user.id).maybeSingle();
       const cachedKey = cached?.profile_data?.fuelLogisticsCacheKey;
@@ -600,7 +618,8 @@ Deno.serve(async (req) => {
         // The app's call can change without the score changing (the user
         // adjusts Pilot Condition by hand), and the note must follow it.
         + '_c' + (context.pilotCondition ?? 'x')
-        + '_d' + (context.betweenLegsOnDuty ? 1 : 0);
+        + '_d' + (context.betweenLegsOnDuty ? 1 : 0)
+        + roleKey(context);
       const { data: cached } = await supabase
         .from('user_profiles').select('profile_data').eq('user_id', user.id).maybeSingle();
       const cachedKey = cached?.profile_data?.fatigueCalibrationCacheKey;
@@ -635,13 +654,13 @@ Deno.serve(async (req) => {
         'anthropic-version': '2023-06-01',
       },
       body: JSON.stringify(useLegacy ? {
-        model: LEGACY_MODEL, max_tokens: textCap, system: PROMPTS[mode],
+        model: LEGACY_MODEL, max_tokens: textCap, system: systemFor(mode, context),
         messages: [{ role: 'user', content: JSON.stringify(context, null, 2) }]
       } : {
         model: ANTHROPIC_MODEL,
         max_tokens: textCap + (THINKING_HEADROOM[effort] || 1500),
         output_config: { effort },
-        system: PROMPTS[mode],
+        system: systemFor(mode, context),
         messages: [{ role: 'user', content: JSON.stringify(context, null, 2) }]
       })
     });

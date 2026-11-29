@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.73.0 / 20261128_01
+ * Version/build: fcf-v5.73.1 / 20261128_02
  */
 
-const FCF_VERSION = 'fcf-v5.73.0';
-const FCF_BUILD   = '20261128_01';
+const FCF_VERSION = 'fcf-v5.73.1';
+const FCF_BUILD   = '20261128_02';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -3261,6 +3261,36 @@ function roleCardHtml() {
     '<div style="font-size:0.875rem;margin-bottom:4px">What do you do?</div>' +
     '<div style="font-size:0.75rem;color:var(--muted);margin-bottom:10px;line-height:1.5">So the app only shows what fits your job. You can change it any time in your profile.</div>' +
     crewRoleButtonsHtml('setCrewRole') + '</div>';
+}
+// "What's new" card at the bottom of Today, once per big release (Chad,
+// Nov 28 2026: no remote push yet, so this is how members hear about new
+// features). Change WHATS_NEW to announce the next release; a new id shows it
+// again to everyone. Hidden after "Got it" or after the end date.
+const WHATS_NEW = { id: '1.2-routes-invites', until: '2027-01-15' };
+function whatsNewKey() { return 'fcf_whatsnew_' + WHATS_NEW.id + '_' + (ST.user ? ST.user.id : ''); }
+function whatsNewCardHtml() {
+  if (!ST.user || localDateStr(new Date()) > WHATS_NEW.until) return '';
+  try { if (localStorage.getItem(whatsNewKey())) return ''; } catch (e) { return ''; }
+  const native = typeof FCFBridge !== 'undefined' && !!FCFBridge.isNative;
+  const oldApp = native && !routeRecorderAvailable();
+  const row = (title, body) => '<div style="margin-bottom:12px"><div style="font-size:0.875rem;font-weight:700;margin-bottom:3px">' + title + '</div><div style="font-size:0.8125rem;color:var(--muted);line-height:1.55">' + body + '</div></div>';
+  return '<div class="card mb12" id="whatsNewCard" style="border-color:var(--gold)">' +
+    '<div class="fb" style="align-items:flex-start"><div class="section-label" style="margin-top:0">WHAT\'S NEW</div>' +
+    '<button class="btn-ghost" style="margin-left:auto;font-size:0.75rem;color:var(--muted);padding:0" onclick="dismissWhatsNew()">Got it</button></div>' +
+    row('Route maps for runs and walks', 'Time a run or walk with the stopwatch and ' + (native ? 'the app' : 'the iPhone app') + ' draws your route, even with your phone locked. Already track walks with a ring or watch? Tap Fill from Apple Health and the route comes in too. Your route stays private unless you share it with your crew.' + (oldApp ? ' <b style="color:var(--text)">Update the app in the App Store to get it.</b>' : '')) +
+    row('Invite your crew', 'Crew, then Find, then Invite crew sends a link that opens the app right on your profile. You can also find crew by call sign or email now.') +
+    '<button class="btn btn-outline" onclick="whatsNewInvite()">Invite crew</button></div>';
+}
+function dismissWhatsNew() {
+  haptic('light');
+  try { localStorage.setItem(whatsNewKey(), '1'); } catch (e) { /* ignore */ }
+  const c = document.getElementById('whatsNewCard'); if (c) c.remove();
+}
+function whatsNewInvite() {
+  dismissWhatsNew();
+  ST.ranksSeg = 'crew'; ST.crew.view = 'find';
+  if (ST.tab !== 'leaderboard') switchTab('leaderboard'); else renderPage();
+  window.scrollTo(0, 0);
 }
 function skipCrewRole() {
   haptic('light');
@@ -21409,6 +21439,7 @@ function renderToday(p) {
 
   parts.push('<button class="btn btn-outline" onclick="quickLogMeal()">🍽️ Log a meal</button>');
   parts.push(todayWisdomCardHtml());
+  parts.push(whatsNewCardHtml());
   const html = parts.join('');
   // A repaint that produces the same markup (HealthKit arriving with no
   // visible change, say) is skipped entirely: nothing to redraw, and the

@@ -2825,6 +2825,18 @@ test('Crew position: unset or pilot sees FAA Medical; other roles do not', () =>
   r('ST.crewRole = null;');
 });
 
+test('Exercise search ignores hyphens: pushups finds Push-Up first', () => {
+  const r = (code) => vm.runInContext(code, ctx);
+  for (const q of ['pushups', 'pushup', 'push ups', 'push-up', 'Pushups']) {
+    const names = r('rankedExerciseMatches(buildExerciseCatalog(), ' + JSON.stringify(q.toLowerCase()) + ', new Set(), 12).map(e => e.name)');
+    if (names[0] !== 'Push-Up') throw new Error(q + ' -> ' + names.join(', '));
+  }
+  const chin = r("rankedExerciseMatches(buildExerciseCatalog(), 'chinups', new Set(), 5).map(e => e.name)");
+  if (chin[0] !== 'Chin-Up') throw new Error('chinups -> ' + chin.join(', '));
+  if (!r("exerciseMatchesQuery('Archer Pushup', 'pushups')")) throw new Error('lost Archer Pushup');
+  if (r("exerciseMatchesQuery('Push-Up', 'hu')")) throw new Error('two letters should not match through the compact check');
+});
+
 (async () => {
   for (const [name, fn] of asyncTests) {
     try { await fn(); passed++; console.log('  ✓ ' + name); }

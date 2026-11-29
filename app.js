@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.73.1 / 20261128_02
+ * Version/build: fcf-v5.73.2 / 20261129_01
  */
 
-const FCF_VERSION = 'fcf-v5.73.1';
-const FCF_BUILD   = '20261128_02';
+const FCF_VERSION = 'fcf-v5.73.2';
+const FCF_BUILD   = '20261129_01';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -10846,6 +10846,11 @@ function exerciseMatchesQuery(canonicalName, rawQuery) {
     return words.length > 0 && words.every(w => nameLower.includes(w));
   };
   if (variants.some(v => nameLower.includes(v) || wordsMatch(v))) return true;
+  // Nov 29 2026: "Pushups" did not find "Push-Up" because of the hyphen.
+  // Compare again with spaces and hyphens removed, so pushup, push up and
+  // push-up all find each other (same for pull-up, chin-up, sit-up).
+  const nameCompact = compactExName(canonicalName);
+  if (variants.some(v => { const c = compactExName(v); return c.length >= 3 && nameCompact.includes(c); })) return true;
 
   return Object.entries(EXERCISE_SYNONYMS).some(([syn, canon]) =>
     canon === canonicalName && variants.some(v => syn.includes(v))
@@ -11152,10 +11157,14 @@ function edRemoveExercise(exId) {
 // Ramp-Up", "Farmer Carry" via synonym, etc.) and get cut off by the limit
 // entirely, even though the search itself was matching correctly. Lower
 // number = more relevant = shown first.
+function compactExName(s) { return String(s || '').toLowerCase().replace(/[\s\-]+/g, ''); }
 function exerciseSearchRank(name, query) {
   const n = (name||'').toLowerCase();
   const q = (query||'').toLowerCase().trim();
   if (n === q) return 0;               // exact match
+  // "pushups" or "push ups" typed, "Push-Up" in the catalog: still an exact match.
+  const nc = compactExName(n);
+  if (expandSearchQuery(q).some(v => compactExName(v) === nc)) return 0;
   if (n.startsWith(q)) return 1;       // name starts with what was typed
   const words = n.split(/[\s\/\-\(\)]+/).filter(Boolean);
   if (words.includes(q)) return 2;     // a whole word in the name matches

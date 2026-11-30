@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.73.2 / 20261129_01
+ * Version/build: fcf-v5.73.3 / 20261129_02
  */
 
-const FCF_VERSION = 'fcf-v5.73.2';
-const FCF_BUILD   = '20261129_01';
+const FCF_VERSION = 'fcf-v5.73.3';
+const FCF_BUILD   = '20261129_02';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -5115,6 +5115,13 @@ function renderPage() {
     return;
   }
 
+  // Owner, Nov 29 2026: "This page drew three times when I opened it."
+  // Trends was blanked here on every renderPage(), and opening the app
+  // fires several (boot, Apple Health, Calendar), so the screen went
+  // blank and rebuilt three times. When Trends is already on screen it is
+  // now rebuilt off-screen and only swapped in if something changed; see
+  // renderTrendsOnce.
+  if (ST.tab === 'trends') return renderTrendsOnce(p);
   if (ST.tab === 'flight' && typingInSetBox()) { holdFlightRender(); return; } // see typingInSetBox
   p.innerHTML = '';
   if (ST.tab === 'preflight') {
@@ -5125,7 +5132,7 @@ function renderPage() {
     });
   }
   else if (ST.tab === 'flight')      renderFlight(p);
-  else if (ST.tab === 'trends')      return renderTrends(p);
+  else if (ST.tab === 'trends')      return renderTrendsOnce(p);
   else if (ST.tab === 'wisdom')      renderWisdom(p);
   else if (ST.tab === 'profile')     renderProfile(p);
   else if (ST.tab === 'leaderboard') renderLeaderboard(p);
@@ -15953,8 +15960,21 @@ function toggleTrendsSection(key) {
   if (key === 'cal') { scrollCalendarToToday(); scrollMedStripToToday(); }
   if (key === 'body' || key === 'oura') setTimeout(() => loadAndDrawCharts(), 30);
 }
+// One Trends build at a time: a request that arrives while one is running
+// is folded into a single rebuild after it. The page is blanked only when
+// Trends is not already showing (so the tap still gives instant feedback).
+let _trendsBuilding = false, _trendsAgain = false, _lastTrendsHtml = '';
+async function renderTrendsOnce(p) {
+  if (_trendsBuilding) { _trendsAgain = true; return; }
+  _trendsBuilding = true;
+  try {
+    if (!p.querySelector('#trendsShown')) { p.innerHTML = ''; _lastTrendsHtml = ''; }
+    do { _trendsAgain = false; await renderTrends(p); } while (_trendsAgain && ST.tab === 'trends');
+  } finally { _trendsBuilding = false; }
+}
+
 async function renderTrends(p) {
-  const parts = [];
+  const parts = ['<div id="trendsShown" hidden></div>'];
   const tOpen = trendsOpenState();
   const sec = (key, title, sub, body) => parts.push(trendsSectionHtml(key, title, sub, body, tOpen));
   let buf = [];
@@ -16074,9 +16094,18 @@ async function renderTrends(p) {
   buf = parts.splice(ouraStart);
   sec('oura', 'Oura ring', 'Readiness, sleep and HRV over time', buf.join(''));
   // Photo progress at bottom of Trends — wrapped in id div for DOM patching
-  sec('photos', 'Progress photos', (ST.photoTimeline || []).length ? (ST.photoTimeline || []).length + ' saved' : 'Add a photo to track changes', '<div id="photo-timeline-section">' + buildPhotoTimelineHTML() + '</div>');
+  // The photo links are signed and change on every load, so they are left
+  // out of the "did anything change" comparison below and filled in after.
+  sec('photos', 'Progress photos', (ST.photoTimeline || []).length ? (ST.photoTimeline || []).length + ' saved' : 'Add a photo to track changes', '<div id="photo-timeline-section">@@FCF_PHOTOS@@</div>');
 
-  p.innerHTML = parts.join('');
+  // The member may have left Trends while the data above was loading.
+  if (ST.tab !== 'trends') return;
+  const html = parts.join('');
+  // Same content already on screen: leave it alone (no blank, no redrawn
+  // charts, no coach card flashing back to its loading state).
+  if (html === _lastTrendsHtml && p.querySelector('#trendsShown')) return;
+  _lastTrendsHtml = html;
+  p.innerHTML = html.replace('@@FCF_PHOTOS@@', () => buildPhotoTimelineHTML());
   scrollCalendarToToday();
   scrollMedStripToToday();
   setTimeout(() => loadAndDrawCharts(), 50);

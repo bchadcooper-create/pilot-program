@@ -21,7 +21,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 const SB = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
 const TOKEN = Deno.env.get('MAILTRAP_API_TOKEN');
 const REPLY_TO = Deno.env.get('ADMIN_NOTIFY_EMAIL');
-const FROM = { email: 'chad@flightcrew.fit', name: 'Chad Cooper' };
+const FROM = { email: 'chad@flightcrew.fit', name: 'CA Coop' };
 const SELF = 'https://dnxkydxbyihgsictbzjz.supabase.co/functions/v1/fcf-announce';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

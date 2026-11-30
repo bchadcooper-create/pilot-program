@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.73.3 / 20261129_02
+ * Version/build: fcf-v5.73.4 / 20261130_01
  */
 
-const FCF_VERSION = 'fcf-v5.73.3';
-const FCF_BUILD   = '20261129_02';
+const FCF_VERSION = 'fcf-v5.73.4';
+const FCF_BUILD   = '20261130_01';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -5292,8 +5292,14 @@ function applyProfileToState(profile) {
 // (an overnight gap that ends back at base is home rest, not a hotel).
 function inferCurrentLayover(events) {
   const status = getCurrentScheduleStatus(events);
-  if (status && (status.type === 'layover' || status.type === 'rest')) {
+  if (status && status.type === 'layover') {
     return { airport: status.airport || status.location || '' };
+  }
+  // A "rest" block only means a hotel when it names a place away from home.
+  if (status && status.type === 'rest') {
+    const where = String(status.airport || status.location || '').trim().toUpperCase();
+    const base = String(ST.homeBase || '').trim().toUpperCase();
+    if (where && where !== base) return { airport: where };
   }
   if (status && status.type === 'flight') return null;
   const now = Date.now();
@@ -5347,7 +5353,9 @@ function applyScheduleEnvironmentSuggestion() {
   // duty-free day: with a flight or a trip on today, leave the gym alone.
   const d0 = new Date(); d0.setHours(0, 0, 0, 0); const d1 = d0.getTime() + 86400000;
   const dutyToday = !!tb || events.some(e => e && e.type === 'flight' && new Date(e.start).getTime() < d1 && new Date(e.end).getTime() > d0.getTime());
-  if (status?.type === 'dutyfree' && !dutyToday) {
+  const nowMs = Date.now();
+  const dutyFreeNow = status?.type === 'dutyfree' || events.some(e => e && e.type === 'dutyfree' && new Date(e.start).getTime() <= nowMs && new Date(e.end).getTime() >= nowMs);
+  if (dutyFreeNow && !dutyToday) {
     ST.env = 'comm';
     ST.scheduleEnvNote = '📅 Duty-free day today: set to Commercial Gym.';
   }
@@ -6743,7 +6751,16 @@ function fixLayoverTimes(events) {
   });
 }
 // Everything done to calendar events before the app uses them.
-function normalizeCalendarEvents(events) { return fixLayoverTimes(tagTripBlocks(events)); }
+// Owner, Nov 30 2026: "I'm on a duty free day today and it's defaulting to
+// hotel gym. Yesterday too." The AI calendar sorter has no duty-free type,
+// so it filed MobileCCI's "Duty free period" blocks as "rest", and a rest
+// block covering right now was read as a layover. The title is exact, so
+// it is tagged here before anything else looks at it.
+const DUTY_FREE_TITLE = /^\s*duty[\s-]?free(\s+(period|day))?\s*$/i;
+function tagDutyFree(events) {
+  return (events || []).map(e => (e && e.type !== 'dutyfree' && DUTY_FREE_TITLE.test(e.title || e.summary || '')) ? { ...e, type: 'dutyfree' } : e);
+}
+function normalizeCalendarEvents(events) { return fixLayoverTimes(tagTripBlocks(tagDutyFree(events))); }
 function tagTripBlocks(events) {
   return (events || []).map(e => (e && e.type !== 'trip' && isTripBlock(e)) ? Object.assign({}, e, { type: 'trip', confidence: e.confidence || 0.9 }) : e);
 }

@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.74.6 / 20261130_08
+ * Version/build: fcf-v5.74.7 / 20261130_09
  */
 
-const FCF_VERSION = 'fcf-v5.74.6';
-const FCF_BUILD   = '20261130_08';
+const FCF_VERSION = 'fcf-v5.74.7';
+const FCF_BUILD   = '20261130_09';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -22189,8 +22189,8 @@ function plannerEntryCardHtml(from) {
   const sub = ST.plannerJob ? 'Building your week now…' : plan ? 'This week is planned. Open it for today\'s meals and the prep list.' : 'Meals laid over your trips: what to prep, what to carry, what to buy.';
   return '<div class="card mb12" style="cursor:pointer;border:1.5px solid var(--gold);background:linear-gradient(135deg,rgba(201,168,76,0.16),rgba(201,168,76,0.04));box-shadow:0 4px 16px rgba(201,168,76,0.18)" onclick="ST.plannerFrom=\'' + (from || 'nutrition') + '\';switchTab(\'planner\')">' +
     '<div class="fb"><div style="display:flex;gap:12px;align-items:center;min-width:0"><div style="font-size:1.5rem">🗓️</div><div style="min-width:0">' +
-    '<div style="display:flex;align-items:center;gap:8px"><span style="font-size:0.9375rem;font-weight:700">Weekly Meal Planner</span><span style="font-family:var(--mono);font-size:0.5625rem;letter-spacing:.12em;padding:2px 6px;border-radius:4px;background:var(--gold);color:#1a1a1a">NEW</span></div>' +
-    '<div style="font-size:0.75rem;color:var(--muted);margin-top:3px;line-height:1.45">' + sub + '</div></div></div>' +
+    '<div style="display:flex;align-items:center;gap:8px"><span style="font-size:0.9375rem;font-weight:700">Weekly Meal Planner</span><span style="font-family:var(--mono);font-size:0.5625rem;letter-spacing:.12em;padding:3px 7px;border-radius:4px;background:var(--text);color:var(--bg);font-weight:700">NEW</span></div>' +
+    '<div style="font-size:0.75rem;color:var(--text);opacity:.8;margin-top:3px;line-height:1.45">' + sub + '</div></div></div>' +
     '<span style="color:var(--gold);font-size:1.25rem;padding-left:8px">›</span></div></div>';
 }
 

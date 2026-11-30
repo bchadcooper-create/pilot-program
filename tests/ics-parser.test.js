@@ -2933,6 +2933,19 @@ test('Meal planner: schedule becomes day kinds and meal slots that respect duty,
   if (out.block[0][2] !== true || out.block[2][2] !== false) throw new Error('block cooler ' + JSON.stringify(out.block));
   if (out.block.some(b => b[3])) throw new Error('block should report timesKnown=false');
   if (out.cap < 2) throw new Error('prepped capacity ' + out.cap);
+  // Company crew meals become a source only on duty, in flight or at the gate, never at home or the hotel
+  const crew = r(`(() => {
+    const L = (d, h, m) => new Date(2026, 11, d, h, m || 0).toISOString();
+    const ev = [
+      { title: 'AA1 PHX-ORD', type: 'flight', origin: 'PHX', destination: 'ORD', start: L(8, 9, 0), end: L(8, 13, 30) },
+      { title: 'AA2 ORD-PHX', type: 'flight', origin: 'ORD', destination: 'PHX', start: L(8, 15, 0), end: L(8, 19, 30) },
+    ];
+    const w = plannerBuildWeek(ev, '2026-12-08', { mealsPerDay: 4, companyFood: 'each_leg', coolerBag: true }, { calories: 2200, protein: 170, weightLb: 190 }, 'PHX', 2);
+    return w.map(d => d.slots.map(s => [s.id, s.where, s.allow[0]]));
+  })()`);
+  const lunchCrew = crew[0].find(s => s[0] === 'lunch');
+  if (!lunchCrew || lunchCrew[2] !== 'crew') throw new Error('crew meal not offered for the ORD gap ' + JSON.stringify(crew[0]));
+  if (crew[0].some(s => s[1] === 'home' && s[2] === 'crew') || crew[1].some(s => s[2] === 'crew')) throw new Error('crew meal leaked to home or a day off ' + JSON.stringify(crew));
 });
 
 (async () => {

@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.74.0 / 20261130_02
+ * Version/build: fcf-v5.74.1 / 20261130_03
  */
 
-const FCF_VERSION = 'fcf-v5.74.0';
-const FCF_BUILD   = '20261130_02';
+const FCF_VERSION = 'fcf-v5.74.1';
+const FCF_BUILD   = '20261130_03';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -21756,9 +21756,11 @@ const PLANNER_OWNER_IDS = ['7e41ca46-6e00-4c54-bc3f-2e45d923fe0b'];
 function mealPlannerEnabled() { return !!(ST.user && isPro() && PLANNER_OWNER_IDS.includes(ST.user.id)); }
 
 const PLANNER_DEFAULT_PREFS = {
-  diet: 'omnivore', avoid: '', likes: '', mealsPerDay: 4, prepStyle: 'cook', store: 'costco',
-  hotelFridge: true, hotelMicrowave: true, coolerBag: true, prepHours: 2, budget: 'normal', bringMeals: 'auto', notes: '',
+  diet: 'omnivore', restrictions: [], avoid: '', likes: '', mealsPerDay: 4, prepStyle: 'cook', store: 'costco',
+  hotelFridge: true, hotelMicrowave: true, coolerBag: true, prepHours: 2, budget: 'normal', weeklyBudget: '', bringMeals: 'auto', notes: '',
+  companyFood: 'none', companyFoodNote: '', screening: 'crew', proteinPowder: true,
 };
+const PLANNER_COMPANY_FOOD = { none: 'None', one: 'One crew meal per duty day', each_leg: 'A crew meal on most legs', card: 'Company card or per diem for food', perdiem: 'Per diem only' };
 function plannerPrefs() { return Object.assign({}, PLANNER_DEFAULT_PREFS, ST.mealPlanPrefs || {}); }
 
 // ── Schedule → day context ───────────────────────────────────────────────────
@@ -21883,13 +21885,18 @@ function plannerBuildDay(ctx, prefs, targets, nextCtx) {
     if (ctx.legs.some(l => min >= l.depMin && min <= l.arrMin)) return 'aircraft';
     return ctx.timesKnown ? 'terminal' : (ctx.tripDay > 1 || !wokeHome ? 'hotel' : 'home');
   };
+  const crewFood = ctx.duty && (prefs.companyFood === 'one' || prefs.companyFood === 'each_leg');
   const add = (id, label, min, share, opts) => {
     min = Math.round(min);
     const where = (opts && opts.where) || place(min);
     const isSnack = /snack/i.test(label);
+    let allow = plannerAllow(where, coolerOk);
+    // Company-provided crew meals: an extra source on duty, in the air or at
+    // the gate (the member still may pack their own; the plan says which).
+    if (crewFood && !isSnack && (where === 'aircraft' || where === 'terminal')) allow = ['crew'].concat(allow);
     slots.push({
       id, label, time: pHHMM((min % 1440) * 60000 + plannerDayBounds(ctx.date).start), minuteOfDay: min, where,
-      allow: plannerAllow(where, coolerOk),
+      allow,
       kcalTarget: Math.round((targets.calories || 2200) * share), proteinTarget: isSnack ? 15 : mainProtein,
       light: !!(opts && opts.light), context: (opts && opts.context) || '',
     });
@@ -22061,7 +22068,7 @@ async function logPlannedMeal(di, slotId) {
 }
 
 // ── Rendering ────────────────────────────────────────────────────────────────
-const PLANNER_SOURCE_LABEL = { prepped: 'PREPPED · COOLER', shelf: 'PREPPED · SHELF', hotel: 'HOTEL', terminal: 'TERMINAL', restaurant: 'RESTAURANT', home: 'HOME KITCHEN', skip: 'SKIP' };
+const PLANNER_SOURCE_LABEL = { prepped: 'PREPPED · COOLER', shelf: 'PREPPED · SHELF', hotel: 'HOTEL', terminal: 'TERMINAL', restaurant: 'RESTAURANT', home: 'HOME KITCHEN', crew: 'CREW MEAL', skip: 'SKIP' };
 const PLANNER_KIND_ICON = { home: '🏠', dutyfree: '🏠', turn: '✈️', report: '🛫', away: '🏨', return: '🛬' };
 function plannerWeekday(dateStr) { const { noon } = plannerDayBounds(dateStr); return new Date(noon).toLocaleDateString('en-US', { weekday: 'short' }); }
 function plannerMonthDay(dateStr) { const { noon } = plannerDayBounds(dateStr); return new Date(noon).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); }
@@ -22102,18 +22109,22 @@ function plannerIntakeHtml() {
   const t = plannerTargets();
   const parts = ['<div class="section-label" style="margin-top:0">MEAL PLANNER SETUP</div>'];
   if (!t) parts.push('<div class="alert alert-info mb12"><div class="alert-icon">📋</div><div>The planner builds from your Fuel Plan targets (calories and protein). Set those first.</div></div><button class="btn btn-gold mb12" onclick="switchTab(\'fuelplan\')">Set Up Fuel Plan →</button>');
-  else parts.push('<div class="card mb12"><div style="font-size:0.75rem;color:var(--muted);line-height:1.6">Building from your Fuel Plan: <strong style="color:var(--text)">' + t.calories.toLocaleString() + ' cal</strong>, <strong style="color:var(--text)">' + t.protein + ' g protein</strong> a day' + (t.weightLb ? ', about ' + Math.round(0.4 * t.weightLb / 2.2046) + ' g protein per main meal' : '') + '. <span style="text-decoration:underline;cursor:pointer" onclick="switchTab(\'fuelplan\')">Adjust</span></div></div>');
+  else parts.push('<div class="card mb12"><div style="font-size:0.75rem;color:var(--muted);line-height:1.6">Building from your Fuel Plan: <strong style="color:var(--text)">' + t.calories.toLocaleString() + ' cal</strong>, <strong style="color:var(--text)">' + t.protein + ' g protein</strong> a day' + ', about ' + Math.round(Math.max(t.weightLb ? 0.4 * t.weightLb / 2.2046 : 0, (t.protein - 15 * (Math.min(5, Math.max(3, Number(d.mealsPerDay) || 4)) - 3)) / 3)) + ' g protein per main meal' + '. <span style="text-decoration:underline;cursor:pointer" onclick="switchTab(\'fuelplan\')">Adjust</span></div></div>');
   const pick = (key, opts) => '<div style="display:flex;flex-wrap:wrap;gap:6px">' + opts.map(([val, label]) => '<button type="button" class="chip' + (String(d[key]) === String(val) ? ' chip-on' : '') + '" style="padding:7px 11px;border-radius:999px;border:1px solid ' + (String(d[key]) === String(val) ? 'var(--gold)' : 'var(--border)') + ';background:' + (String(d[key]) === String(val) ? 'rgba(201,168,76,0.12)' : 'transparent') + ';color:' + (String(d[key]) === String(val) ? 'var(--gold)' : 'var(--text)') + ';font-size:0.75rem" onclick="ST.plannerDraft.' + key + '=' + (typeof val === 'string' ? '\'' + val + '\'' : val) + ';renderPage()">' + label + '</button>').join('') + '</div>';
   const toggle = (key, label, sub) => '<div class="fb" style="padding:10px 0;border-bottom:1px solid var(--border)"><div><div style="font-size:0.8125rem">' + label + '</div>' + (sub ? '<div style="font-size:0.6875rem;color:var(--muted)">' + sub + '</div>' : '') + '</div><label class="switch"><input type="checkbox" ' + (d[key] ? 'checked' : '') + ' onchange="ST.plannerDraft.' + key + '=this.checked"><span class="slider"></span></label></div>';
   const q = (title, body, hint) => '<div class="card mb12"><div style="font-size:0.8125rem;font-weight:600;margin-bottom:8px">' + title + '</div>' + body + (hint ? '<div style="font-size:0.6875rem;color:var(--muted);margin-top:8px;line-height:1.5">' + hint + '</div>' : '') + '</div>';
-  parts.push(q('How do you eat?', pick('diet', [['omnivore', 'Everything'], ['pescatarian', 'Pescatarian'], ['vegetarian', 'Vegetarian'], ['vegan', 'Vegan']])));
+  if (t) parts.push('<div class="card mb12" style="padding:10px 14px"><div style="font-size:0.75rem;color:var(--muted)">Goal from your Fuel Plan: <strong style="color:var(--text)">' + ({ lose: 'lose weight', cut: 'lose weight', maintain: 'maintain', gain: 'gain muscle', bulk: 'gain muscle', recomp: 'recomposition' }[t.mode] || crewEsc(t.mode || 'maintain')) + '</strong>. The planner builds every day to those numbers; change the goal in Fuel Plan, not here.</div></div>');
+  const multi = (key, opts) => '<div style="display:flex;flex-wrap:wrap;gap:6px">' + opts.map(([val, label]) => { const on = (d[key] || []).includes(val); return '<button type="button" style="padding:7px 11px;border-radius:999px;border:1px solid ' + (on ? 'var(--gold)' : 'var(--border)') + ';background:' + (on ? 'rgba(201,168,76,0.12)' : 'transparent') + ';color:' + (on ? 'var(--gold)' : 'var(--text)') + ';font-size:0.75rem" onclick="(function(){const a=ST.plannerDraft.' + key + '=ST.plannerDraft.' + key + '||[];const i=a.indexOf(\'' + val + '\');if(i>=0)a.splice(i,1);else a.push(\'' + val + '\');renderPage()})()">' + label + '</button>'; }).join('') + '</div>';
+  parts.push(q('How do you eat?', pick('diet', [['omnivore', 'Everything'], ['pescatarian', 'Pescatarian'], ['vegetarian', 'Vegetarian'], ['vegan', 'Vegan']]) + '<div style="font-size:0.6875rem;color:var(--muted);margin:10px 0 6px">Also keep it:</div>' + multi('restrictions', [['halal', 'Halal'], ['kosher', 'Kosher'], ['gluten-free', 'Gluten-free'], ['dairy-free', 'Dairy-free'], ['nut-free', 'Nut-free'], ['low-sodium', 'Low sodium'], ['low-carb', 'Lower carb']]), 'Religious and personal rules are followed exactly, down to the sides and snacks.'));
+  parts.push(q('Does the company feed you?', pick('companyFood', Object.entries(PLANNER_COMPANY_FOOD)) + '<input type="text" style="margin-top:8px" placeholder="Details: which legs, what is usually in it, how much the card covers" value="' + crewEsc(d.companyFoodNote) + '" oninput="ST.plannerDraft.companyFoodNote=this.value">', 'Crew meals become a source for in-flight slots: the plan says when to eat the crew meal, what to skip in it, and when to pack instead. A company card or per diem means bought meals are budget-free; you can still pack.'));
+  parts.push(q('Security screening', pick('screening', [['crew', 'Crew portal in uniform (KCM/CMAP)'], ['standard', 'Standard passenger screening']]), 'In uniform through the crew portal the 3.4 oz liquids rule does not apply. Pulled for random screening or out of uniform, passenger rules apply, so the plan still warns on yogurt, hummus, soups and chili.'));
   parts.push(q('Anything to avoid?', '<input type="text" placeholder="Allergies, intolerances, foods you will not eat" value="' + crewEsc(d.avoid) + '" oninput="ST.plannerDraft.avoid=this.value">', 'Taken literally: nothing on this list is placed anywhere in the week.'));
   parts.push(q('Foods you like', '<input type="text" placeholder="Chicken, rice bowls, Greek yogurt, tacos…" value="' + crewEsc(d.likes) + '" oninput="ST.plannerDraft.likes=this.value">', 'The plan leans on these.'));
-  parts.push(q('Meals a day', pick('mealsPerDay', [[3, '3'], [4, '4 (3 + snack)'], [5, '5 (3 + 2 snacks)']]), 'Protein is spread across all of them; four or more meals makes the per-meal target easier to hit.'));
+  parts.push(q('Meals a day', pick('mealsPerDay', [[3, '3'], [4, '4 (3 + snack)'], [5, '5 (3 + 2 snacks)']]) + toggle('proteinPowder', 'I travel with protein powder', 'Shakes become a fallback for any slot where food is hard to get, and the protein target per meal counts them.'), 'Protein is spread across all of them; four or more meals makes the per-meal target easier to hit.'));
   parts.push(q('How much do you want to cook?', pick('prepStyle', [['cook', 'Batch cook'], ['assemble', 'Assemble, no cooking'], ['buy', 'Mostly buy']]) + '<div style="height:10px"></div>' + pick('prepHours', [[1, 'About 1 hour a week'], [2, '2 hours'], [3, '3 hours or more']])));
   parts.push(q('Where do you shop?', pick('store', [['costco', 'Costco'], ['walmart', 'Walmart'], ['grocery', 'Any grocery store']]), 'The shopping list names items for that store where it helps.'));
   parts.push(q('On the road', toggle('coolerBag', 'I carry an insulated lunch bag with ice packs', 'Needed for any cold prepped food on day 1 of a trip.') + toggle('hotelFridge', 'My layover hotels usually have a fridge', 'Lets cold prepped food carry into day 2.') + toggle('hotelMicrowave', 'Usually a microwave too', 'Hot meals at the hotel; otherwise everything prepped eats cold.')));
-  parts.push(q('Budget', pick('budget', [['tight', 'Tight'], ['normal', 'Normal'], ['flexible', 'Flexible']])));
+  parts.push(q('Budget: money and time', pick('budget', [['tight', 'Tight'], ['normal', 'Normal'], ['flexible', 'Flexible']]) + '<div class="fb" style="gap:8px;margin-top:10px"><span style="font-size:0.75rem;color:var(--muted);white-space:nowrap">Groceries per week, about $</span><input type="number" inputmode="numeric" min="0" step="10" placeholder="optional" value="' + crewEsc(d.weeklyBudget) + '" oninput="ST.plannerDraft.weeklyBudget=this.value" style="max-width:120px"></div>', 'Prep time is the "how much do you want to cook" answer above. The dollar figure steers the shopping list toward bulk proteins, beans, eggs, oats and frozen vegetables when it is tight; the list shows what it assumes.'));
   parts.push(q('Anything else the planner should know?', '<input type="text" placeholder="Early reports wreck my appetite, I hate cold chicken, crew meals on some legs…" value="' + crewEsc(d.notes) + '" oninput="ST.plannerDraft.notes=this.value">'));
   parts.push('<button class="btn btn-gold" ' + (t ? '' : 'disabled') + ' onclick="savePlannerPrefs(ST.plannerDraft).then(()=>{ST.plannerDraft=null;generateMealPlan()})">Build this week\'s plan</button>');
   if (ST.mealPlan) parts.push('<button class="btn-ghost mt8" style="display:block;width:100%;text-align:center" onclick="savePlannerPrefs(ST.plannerDraft).then(()=>{ST.plannerDraft=null;ST.plannerView=\'week\';renderPage()})">Save answers without rebuilding</button>');
@@ -22163,7 +22174,9 @@ function plannerMealCardHtml(di, d, s) {
     const st = [];
     if (m.storage.keepCold) st.push('keep cold'); else st.push('shelf stable');
     if (m.storage.reheat === 'microwave') st.push('microwave'); else if (m.storage.reheat === 'hot-water') st.push('hot water');
-    if (m.storage.tsa === 'gel-limit') st.push('TSA: 3.4 oz limit'); else if (m.storage.tsa === 'frozen-only') st.push('TSA: carry on only frozen solid');
+    const crewScreen = plannerPrefs().screening === 'crew';
+    if (m.storage.tsa === 'gel-limit') st.push(crewScreen ? 'liquid/gel: fine in uniform through the crew portal, 3.4 oz rule if sent to the standard lane' : 'TSA: 3.4 oz limit');
+    else if (m.storage.tsa === 'frozen-only') st.push(crewScreen ? 'liquid to TSA: fine in uniform through the crew portal, standard lane needs it frozen solid' : 'TSA: carry on only frozen solid');
     parts.push('<div style="font-size:0.625rem;color:var(--muted);margin-top:6px">' + st.join(' · ') + (m.storage.note ? ' · ' + crewEsc(m.storage.note) : '') + '</div>');
   }
   if (flags.length) parts.push('<div style="font-size:0.6875rem;color:var(--amber);margin-top:6px">⚠ ' + flags.join('; ') + '</div>');
@@ -22209,7 +22222,7 @@ function plannerPrepHtml() {
     parts.push('</div>');
   });
   if ((prep.packing || []).length) parts.push('<div class="section-label">PACKING</div><div class="card mb12"><ul style="font-size:0.75rem;line-height:1.65;margin:0;padding-left:18px">' + prep.packing.map(x => '<li>' + crewEsc(x) + '</li>').join('') + '</ul></div>');
-  parts.push('<div class="section-label">FOOD SAFETY ON THE ROAD</div><div class="card mb12"><ul style="font-size:0.75rem;line-height:1.65;margin:0;padding-left:18px"><li>Cold food stays at 40 F or below. Two hours is the limit in the 40 to 140 F zone, one hour when it is above 90 F outside.</li><li>Pack straight from the fridge or freezer into the insulated bag with frozen ice packs; a frozen meal is its own ice pack. A full bag stays cold longer than a half-empty one.</li><li>Cooked leftovers: 3 to 4 days in the fridge, 3 to 4 months frozen. Hard-boiled eggs in the shell: 1 week.</li><li>TSA: solids fly. Yogurt, hummus, nut butter, soups and chili over 3.4 oz go in a checked bag, or are bought after security. Ice packs must be frozen solid at the checkpoint.</li><li>Hotel: into the fridge within 2 hours of arriving. Microwave to steaming hot (165 F).</li></ul></div>');
+  parts.push('<div class="section-label">FOOD SAFETY ON THE ROAD</div><div class="card mb12"><ul style="font-size:0.75rem;line-height:1.65;margin:0;padding-left:18px"><li>Cold food stays at 40 F or below. Two hours is the limit in the 40 to 140 F zone, one hour when it is above 90 F outside.</li><li>Pack straight from the fridge or freezer into the insulated bag with frozen ice packs; a frozen meal is its own ice pack. A full bag stays cold longer than a half-empty one.</li><li>Cooked leftovers: 3 to 4 days in the fridge, 3 to 4 months frozen. Hard-boiled eggs in the shell: 1 week.</li><li>' + (plannerPrefs().screening === 'crew' ? 'Screening: in uniform through the crew portal (KCM, now CMAP) the 3.4 oz liquids rule does not apply, so yogurt, hummus, soup and chili can come along. Pulled for random screening, or out of uniform, you clear to passenger standards: liquids and gels over 3.4 oz are gone and ice packs must be frozen solid.' : 'TSA: solids fly. Yogurt, hummus, nut butter, soups and chili over 3.4 oz go in a checked bag, or are bought after security. Ice packs must be frozen solid at the checkpoint.') + '</li><li>Hotel: into the fridge within 2 hours of arriving. Microwave to steaming hot (165 F).</li></ul></div>');
   if ((prep.tips || []).length) parts.push('<div class="section-label">THIS WEEK</div><div class="card mb12"><ul style="font-size:0.75rem;line-height:1.65;margin:0;padding-left:18px">' + prep.tips.map(x => '<li>' + crewEsc(x) + '</li>').join('') + '</ul></div>');
   return parts.join('');
 }

@@ -55,18 +55,21 @@ HOUSE RULES FOR EVERY MEAL YOU PLACE
 5. Night eating: nothing heavy within 2 to 3 hours of planned sleep (FAA fatigue guidance). Between midnight and 05:30 body-clock time, only a small protein snack if the member is on duty, otherwise nothing (NIOSH shift-work guidance).
 6. Before report: eat something. Skipping breakfast before a flight sets up a mid-morning low (FAA, AOPA). If report is before 05:30 make it light (300 to 400 kcal) and put a fuller meal in the first long gap.
 7. Food safety is non-negotiable. Cooler food is for trip day 1, and day 2 only when the slot says a hotel fridge is available. Day 3 and later: shelf-stable prepped food, hotel food, or bought food. Nothing perishable sits out more than 2 hours. Say so in the note when a meal depends on a fridge or microwave.
-8. TSA: solids fly. Yogurt, hummus, nut butter, soups and chili over 3.4 oz do not clear a checkpoint in a carry-on. Use single-serve cups, dry mixes, pouches, or plan to buy those items after security or near the hotel.
+8. Screening. If prefs.screening is "crew": the member clears in uniform through the crew portal (KCM, now CMAP) where the 3.4 oz liquids rule does not apply, so yogurt, hummus, soup and chili can travel; still add one short caution on those items that a random pull to the standard lane means passenger rules. If prefs.screening is "standard": solids fly, but yogurt, hummus, nut butter, soups and chili over 3.4 oz do not clear a checkpoint in a carry-on; use single-serve cups, dry mixes, pouches, or buy those after security or near the hotel.
 9. Bought food: prefer grilled over fried, bowls and salads over sandwiches when protein is short, water or unsweetened drinks. Name the kind of place (hotel breakfast bar, terminal grab-and-go, sit-down near the hotel, grocery store) and give one concrete example order with a realistic macro estimate. Mark every bought meal estimate:true.
 10. Variety within reason: a member who batch-cooks wants 2 to 3 recipes repeated across the week, not 14 different ones. Reuse recipes across days; vary the bought meals.
-11. Respect the member's diet, allergies and dislikes exactly. Never place a disliked food, even as a side.
-12. Keep every day within about 10% of its calorie target and at or above its protein target. Hit the day, not each slot.
+11. Respect the member's diet, prefs.restrictions (halal, kosher, gluten-free, dairy-free, nut-free, low-sodium, low-carb), allergies and dislikes exactly, down to sides, snacks and sauces. Never place a disliked or restricted food. For halal or kosher, bought meals name a safe order (fish, vegetarian, or a certified place) rather than assuming.
+12. Keep every day within about 10% of its calorie target and at or above its protein target. Hit the day, not each slot. targets.mode tells you the goal (lose, maintain, gain): on a cut keep volume high (vegetables, fruit, broth-based, lean protein) so the member is not hungry on duty; on a gain add calorie-dense carry food (nut butter packets, trail mix, bigger servings).
+13. Company food. prefs.companyFood is one of none, one (one crew meal per duty day), each_leg (a crew meal on most legs), card (company card or per diem that pays for food), perdiem. When a slot's allow list contains "crew", a company meal is available there: use source "crew" for it when it is the sensible choice, name what to eat from a typical crew meal and what to leave (the dessert, the roll, the chips), give an estimate, and still offer a packed fallback in the note for the legs with no meal. With card or perdiem, bought meals cost the member nothing, so lean on bought food where the slot allows it and keep prepped food for early reports, late arrivals and places where nothing is open. Use prefs.companyFoodNote.
+14. Protein powder. If prefs.proteinPowder is true the member carries powder: a shake (about 120 kcal, 24 g protein per scoop in water) is the fallback for any slot where food is hard to get, and it can top up a low-protein bought meal; say so in the note. If false, never plan a shake.
+15. Budget. prefs.budget is tight, normal or flexible, and prefs.weeklyBudget, when set, is the approximate grocery dollars for the week. On tight or a low dollar figure, build around eggs, canned fish, chicken thighs or rotisserie chicken, beans and lentils, oats, rice, frozen vegetables, bananas and apples, repeat two recipes, and put a one-line cost note in prep.tips saying what the shopping list roughly costs and the biggest line item. prefs.prepHours (1, 2, 3) is the cooking time available for the week: match the number and size of batches to it (1 hour means no-cook assembly or one sheet pan).
 `;
 
 const GENERATE_SYSTEM = (ctx: any) => `You are the nutrition planner inside Flight Crew Fitness, an app for airline pilots and flight attendants. You write a week of meals that fits a crew schedule exactly as given. You are not a doctor; the app shows its own disclaimer.
 ${RULES}
 HOW TO ANSWER
 Return ONLY JSON, no markdown, with this shape:
-{"days":[{"date":"YYYY-MM-DD","slots":[{"id":"<slot id>","source":"prepped|shelf|hotel|terminal|restaurant|home|skip","recipeId":"<library id or null>","servings":1,"name":"<short name>","items":["<component>", "..."],"macros":{"kcal":0,"protein":0,"carbs":0,"fat":0},"estimate":true,"note":"<one practical line: where to get it, how to store or heat it, what to order>"}]}],
+{"days":[{"date":"YYYY-MM-DD","slots":[{"id":"<slot id>","source":"prepped|shelf|hotel|terminal|restaurant|home|crew|skip","recipeId":"<library id or null>","servings":1,"name":"<short name>","items":["<component>", "..."],"macros":{"kcal":0,"protein":0,"carbs":0,"fat":0},"estimate":true,"note":"<one practical line: where to get it, how to store or heat it, what to order>"}]}],
  "prep":{"batches":[{"recipeId":"<id>","servings":0,"note":"<when to cook, how to pack>"}],
          "extraShopping":[{"name":"","qty":"","section":"Produce|Dairy and eggs|Meat|Deli|Pantry|Frozen|Supplies"}],
          "packing":["<what goes in the cooler bag, what goes in the suitcase, ice pack plan>"],
@@ -77,8 +80,8 @@ Member context follows as JSON. The library lists what can be cooked ahead; ever
 
 const SWAP_SYSTEM = (ctx: any) => `You are the nutrition planner inside Flight Crew Fitness. The member tapped Swap on one meal. Offer three different replacements that fit the same slot: same time, same place, same allowed sources, same calorie and protein target, same storage and TSA limits, and nothing on the exclude list.
 ${RULES}
-Return ONLY JSON: {"alternates":[{"source":"prepped|shelf|hotel|terminal|restaurant|home","recipeId":"<library id or null>","servings":1,"name":"","items":[""],"macros":{"kcal":0,"protein":0,"carbs":0,"fat":0},"estimate":true,"note":""}]}
-Make them genuinely different from each other (one from the library if the slot allows prepped or shelf food, one bought, one quick). For library picks leave macros as zeros; the server fills them.`;
+Return ONLY JSON: {"alternates":[{"source":"prepped|shelf|hotel|terminal|restaurant|home|crew","recipeId":"<library id or null>","servings":1,"name":"","items":[""],"macros":{"kcal":0,"protein":0,"carbs":0,"fat":0},"estimate":true,"note":""}]}
+Make them genuinely different from each other (one from the library if the slot allows prepped or shelf food, one bought or the crew meal if the slot allows it, one quick). For library picks leave macros as zeros; the server fills them.`;
 
 function parseJson(raw: string): any {
   const clean = String(raw || '').replace(/```json|```/g, '').trim();
@@ -228,7 +231,7 @@ Deno.serve(async (req) => {
     const body = await req.json();
     const mode = body.mode;
     const diet = String(body.prefs?.diet || 'omnivore');
-    const lib = libraryForPrompt(diet);
+    const lib = libraryForPrompt(diet, Array.isArray(body.prefs?.restrictions) ? body.prefs.restrictions.map(String) : [], body.prefs?.proteinPowder !== false);
 
     if (mode === 'generate') {
       const { weekStart, tz, targets, prefs, days } = body;

@@ -19,7 +19,10 @@
 // trusted. The finished plan is stored in meal_plans for the member.
 //
 // Modes:
-//   generate  { weekStart, tz, targets, prefs, days[] }  -> { plan }
+//   generate  { weekStart, tz, targets, prefs, days[] }  -> 202 { status: 'building' }
+//             then builds in the background (one call per day, in parallel,
+//             plus one for the prep sheet) and writes the meal_plans row:
+//             status building (plan.progress) -> ready (plan) or failed.
 //   swap      { slot, day, prefs, targets, exclude[] }    -> { alternates[] }
 //
 // Reuses the Anthropic secret set for fcf-food-recognition.
@@ -59,7 +62,7 @@ HOUSE RULES FOR EVERY MEAL YOU PLACE
 9. Bought food: prefer grilled over fried, bowls and salads over sandwiches when protein is short, water or unsweetened drinks. Name the kind of place (hotel breakfast bar, terminal grab-and-go, sit-down near the hotel, grocery store) and give one concrete example order with a realistic macro estimate. Mark every bought meal estimate:true.
 10. Variety within reason: a member who batch-cooks wants 2 to 3 recipes repeated across the week, not 14 different ones. Reuse recipes across days; vary the bought meals.
 11. Respect the member's diet, prefs.restrictions (halal, kosher, gluten-free, dairy-free, nut-free, low-sodium, low-carb), allergies and dislikes exactly, down to sides, snacks and sauces. Never place a disliked or restricted food. For halal or kosher, bought meals name a safe order (fish, vegetarian, or a certified place) rather than assuming.
-12. Keep every day within about 10% of its calorie target and at or above its protein target. Hit the day, not each slot. targets.mode tells you the goal (lose, maintain, gain): on a cut keep volume high (vegetables, fruit, broth-based, lean protein) so the member is not hungry on duty; on a gain add calorie-dense carry food (nut butter packets, trail mix, bigger servings).
+12. Keep every day within about 10% of its calorie target and at or above its protein target. Hit the day, not each slot. targets.mode tells you the goal (fatloss, maintain, muscle): on a cut keep volume high (vegetables, fruit, broth-based, lean protein) so the member is not hungry on duty; on a gain add calorie-dense carry food (nut butter packets, trail mix, bigger servings).
 13. Company food. prefs.companyFood is one of none, one (one crew meal per duty day), each_leg (a crew meal on most legs), card (company card or per diem that pays for food), perdiem. When a slot's allow list contains "crew", a company meal is available there: use source "crew" for it when it is the sensible choice, name what to eat from a typical crew meal and what to leave (the dessert, the roll, the chips), give an estimate, and still offer a packed fallback in the note for the legs with no meal. With card or perdiem, bought meals cost the member nothing, so lean on bought food where the slot allows it and keep prepped food for early reports, late arrivals and places where nothing is open. Use prefs.companyFoodNote.
 14. Protein powder. If prefs.proteinPowder is true the member carries powder: a shake (about 120 kcal, 24 g protein per scoop in water) is the fallback for any slot where food is hard to get, and it can top up a low-protein bought meal; say so in the note. If false, never plan a shake.
 15. Budget. prefs.budget is tight, normal or flexible, and prefs.weeklyBudget, when set, is the approximate grocery dollars for the week. On tight or a low dollar figure, build around eggs, canned fish, chicken thighs or rotisserie chicken, beans and lentils, oats, rice, frozen vegetables, bananas and apples, repeat two recipes, and put a one-line cost note in prep.tips saying what the shopping list roughly costs and the biggest line item. prefs.prepHours (1, 2, 3) is the cooking time available for the week: match the number and size of batches to it (1 hour means no-cook assembly or one sheet pan).
@@ -84,6 +87,34 @@ ${RULES}
 Return ONLY JSON: {"alternates":[{"source":"prepped|shelf|hotel|terminal|restaurant|home|crew","recipeId":"<library id or null>","servings":1,"name":"","items":[""],"macros":{"kcal":0,"protein":0,"carbs":0,"fat":0},"estimate":true,"note":""}]}
 Make them genuinely different from each other (one from the library if the slot allows prepped or shelf food, one bought or the crew meal if the slot allows it, one quick). For library picks leave macros as zeros; the server fills them.`;
 
+// The week is built one day per call, all days in parallel, plus one call
+// for the summary and packing list. A single call for the whole week took
+// longer than the 150 s edge-function limit (Nov 30 2026, first live run:
+// 504 at 150,459 ms). Parallel days finish in well under a minute.
+const DAY_SYSTEM = (_ctx: any) => `You are the nutrition planner inside Flight Crew Fitness, an app for airline pilots and flight attendants. You plan ONE day of a crew member's week; other days are planned in parallel, so keep to the weekBatchRecipes for prepped meals so the whole week shares the same 2 to 3 batch recipes.
+${RULES}
+Return ONLY JSON, no markdown: {"slots":[{"id":"<slot id>","source":"prepped|shelf|hotel|terminal|restaurant|home|crew|skip","recipeId":"<library id or null>","servings":1,"name":"<short name>","items":["<component>"],"macros":{"kcal":0,"protein":0,"carbs":0,"fat":0},"estimate":true,"note":"<one practical line>"}]}
+One entry per slot id, in order. For prepped or shelf, recipeId MUST be a library id; leave macros as zeros (the server computes them). For hotel, terminal, restaurant, home and crew give realistic macros and estimate:true. servings may be 0.5, 1, 1.5 or 2. Never place a keepCold recipe where the slot's allow list lacks "prepped".`;
+
+const PREP_SYSTEM = (_ctx: any) => `You are the nutrition planner inside Flight Crew Fitness. The member's week is being planned day by day elsewhere. From the week overview (day kinds, trips, layover cities, which days allow cooler food), the batch recipes chosen for the week and the member's answers, write the parts that cover the whole week.
+${RULES}
+Return ONLY JSON: {"summary":"<two sentences the member reads first: what this week looks like and the one thing to do before the trip>","extraShopping":[{"name":"","qty":"","section":"Produce|Dairy and eggs|Meat|Deli|Pantry|Frozen|Supplies"}],"packing":["<what goes in the cooler bag, the suitcase, the ice pack plan>"],"tips":["<3 to 5 short tips specific to this week's trips>"],"batchNotes":[{"recipeId":"<id>","note":"<when to cook it, how to pack it>"}]}`;
+
+// Deterministic pick of the week's batch recipes so parallel day calls agree:
+// mains the member can cook ahead, scored by their likes, sized to the prep
+// time they gave (1 hour: one recipe, 2 hours: two, 3+: three).
+export function pickWeekBatch(lib: any[], prefs: any): string[] {
+  const likes = String(prefs?.likes || '').toLowerCase().split(/[^a-z]+/).filter((w: string) => w.length > 3);
+  const avoid = String(prefs?.avoid || '').toLowerCase().split(/[^a-z]+/).filter((w: string) => w.length > 3);
+  const n = prefs?.prepStyle === 'buy' ? 1 : Math.min(3, Math.max(1, Number(prefs?.prepHours) || 2));
+  const mains = lib.filter((r: any) => (r.meal.includes('lunch') || r.meal.includes('dinner')) && r.keepCold)
+    .filter((r: any) => !avoid.some((w: string) => r.name.toLowerCase().includes(w)))
+    .map((r: any) => ({ id: r.id, score: likes.filter((w: string) => r.name.toLowerCase().includes(w)).length * 10 + r.protein / 10 - (prefs?.prepStyle === 'assemble' && !r.tags.includes('nocook') ? 5 : 0) }))
+    .sort((a: any, b: any) => b.score - a.score || a.id.localeCompare(b.id));
+  const breakfast = lib.find((r: any) => r.meal.includes('breakfast') && r.keepCold && !avoid.some((w: string) => r.name.toLowerCase().includes(w)));
+  return mains.slice(0, n).map((m: any) => m.id).concat(breakfast ? [breakfast.id] : []);
+}
+
 function parseJson(raw: string): any {
   const clean = String(raw || '').replace(/```json|```/g, '').trim();
   try { return JSON.parse(clean); } catch (_e) { /* salvage below */ }
@@ -92,9 +123,9 @@ function parseJson(raw: string): any {
   return null;
 }
 
-async function askClaude(system: string, user: unknown, maxText: number, effort: 'low' | 'medium'): Promise<any> {
+async function askClaude(system: string, user: unknown, maxText: number, effort: 'low' | 'medium', signal?: AbortSignal): Promise<any> {
   const call = (legacy: boolean) => fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
+    method: 'POST', signal,
     headers: { 'Content-Type': 'application/json', 'x-api-key': ANTHROPIC_API_KEY!, 'anthropic-version': '2023-06-01' },
     body: JSON.stringify(legacy ? {
       model: LEGACY_MODEL, max_tokens: maxText, system,
@@ -114,6 +145,7 @@ async function askClaude(system: string, user: unknown, maxText: number, effort:
     out = parseJson(text(r));
   } else console.warn('meal-plan primary failed', res.status, await res.text());
   if (!out) {
+    if (signal?.aborted) throw new Error('ai_timeout');
     res = await call(true);
     if (!res.ok) throw new Error('ai_failed: ' + (await res.text()).slice(0, 300));
     out = parseJson(text(await res.json()));
@@ -195,6 +227,7 @@ export function finishPlan(req: any, ai: any) {
     const sodium = eaten.reduce((a: number, m: any) => a + (m.sodiumMg || 0), 0);
     return { ...d, slots, totals, sodiumKnownMg: sodium, estimateShare: eaten.length ? round(eaten.filter((m: any) => m.estimate).length / eaten.length, 2) : 0 };
   });
+  const notes = new Map<string, string>((ai.prep?.batchNotes || []).map((n: any) => [String(n.recipeId), String(n.note || '')]));
   const batches = (ai.prep?.batches || []).filter((b: any) => byId(b.recipeId)).map((b: any) => {
     const r = byId(b.recipeId)!;
     return { recipeId: r.id, name: r.name, servings: Number(b.servings) || r.yieldServings, yieldServings: r.yieldServings, prepMinutes: r.prepMinutes, steps: r.steps, storage: r.storage, note: b.note || '' };
@@ -203,7 +236,7 @@ export function finishPlan(req: any, ai: any) {
   const used = new Map<string, number>();
   for (const d of days) for (const s of d.slots) if (s.meal.recipeId) used.set(s.meal.recipeId, (used.get(s.meal.recipeId) || 0) + (s.meal.servings || 1));
   for (const [id, n] of used) if (!batches.find((b: any) => b.recipeId === id)) {
-    const r = byId(id)!; batches.push({ recipeId: id, name: r.name, servings: n, yieldServings: r.yieldServings, prepMinutes: r.prepMinutes, steps: r.steps, storage: r.storage, note: '' });
+    const r = byId(id)!; batches.push({ recipeId: id, name: r.name, servings: n, yieldServings: r.yieldServings, prepMinutes: r.prepMinutes, steps: r.steps, storage: r.storage, note: notes.get(id) || '' });
   }
   for (const b of batches) b.servings = Math.max(b.servings, used.get(b.recipeId) || 0);
   return {
@@ -212,6 +245,54 @@ export function finishPlan(req: any, ai: any) {
     days,
     prep: { batches, shopping: buildShopping(batches, ai.prep?.extraShopping || []), packing: (ai.prep?.packing || []).slice(0, 8), tips: (ai.prep?.tips || []).slice(0, 6) },
   };
+}
+
+export async function buildWeek(o: any) {
+  const { supabase, userId, weekStart, tz, targets, prefs, days, lib, bar, startedAt, total } = o;
+  const t0 = Date.now();
+  // Stop waiting on the model at 115 s so there is time to save the result
+  // (or the failure) before the platform's 150 s limit ends the worker.
+  const deadline = AbortSignal.timeout(115000);
+  let done = 0;
+  const save = (status: string, plan: any) => supabase.from('meal_plans').update({ status, plan, updated_at: new Date().toISOString() }).eq('user_id', userId).eq('week_start', weekStart);
+  const progress = (stage: string) => save('building', { building: true, startedAt, progress: { done, total, stage } });
+  try {
+    const weekBatchRecipes = pickWeekBatch(lib, prefs);
+    const overview = days.map((d: any) => ({ date: d.date, kind: d.kind, label: d.label, tripDay: d.tripDay, coolerOk: d.coolerOk, report: d.report, release: d.release, slots: d.slots.map((s: any) => s.label + ' ' + s.time + ' ' + s.where) }));
+    console.log('meal-plan build start', weekStart, days.length, 'days, batch', weekBatchRecipes.join(','));
+    const dayJob = async (d: any, i: number) => {
+      const ctx = { day: d, yesterday: days[i - 1] ? { kind: days[i - 1].kind, label: days[i - 1].label } : null, tomorrow: days[i + 1] ? { kind: days[i + 1].kind, label: days[i + 1].label, report: days[i + 1].report } : null, targets, prefs, weekBatchRecipes, library: lib, hotelBreakfastBar: d.slots.some((s: any) => s.where === 'hotel' && /breakfast/i.test(s.label)) ? bar : [] };
+      let out: any = null;
+      for (let attempt = 0; attempt < 2 && !out; attempt++) {
+        try { out = await askClaude(DAY_SYSTEM(ctx), ctx, 2500, 'low', deadline); }
+        catch (e) { console.warn('meal-plan day failed', d.date, attempt, String(e).slice(0, 200)); if (deadline.aborted || Date.now() - t0 > 80000) break; }
+      }
+      done++;
+      progress('Planned ' + done + ' of ' + total + ' parts').then(() => {}, () => {});
+      return { date: d.date, slots: (out && Array.isArray(out.slots)) ? out.slots : [] };
+    };
+    const prepJob = async () => {
+      const ctx = { weekStart, overview, weekBatchRecipes: weekBatchRecipes.map((id: string) => { const r = byId(id); return r ? { id, name: r.name, yieldServings: r.yieldServings } : { id }; }), targets, prefs };
+      let out: any = {};
+      try { out = await askClaude(PREP_SYSTEM(ctx), ctx, 2000, 'low', deadline) || {}; } catch (e) { console.warn('meal-plan prep failed', String(e).slice(0, 200)); }
+      done++;
+      progress('Planned ' + done + ' of ' + total + ' parts').then(() => {}, () => {});
+      return out;
+    };
+    const [dayOut, prepOut] = await Promise.all([Promise.all(days.map(dayJob)), prepJob()]);
+    const missing = dayOut.filter((d: any) => !d.slots.length).length;
+    const ai = { days: dayOut, summary: prepOut.summary || '', prep: { batches: [], extraShopping: prepOut.extraShopping || [], packing: prepOut.packing || [], tips: prepOut.tips || [], batchNotes: prepOut.batchNotes || [] } };
+    if (missing === days.length) throw new Error('the planner did not answer for any day');
+    const plan = finishPlan({ weekStart, tz, targets, days }, ai);
+    (plan as any).buildMs = Date.now() - t0;
+    if (missing) (plan as any).missingDays = missing;
+    const { error } = await save('ready', plan);
+    if (error) console.error('meal_plans save failed', error.message);
+    console.log('meal-plan build done', Date.now() - t0, 'ms, missing days', missing);
+  } catch (e) {
+    console.error('meal-plan build failed', String(e).slice(0, 300));
+    await save('failed', { error: String(e).slice(0, 300), startedAt, failedAt: new Date().toISOString() }).then(() => {}, () => {});
+  }
 }
 
 Deno.serve(async (req) => {
@@ -238,13 +319,18 @@ Deno.serve(async (req) => {
       const { weekStart, tz, targets, prefs, days } = body;
       if (!weekStart || !Array.isArray(days) || !days.length || !targets) return json({ error: 'bad_request' }, 400);
       if (days.length > 8 || days.some((d: any) => (d.slots || []).length > 6)) return json({ error: 'too_big' }, 400);
-      const ctx = { weekStart, tz, targets, prefs, days, library: lib, hotelBreakfastBar: prefs?.hotelBreakfast === false ? [] : hotelBarForPrompt(diet, Array.isArray(prefs?.restrictions) ? prefs.restrictions.map(String) : []) };
-      const ai = await askClaude(GENERATE_SYSTEM(ctx), ctx, 9000, 'medium');
-      const plan = finishPlan({ weekStart, tz, targets, days }, ai);
-      const row = { user_id: user.id, week_start: weekStart, plan, prefs: prefs || {}, status: 'ready', updated_at: new Date().toISOString() };
-      const { error: upErr } = await supabase.from('meal_plans').upsert(row, { onConflict: 'user_id,week_start' });
-      if (upErr) console.error('meal_plans upsert failed', upErr.message);
-      return json({ plan, saved: !upErr });
+      const total = days.length + 1;
+      const startedAt = new Date().toISOString();
+      const { error: startErr } = await supabase.from('meal_plans').upsert({ user_id: user.id, week_start: weekStart, plan: { building: true, startedAt, progress: { done: 0, total, stage: 'Reading your schedule' } }, prefs: prefs || {}, status: 'building', updated_at: startedAt }, { onConflict: 'user_id,week_start' });
+      if (startErr) return json({ error: 'save_failed', detail: startErr.message }, 500);
+      const restrictions = Array.isArray(prefs?.restrictions) ? prefs.restrictions.map(String) : [];
+      const bar = prefs?.hotelBreakfast === false ? [] : hotelBarForPrompt(diet, restrictions);
+      const job = buildWeek({ supabase, userId: user.id, weekStart, tz, targets, prefs: prefs || {}, days, lib, bar, startedAt, total });
+      // Keep working after the response; the app polls the row.
+      // deno-lint-ignore no-explicit-any
+      const rt = (globalThis as any).EdgeRuntime;
+      if (rt && typeof rt.waitUntil === 'function') rt.waitUntil(job); else job.catch(() => {});
+      return json({ status: 'building', weekStart, total }, 202);
     }
 
     if (mode === 'swap') {

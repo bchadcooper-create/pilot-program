@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.74.2 / 20261130_04
+ * Version/build: fcf-v5.74.3 / 20261130_05
  */
 
-const FCF_VERSION = 'fcf-v5.74.2';
-const FCF_BUILD   = '20261130_04';
+const FCF_VERSION = 'fcf-v5.74.3';
+const FCF_BUILD   = '20261130_05';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -21988,11 +21988,16 @@ async function savePlannerPrefs(prefs) {
 async function loadMealPlan(weekStart) {
   if (!ST.user) return null;
   try {
-    const { data } = await withTimeout(SB.from('meal_plans').select('week_start,plan,prefs,updated_at').eq('user_id', ST.user.id).order('week_start', { ascending: false }).limit(3));
+    const { data } = await withTimeout(SB.from('meal_plans').select('week_start,plan,prefs,status,updated_at').eq('user_id', ST.user.id).order('week_start', { ascending: false }).limit(4));
     const rows = data || [];
-    const hit = weekStart ? rows.find(r => r.week_start === weekStart) : rows[0];
+    const ready = rows.filter(r => !r.status || r.status === 'ready');
+    const hit = weekStart ? ready.find(r => r.week_start === weekStart) : ready[0];
     ST.mealPlan = hit ? hit.plan : null;
     ST.mealPlanWeek = hit ? hit.week_start : null;
+    // A build still running (the member left the screen and came back):
+    // pick the progress back up instead of showing an empty planner.
+    const live = rows.find(r => r.status === 'building' && Date.now() - new Date(r.updated_at).getTime() < 3 * 60000);
+    if (live && !ST.plannerJob) { ST.plannerJob = { weekStart: live.week_start, startedAt: Date.parse((live.plan && live.plan.startedAt) || live.updated_at), progress: (live.plan && live.plan.progress) || null }; pollPlannerJob(); }
     return ST.mealPlan;
   } catch (e) { return null; }
 }
@@ -22018,21 +22023,90 @@ async function callMealPlan(body) {
 async function generateMealPlan() {
   const targets = plannerTargets();
   if (!targets) { showBigToast('Set up your Fuel Plan targets first.', 'info'); switchTab('fuelplan'); return; }
+  if (ST.plannerJob) return;
   const prefs = plannerPrefs();
   const events = getActiveSchedule().events || [];
   const weekStart = ST.plannerWeekStart || localDateStr(new Date());
   const days = plannerBuildWeek(events, weekStart, prefs, targets, ST.homeBase || '');
-  ST.plannerBusy = 'Building your week…';
+  ST.plannerJob = { weekStart, startedAt: Date.now(), progress: { done: 0, total: days.length + 1, stage: 'Reading your schedule' } };
+  ST.plannerView = 'week';
   renderPage();
   try {
+    // The server answers at once and builds in the background (one model
+    // call per day, all in parallel); the app watches the row. The first
+    // version waited on one long request and hit the 150 s limit.
     const out = await callMealPlan({ mode: 'generate', weekStart, tz: localTimezoneName(), targets, prefs: { ...prefs, preppedCapacity: plannerPreppedCapacity(days) }, days });
-    ST.mealPlan = out.plan; ST.mealPlanWeek = weekStart; ST.plannerView = 'week'; ST.plannerDay = 0;
-    if (!out.saved) showBigToast('Plan built, but it could not be saved. It will stay until you leave this screen.', 'info');
+    if (out && out.plan) { plannerJobDone(out.plan, weekStart); return; }
+    pollPlannerJob();
   } catch (e) {
-    showBigToast('Could not build the plan: ' + e.message, 'error');
+    // The request can drop on a phone even though the build started on the
+    // server; keep watching the row for a while before giving up.
+    pollPlannerJob(String(e && e.message || e));
   }
-  ST.plannerBusy = null;
-  renderPage();
+}
+function plannerJobDone(plan, weekStart) {
+  ST.plannerJob = null;
+  ST.mealPlan = plan; ST.mealPlanWeek = weekStart; ST.plannerView = 'week'; ST.plannerDay = 0;
+  haptic('success');
+  if (plan && plan.missingDays) showBigToast(plan.missingDays + ' day' + (plan.missingDays > 1 ? 's' : '') + ' came back empty. Tap Swap on those meals to fill them.', 'info');
+  if (ST.tab === 'planner') renderPage();
+}
+function plannerJobFailed(msg) {
+  ST.plannerJob = null;
+  showBigToast('Could not build the plan: ' + msg, 'error');
+  if (ST.tab === 'planner') renderPage();
+}
+let _plannerPollTimer = null;
+function pollPlannerJob(requestError) {
+  clearTimeout(_plannerPollTimer);
+  const job = ST.plannerJob; if (!job || !ST.user) return;
+  const tick = async () => {
+    if (ST.plannerJob !== job) return;
+    const age = Date.now() - job.startedAt;
+    try {
+      const { data } = await SB.from('meal_plans').select('status,plan,updated_at').eq('user_id', ST.user.id).eq('week_start', job.weekStart).maybeSingle();
+      if (ST.plannerJob !== job) return;
+      if (data && data.status === 'ready' && data.plan && !data.plan.building && Date.parse(data.updated_at) >= job.startedAt - 5000) return plannerJobDone(data.plan, job.weekStart);
+      if (data && data.status === 'failed' && Date.parse(data.updated_at) >= job.startedAt - 5000) return plannerJobFailed((data.plan && data.plan.error) || 'the planner stopped');
+      if (data && data.status === 'building' && data.plan && data.plan.progress) job.progress = data.plan.progress;
+      else if (requestError && age > 20000 && (!data || data.status !== 'building')) return plannerJobFailed(requestError);
+    } catch (e) { /* keep polling through a blip */ }
+    if (age > 180000) return plannerJobFailed('it took longer than 3 minutes. Try again.');
+    if (ST.tab === 'planner') plannerUpdateProgressUI();
+    _plannerPollTimer = setTimeout(tick, 2500);
+  };
+  _plannerPollTimer = setTimeout(tick, 1500);
+}
+// Progress bar. Each finished day moves the bar; between finishes it creeps
+// forward on elapsed time so it never looks stuck (typical build 30 to 60 s).
+function plannerProgressPct(job) {
+  const p = job.progress || { done: 0, total: 8 };
+  const byParts = p.total ? p.done / p.total : 0;
+  const byTime = Math.min(0.85, (Date.now() - job.startedAt) / 70000);
+  return Math.round(Math.max(byParts * 100, Math.min(byTime, byParts + 1 / Math.max(2, p.total)) * 100, 4));
+}
+function plannerProgressHtml(job) {
+  const p = job.progress || { done: 0, total: 8 };
+  const pct = plannerProgressPct(job);
+  const secs = Math.round((Date.now() - job.startedAt) / 1000);
+  const days = Math.max(0, (p.total || 8) - 1);
+  const stage = p.done ? 'Planned ' + Math.min(p.done, p.total) + ' of ' + p.total + ' parts (' + days + ' days and the prep list)' : (p.stage || 'Reading your schedule');
+  return '<div class="card mb12" style="padding:24px 18px"><div style="text-align:center;font-size:1.75rem;margin-bottom:8px">🍳</div>' +
+    '<div style="text-align:center;font-size:0.9375rem;font-weight:600">Building your week</div>' +
+    '<div id="plannerProgStage" style="text-align:center;font-size:0.75rem;color:var(--muted);margin-top:6px">' + crewEsc(stage) + '</div>' +
+    '<div style="height:10px;border-radius:999px;background:var(--bg3,var(--border));overflow:hidden;margin:16px 0 8px"><div id="plannerProgBar" style="height:100%;width:' + pct + '%;background:var(--gold);border-radius:999px;transition:width .6s ease"></div></div>' +
+    '<div class="fb" style="font-family:var(--mono);font-size:0.6875rem;color:var(--muted)"><span id="plannerProgPct">' + pct + '%</span><span id="plannerProgSecs">' + secs + ' s</span></div>' +
+    '<div style="font-size:0.6875rem;color:var(--muted);margin-top:12px;line-height:1.6;text-align:center">Each day is planned against its own duty times, then the prep list. Usually under a minute. You can leave this screen; the plan keeps building.</div></div>';
+}
+function plannerUpdateProgressUI() {
+  const job = ST.plannerJob; if (!job) return;
+  const bar = document.getElementById('plannerProgBar');
+  if (!bar) { renderPage(); return; }
+  const pct = plannerProgressPct(job); const p = job.progress || {};
+  bar.style.width = pct + '%';
+  const set = (id, t) => { const el = document.getElementById(id); if (el) el.textContent = t; };
+  set('plannerProgPct', pct + '%'); set('plannerProgSecs', Math.round((Date.now() - job.startedAt) / 1000) + ' s');
+  if (p.done) set('plannerProgStage', 'Planned ' + Math.min(p.done, p.total) + ' of ' + p.total + ' parts (' + Math.max(0, p.total - 1) + ' days and the prep list)');
 }
 async function swapMeal(di, slotId) {
   const day = ST.mealPlan.days[di]; const slot = day.slots.find(s => s.id === slotId);
@@ -22093,8 +22167,9 @@ async function renderPlanner(p) {
   if (!ST.plannerView) ST.plannerView = (ST.mealPlanPrefs && ST.mealPlan) ? 'week' : (ST.mealPlanPrefs ? 'week' : 'intake');
   if (ST.tab !== 'planner') return;
   const parts = [plannerBackLink()];
+  if (ST.plannerJob) { parts.push(plannerProgressHtml(ST.plannerJob)); p.innerHTML = parts.join(''); return; }
   if (ST.plannerBusy) {
-    parts.push('<div class="card mb12" style="text-align:center;padding:28px 16px"><div style="font-size:1.75rem;margin-bottom:8px">🍳</div><div style="font-size:0.875rem;font-weight:600">' + ST.plannerBusy + '</div><div style="font-size:0.6875rem;color:var(--muted);margin-top:6px;line-height:1.6">Reading your schedule, matching meals to each duty day, and building the prep list. About a minute.</div></div>');
+    parts.push('<div class="card mb12" style="text-align:center;padding:28px 16px"><div style="font-size:1.75rem;margin-bottom:8px">🍳</div><div style="font-size:0.875rem;font-weight:600">' + ST.plannerBusy + '</div></div>');
     p.innerHTML = parts.join(''); return;
   }
   const v = ST.plannerView;
@@ -22107,6 +22182,11 @@ async function renderPlanner(p) {
   if (ST.plannerSwap) plannerSwapModal();
 }
 
+// Full-width, 16px text (iOS zooms the page on anything smaller), two lines
+// tall. Reported Nov 30 2026: the single-line fields were too small to use.
+function plannerTextArea(key, placeholder) {
+  return '<textarea rows="2" placeholder="' + crewEsc(placeholder) + '" oninput="ST.plannerDraft.' + key + '=this.value" style="display:block;width:100%;box-sizing:border-box;min-height:64px;font-size:16px;line-height:1.4;padding:12px 14px;border-radius:12px;border:1px solid var(--border);background:var(--bg2,var(--bg));color:var(--text);resize:vertical;font-family:inherit">' + crewEsc(ST.plannerDraft[key] || '') + '</textarea>';
+}
 function plannerIntakeHtml() {
   const d = ST.plannerDraft || (ST.plannerDraft = plannerPrefs());
   const t = plannerTargets();
@@ -22116,19 +22196,19 @@ function plannerIntakeHtml() {
   const pick = (key, opts) => '<div style="display:flex;flex-wrap:wrap;gap:6px">' + opts.map(([val, label]) => '<button type="button" class="chip' + (String(d[key]) === String(val) ? ' chip-on' : '') + '" style="padding:7px 11px;border-radius:999px;border:1px solid ' + (String(d[key]) === String(val) ? 'var(--gold)' : 'var(--border)') + ';background:' + (String(d[key]) === String(val) ? 'rgba(201,168,76,0.12)' : 'transparent') + ';color:' + (String(d[key]) === String(val) ? 'var(--gold)' : 'var(--text)') + ';font-size:0.75rem" onclick="ST.plannerDraft.' + key + '=' + (typeof val === 'string' ? '\'' + val + '\'' : val) + ';renderPage()">' + label + '</button>').join('') + '</div>';
   const toggle = (key, label, sub) => '<div class="fb" style="padding:10px 0;border-bottom:1px solid var(--border)"><div><div style="font-size:0.8125rem">' + label + '</div>' + (sub ? '<div style="font-size:0.6875rem;color:var(--muted)">' + sub + '</div>' : '') + '</div><label class="switch"><input type="checkbox" ' + (d[key] ? 'checked' : '') + ' onchange="ST.plannerDraft.' + key + '=this.checked"><span class="slider"></span></label></div>';
   const q = (title, body, hint) => '<div class="card mb12"><div style="font-size:0.8125rem;font-weight:600;margin-bottom:8px">' + title + '</div>' + body + (hint ? '<div style="font-size:0.6875rem;color:var(--muted);margin-top:8px;line-height:1.5">' + hint + '</div>' : '') + '</div>';
-  if (t) parts.push('<div class="card mb12" style="padding:10px 14px"><div style="font-size:0.75rem;color:var(--muted)">Goal from your Fuel Plan: <strong style="color:var(--text)">' + ({ lose: 'lose weight', cut: 'lose weight', maintain: 'maintain', gain: 'gain muscle', bulk: 'gain muscle', recomp: 'recomposition' }[t.mode] || crewEsc(t.mode || 'maintain')) + '</strong>. The planner builds every day to those numbers; change the goal in Fuel Plan, not here.</div></div>');
+  if (t) parts.push('<div class="card mb12" style="padding:10px 14px"><div style="font-size:0.75rem;color:var(--muted)">Goal from your Fuel Plan: <strong style="color:var(--text)">' + ({ fatloss: 'lose fat gradually', maintain: 'maintain and fuel training', muscle: 'build muscle' }[t.mode] || crewEsc(t.mode || 'maintain')) + '</strong>. The planner builds every day to those numbers; change the goal in Fuel Plan, not here.</div></div>');
   const multi = (key, opts) => '<div style="display:flex;flex-wrap:wrap;gap:6px">' + opts.map(([val, label]) => { const on = (d[key] || []).includes(val); return '<button type="button" style="padding:7px 11px;border-radius:999px;border:1px solid ' + (on ? 'var(--gold)' : 'var(--border)') + ';background:' + (on ? 'rgba(201,168,76,0.12)' : 'transparent') + ';color:' + (on ? 'var(--gold)' : 'var(--text)') + ';font-size:0.75rem" onclick="(function(){const a=ST.plannerDraft.' + key + '=ST.plannerDraft.' + key + '||[];const i=a.indexOf(\'' + val + '\');if(i>=0)a.splice(i,1);else a.push(\'' + val + '\');renderPage()})()">' + label + '</button>'; }).join('') + '</div>';
   parts.push(q('How do you eat?', pick('diet', [['omnivore', 'Everything'], ['pescatarian', 'Pescatarian'], ['vegetarian', 'Vegetarian'], ['vegan', 'Vegan']]) + '<div style="font-size:0.6875rem;color:var(--muted);margin:10px 0 6px">Also keep it:</div>' + multi('restrictions', [['halal', 'Halal'], ['kosher', 'Kosher'], ['gluten-free', 'Gluten-free'], ['dairy-free', 'Dairy-free'], ['nut-free', 'Nut-free'], ['low-sodium', 'Low sodium'], ['low-carb', 'Lower carb']]), 'Religious and personal rules are followed exactly, down to the sides and snacks.'));
-  parts.push(q('Does the company feed you?', pick('companyFood', Object.entries(PLANNER_COMPANY_FOOD)) + '<input type="text" style="margin-top:8px" placeholder="Details: which legs, what is usually in it, how much the card covers" value="' + crewEsc(d.companyFoodNote) + '" oninput="ST.plannerDraft.companyFoodNote=this.value">', 'Crew meals become a source for in-flight slots: the plan says when to eat the crew meal, what to skip in it, and when to pack instead. A company card or per diem means bought meals are budget-free; you can still pack.'));
+  parts.push(q('Does the company feed you?', pick('companyFood', Object.entries(PLANNER_COMPANY_FOOD)) + '<div style="margin-top:10px">' + plannerTextArea('companyFoodNote', 'Details: which legs, what is usually in it, how much the card covers') + '</div>', 'Crew meals become a source for in-flight slots: the plan says when to eat the crew meal, what to skip in it, and when to pack instead. A company card or per diem means bought meals are budget-free; you can still pack.'));
   parts.push(q('Security screening', pick('screening', [['crew', 'Crew portal in uniform (KCM/CMAP)'], ['standard', 'Standard passenger screening']]), 'In uniform through the crew portal the 3.4 oz liquids rule does not apply. Pulled for random screening or out of uniform, passenger rules apply, so the plan still warns on yogurt, hummus, soups and chili.'));
-  parts.push(q('Anything to avoid?', '<input type="text" placeholder="Allergies, intolerances, foods you will not eat" value="' + crewEsc(d.avoid) + '" oninput="ST.plannerDraft.avoid=this.value">', 'Taken literally: nothing on this list is placed anywhere in the week.'));
-  parts.push(q('Foods you like', '<input type="text" placeholder="Chicken, rice bowls, Greek yogurt, tacos…" value="' + crewEsc(d.likes) + '" oninput="ST.plannerDraft.likes=this.value">', 'The plan leans on these.'));
+  parts.push(q('Anything to avoid?', plannerTextArea('avoid', 'Allergies, intolerances, foods you will not eat'), 'Taken literally: nothing on this list is placed anywhere in the week.'));
+  parts.push(q('Foods you like', plannerTextArea('likes', 'Chicken, rice bowls, Greek yogurt, tacos…'), 'The plan leans on these.'));
   parts.push(q('Meals a day', pick('mealsPerDay', [[3, '3'], [4, '4 (3 + snack)'], [5, '5 (3 + 2 snacks)']]) + toggle('proteinPowder', 'I travel with protein powder', 'Shakes become a fallback for any slot where food is hard to get, and the protein target per meal counts them.'), 'Protein is spread across all of them; four or more meals makes the per-meal target easier to hit.'));
   parts.push(q('How much do you want to cook?', pick('prepStyle', [['cook', 'Batch cook'], ['assemble', 'Assemble, no cooking'], ['buy', 'Mostly buy']]) + '<div style="height:10px"></div>' + pick('prepHours', [[1, 'About 1 hour a week'], [2, '2 hours'], [3, '3 hours or more']])));
   parts.push(q('Where do you shop?', pick('store', [['costco', 'Costco'], ['walmart', 'Walmart'], ['grocery', 'Any grocery store']]), 'The shopping list names items for that store where it helps.'));
   parts.push(q('On the road', toggle('coolerBag', 'I carry an insulated lunch bag with ice packs', 'Needed for any cold prepped food on day 1 of a trip.') + toggle('hotelFridge', 'My layover hotels usually have a fridge', 'Lets cold prepped food carry into day 2.') + toggle('hotelMicrowave', 'Usually a microwave too', 'Hot meals at the hotel; otherwise everything prepped eats cold.') + toggle('hotelBreakfast', 'Layover hotels usually have a free breakfast bar', 'The plan builds a plate from what those bars actually serve (eggs, hard-boiled eggs, bacon, Greek yogurt, oatmeal, fruit, waffles) with portions and macros, and says what to pocket for later.')));
-  parts.push(q('Budget: money and time', pick('budget', [['tight', 'Tight'], ['normal', 'Normal'], ['flexible', 'Flexible']]) + '<div class="fb" style="gap:8px;margin-top:10px"><span style="font-size:0.75rem;color:var(--muted);white-space:nowrap">Groceries per week, about $</span><input type="number" inputmode="numeric" min="0" step="10" placeholder="optional" value="' + crewEsc(d.weeklyBudget) + '" oninput="ST.plannerDraft.weeklyBudget=this.value" style="max-width:120px"></div>', 'Prep time is the "how much do you want to cook" answer above. The dollar figure steers the shopping list toward bulk proteins, beans, eggs, oats and frozen vegetables when it is tight; the list shows what it assumes.'));
-  parts.push(q('Anything else the planner should know?', '<input type="text" placeholder="Early reports wreck my appetite, I hate cold chicken, crew meals on some legs…" value="' + crewEsc(d.notes) + '" oninput="ST.plannerDraft.notes=this.value">'));
+  parts.push(q('Budget: money and time', pick('budget', [['tight', 'Tight'], ['normal', 'Normal'], ['flexible', 'Flexible']]) + '<div class="fb" style="gap:8px;margin-top:10px"><span style="font-size:0.75rem;color:var(--muted);white-space:nowrap">Groceries per week, about $</span><input type="number" inputmode="numeric" min="0" step="10" placeholder="optional" value="' + crewEsc(d.weeklyBudget) + '" oninput="ST.plannerDraft.weeklyBudget=this.value" style="width:120px;box-sizing:border-box;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--bg2,var(--bg));color:var(--text)"></div>', 'Prep time is the "how much do you want to cook" answer above. The dollar figure steers the shopping list toward bulk proteins, beans, eggs, oats and frozen vegetables when it is tight; the list shows what it assumes.'));
+  parts.push(q('Anything else the planner should know?', plannerTextArea('notes', 'Early reports wreck my appetite, I hate cold chicken, crew meals on some legs…')));
   parts.push('<button class="btn btn-gold" ' + (t ? '' : 'disabled') + ' onclick="savePlannerPrefs(ST.plannerDraft).then(()=>{ST.plannerDraft=null;generateMealPlan()})">Build this week\'s plan</button>');
   if (ST.mealPlan) parts.push('<button class="btn-ghost mt8" style="display:block;width:100%;text-align:center" onclick="savePlannerPrefs(ST.plannerDraft).then(()=>{ST.plannerDraft=null;ST.plannerView=\'week\';renderPage()})">Save answers without rebuilding</button>');
   return parts.join('');

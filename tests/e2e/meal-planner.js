@@ -11,7 +11,7 @@ let fail = 0; const check = (n, c, g) => { console.log((c ? 'PASS ' : 'FAIL ') +
   const base = process.env.BASE_URL || 'http://localhost:8765';
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
   const ctx = await b.newContext({ ...devices['iPhone 14'], timezoneId: 'America/Phoenix' });
-  let lastGenerate = null, swaps = 0;
+  let lastGenerate = null, swaps = 0, stubPlan = null;
   await ctx.route('**/functions/v1/fcf-meal-plan', async r => {
     const body = JSON.parse(r.request().postData() || '{}');
     if (body.mode === 'generate') {
@@ -25,7 +25,11 @@ let fail = 0; const check = (n, c, g) => { console.log((c ? 'PASS ' : 'FAIL ') +
         prep: { batches: [{ recipeId: 'egg_muffins', name: 'Veggie egg muffins', servings: 6, yieldServings: 4, prepMinutes: 30, steps: ['Whisk', 'Bake'], storage: { keepCold: true, fridgeDays: 4, freezerOk: true, reheat: 'microwave', tsa: 'solid' }, note: 'Sunday night' }],
           shopping: [{ section: 'Produce', items: [{ name: 'Baby spinach', qty: '1 cup', store: 'Costco: 1 lb clamshell', forRecipes: ['Veggie egg muffins'] }] }, { section: 'Dairy and eggs', items: [{ name: 'Eggs', qty: '12', forRecipes: ['Veggie egg muffins'] }] }],
           packing: ['Cooler bag with two slim ice packs'], tips: ['Freeze the burritos: they are the ice pack.'] } };
-      return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ plan, saved: false }) });
+      // Server answers 202 at once and the app polls the meal_plans row; the
+      // page-side stub of SB.from('meal_plans') serves building, then ready.
+      await new Promise(res => setTimeout(res, 300));
+      stubPlan = plan;
+      return r.fulfill({ status: 202, contentType: 'application/json', body: JSON.stringify({ status: 'building', weekStart: body.weekStart, total: body.days.length + 1 }) });
     }
     swaps++;
     return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ alternates: [
@@ -35,6 +39,7 @@ let fail = 0; const check = (n, c, g) => { console.log((c ? 'PASS ' : 'FAIL ') +
     ] }) });
   });
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.exposeFunction('__getStubPlan', () => stubPlan);
   await p.goto(base + '/?e2e=' + Date.now(), { waitUntil: 'domcontentloaded' }); await p.waitForTimeout(1500);
   await p.evaluate(() => {
     ST.authed = true; ST.disclaimerAccepted = true; ST.authView = null; _bootRenderDone = true;
@@ -55,6 +60,9 @@ let fail = 0; const check = (n, c, g) => { console.log((c ? 'PASS ' : 'FAIL ') +
     loadMealPlan = async () => { ST.mealPlan = null; return null; };
     saveMealPlanEdit = async () => {};
     savePlannerPrefs = async (prefs) => { ST.mealPlanPrefs = prefs; };
+    window.__polls = 0;
+    const realFrom = SB.from.bind(SB);
+    SB.from = (t) => t !== 'meal_plans' ? realFrom(t) : { select: () => { const q = { eq: () => q, maybeSingle: async () => { window.__polls++; const plan = await window.__getStubPlan(); return { data: window.__polls < 3 || !plan ? { status: 'building', plan: { building: true, progress: { done: window.__polls * 3, total: 8 } }, updated_at: new Date().toISOString() } : { status: 'ready', plan, updated_at: new Date().toISOString() } }; } }; return q; } };
     switchTab('nutrition');
   });
   await p.waitForTimeout(800);
@@ -63,13 +71,21 @@ let fail = 0; const check = (n, c, g) => { console.log((c ? 'PASS ' : 'FAIL ') +
   check('planner opens on the intake when there are no saved answers', !!(await p.locator('text=MEAL PLANNER SETUP').count()));
   await p.screenshot({ path: S + '/planner-01-intake.png', fullPage: true });
   await p.locator('button', { hasText: 'Pescatarian' }).click();
-  await p.fill('input[placeholder^="Allergies"]', 'no cilantro');
+  await p.fill('textarea[placeholder^="Allergies"]', 'no cilantro');
   await p.locator('button', { hasText: /^Walmart$/ }).click();
   await p.locator('button', { hasText: /^Dairy-free$/ }).click();
   await p.locator('button', { hasText: 'One crew meal per duty day' }).click();
   await p.fill('input[placeholder="optional"]', '90');
+  check('text fields are full width and 16px', await p.evaluate(() => { const t = document.querySelector('textarea'); const r = t.getBoundingClientRect(); return getComputedStyle(t).fontSize === '16px' && r.width > document.querySelector('.card').getBoundingClientRect().width * 0.8 && r.height >= 60; }));
   await p.locator('button', { hasText: "Build this week's plan" }).click();
-  await p.waitForTimeout(1500);
+  await p.waitForTimeout(900);
+  const bar1 = await p.evaluate(() => { const b = document.getElementById('plannerProgBar'); return b ? parseFloat(b.style.width) : -1; });
+  await p.screenshot({ path: S + '/planner-01b-progress.png', fullPage: true });
+  await p.waitForTimeout(3500);
+  const bar2 = await p.evaluate(() => { const b = document.getElementById('plannerProgBar'); return b ? parseFloat(b.style.width) : 100; });
+  check('progress bar shows and moves', bar1 > 0 && bar2 > bar1, [bar1, bar2]);
+  await p.waitForFunction(() => !ST.plannerJob, null, { timeout: 20000 });
+  await p.waitForTimeout(500);
   check('generate request carries diet, store and the slot contract', lastGenerate && lastGenerate.prefs.diet === 'pescatarian' && lastGenerate.prefs.store === 'walmart' && lastGenerate.prefs.avoid === 'no cilantro' && lastGenerate.prefs.restrictions.join() === 'dairy-free' && lastGenerate.prefs.companyFood === 'one' && lastGenerate.prefs.screening === 'crew' && lastGenerate.prefs.proteinPowder === true && String(lastGenerate.prefs.weeklyBudget) === '90' && lastGenerate.days.length === 7 && lastGenerate.days[1].kind === 'report' && lastGenerate.days[1].slots[0].allow.length > 0 && typeof lastGenerate.prefs.preppedCapacity === 'number', lastGenerate && { prefs: lastGenerate.prefs, d1: lastGenerate.days[1] && lastGenerate.days[1].kind });
   check('week view renders seven day rows and the summary', (await p.locator('text=Stub summary').count()) === 1 && (await p.locator('text=/report 04:20/').count()) === 1);
   await p.screenshot({ path: S + '/planner-02-week.png', fullPage: true });

@@ -2948,6 +2948,25 @@ test('Meal planner: schedule becomes day kinds and meal slots that respect duty,
   if (crew[0].some(s => s[1] === 'home' && s[2] === 'crew') || crew[1].some(s => s[2] === 'crew')) throw new Error('crew meal leaked to home or a day off ' + JSON.stringify(crew));
 });
 
+asyncTests.push(['Food tracking just turned back on: no "gone quiet, turn it off" card for its first week (reported Nov 30)', async () => {
+  const run = (enabledDaysAgo) => vm.runInContext(`(async () => {
+    const realFrom = SB.from, realGet = typeof dbGetProfile === 'function' ? dbGetProfile : null, realSet = typeof dbSetProfile === 'function' ? dbSetProfile : null;
+    const q = { select: () => q, eq: () => q, gte: () => q, gt: () => q, then: (r) => r({ data: [] }) };
+    SB.from = () => q; dbGetProfile = async () => ({}); dbSetProfile = async () => {};
+    const keep = { user: ST.user, tn: ST.trackNutrition, th: ST.trackHydration, en: ST.nutritionTrackingEnabledAt, eh: ST.hydrationTrackingEnabledAt };
+    try {
+      ST.user = { id: 'u', created_at: new Date(Date.now() - 90 * 864e5).toISOString() };
+      ST.trackNutrition = true; ST.trackHydration = false; ST.nutritionNudge = null; ST.nutritionNudgeDismissedAt = null;
+      ST.nutritionTrackingEnabledAt = new Date(Date.now() - ${enabledDaysAgo} * 864e5).toISOString();
+      await computeTrackingNudges();
+      return ST.nutritionNudge;
+    } finally { SB.from = realFrom; if (realGet) dbGetProfile = realGet; if (realSet) dbSetProfile = realSet; ST.user = keep.user; ST.trackNutrition = keep.tn; ST.trackHydration = keep.th; ST.nutritionTrackingEnabledAt = keep.en; ST.hydrationTrackingEnabledAt = keep.eh; ST.nutritionNudge = null; }
+  })()`, ctx);
+  const justOn = await run(1), longOn = await run(10);
+  if (justOn !== null) throw new Error('turned on yesterday, nudge was ' + justOn);
+  if (longOn !== 'disable') throw new Error('on for 10 quiet days, nudge was ' + longOn);
+}]);
+
 (async () => {
   for (const [name, fn] of asyncTests) {
     try { await fn(); passed++; console.log('  ✓ ' + name); }

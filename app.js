@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.74.3 / 20261130_05
+ * Version/build: fcf-v5.74.4 / 20261130_06
  */
 
-const FCF_VERSION = 'fcf-v5.74.3';
-const FCF_BUILD   = '20261130_05';
+const FCF_VERSION = 'fcf-v5.74.4';
+const FCF_BUILD   = '20261130_06';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -388,6 +388,8 @@ const ST = {
   // re-nagging every single day.
   nutritionTrackingDisabledAt: null,
   hydrationTrackingDisabledAt: null,
+  nutritionTrackingEnabledAt: null,   // when tracking was last turned on: the quiet-week check starts here
+  hydrationTrackingEnabledAt: null,
   nutritionNudgeDismissedAt: null,
   hydrationNudgeDismissedAt: null,
   nutritionNudge: null,   // 'disable' | 'reengage' | null, computed once at boot
@@ -5257,6 +5259,13 @@ function applyProfileToState(profile) {
   // tracking — see computeTrackingNudges().
   if (profile.nutritionTrackingDisabledAt)   ST.nutritionTrackingDisabledAt = profile.nutritionTrackingDisabledAt;
   if (profile.hydrationTrackingDisabledAt)   ST.hydrationTrackingDisabledAt = profile.hydrationTrackingDisabledAt;
+  if (profile.nutritionTrackingEnabledAt)    ST.nutritionTrackingEnabledAt = profile.nutritionTrackingEnabledAt;
+  if (profile.hydrationTrackingEnabledAt)    ST.hydrationTrackingEnabledAt = profile.hydrationTrackingEnabledAt;
+  // Accounts from before the enabled-at stamp (Nov 30 2026): start the clock
+  // now, so a member who just switched tracking back on is not told a week
+  // with tracking off was a quiet week of logging.
+  if (profile.trackNutrition !== false && !profile.nutritionTrackingEnabledAt) ST.nutritionTrackingEnabledAt = ST.nutritionTrackingEnabledAt || new Date().toISOString();
+  if (profile.trackHydration !== false && !profile.hydrationTrackingEnabledAt) ST.hydrationTrackingEnabledAt = ST.hydrationTrackingEnabledAt || new Date().toISOString();
   if (profile.nutritionNudgeDismissedAt)     ST.nutritionNudgeDismissedAt = profile.nutritionNudgeDismissedAt;
   if (profile.hydrationNudgeDismissedAt)     ST.hydrationNudgeDismissedAt = profile.hydrationNudgeDismissedAt;
   // BUG FIX (reported: "uploaded my calendar on my phone, but it doesn't
@@ -6434,13 +6443,16 @@ async function setTrackingPref(key, on) {
   // disable timestamp doesn't linger and immediately re-trigger reengage.
   const disabledAtKey = key === 'trackNutrition' ? 'nutritionTrackingDisabledAt' : 'hydrationTrackingDisabledAt';
   const nudgeKey = key === 'trackNutrition' ? 'nutritionNudge' : 'hydrationNudge';
+  const enabledAtKey = key === 'trackNutrition' ? 'nutritionTrackingEnabledAt' : 'hydrationTrackingEnabledAt';
   ST[disabledAtKey] = on ? null : new Date().toISOString();
+  if (on) ST[enabledAtKey] = new Date().toISOString();
   ST[nudgeKey] = null; // whichever nudge was showing no longer applies either way
   renderPage(); // optimistic update — toggle appears instant
   try {
     const profile = (await dbGetProfile()) || {};
     profile[key] = !!on;
     profile[disabledAtKey] = ST[disabledAtKey];
+    if (on) profile[enabledAtKey] = ST[enabledAtKey];
     await dbSetProfile(profile);
   } catch(e) { showBigToast('Saved on this device, but could not sync.', 'warn'); }
 }
@@ -6471,10 +6483,20 @@ async function computeTrackingNudges() {
   const joinedMs = ST.user.created_at ? new Date(ST.user.created_at).getTime() : 0;
   if (joinedMs && (now - joinedMs) < suppressMs) return;
 
+  // BUG FIX (reported Nov 30 2026): turning food tracking back on was
+  // answered the next morning by "logging has gone quiet the last week, turn
+  // it off?" The week counted included the days it was off. Judge only the
+  // days since tracking was last turned on.
+  const onForAWeek = (iso) => !iso || (now - new Date(iso).getTime()) >= suppressMs;
+  const missingStamp = ['nutrition', 'hydration'].filter(t => ST[t + 'TrackingEnabledAt'] && (now - new Date(ST[t + 'TrackingEnabledAt']).getTime()) < 60000);
+  if (missingStamp.length) {
+    try { const profile = (await dbGetProfile()) || {}; let changed = false; missingStamp.forEach(t => { if (!profile[t + 'TrackingEnabledAt']) { profile[t + 'TrackingEnabledAt'] = ST[t + 'TrackingEnabledAt']; changed = true; } }); if (changed) await dbSetProfile(profile); } catch (e) { /* best effort */ }
+  }
+
   // Nutrition
   try {
     if (ST.trackNutrition) {
-      if (!dismissedRecently(ST.nutritionNudgeDismissedAt)) {
+      if (!dismissedRecently(ST.nutritionNudgeDismissedAt) && onForAWeek(ST.nutritionTrackingEnabledAt)) {
         const { data } = await SB.from('meal_logs').select('logged_at')
           .eq('user_id', ST.user.id).gte('logged_at', sevenDaysAgo);
         const distinctDays = new Set((data || []).map(r => localDateStr(new Date(r.logged_at)))).size;
@@ -6490,7 +6512,7 @@ async function computeTrackingNudges() {
   // Hydration — same logic, keyed off daily_inputs.water_in instead of meal_logs.
   try {
     if (ST.trackHydration) {
-      if (!dismissedRecently(ST.hydrationNudgeDismissedAt)) {
+      if (!dismissedRecently(ST.hydrationNudgeDismissedAt) && onForAWeek(ST.hydrationTrackingEnabledAt)) {
         const { data } = await SB.from('daily_inputs').select('date, water_in')
           .eq('user_id', ST.user.id).gte('date', sevenDaysAgo.slice(0, 10)).gt('water_in', 0);
         if ((data || []).length < 2) ST.hydrationNudge = 'disable';

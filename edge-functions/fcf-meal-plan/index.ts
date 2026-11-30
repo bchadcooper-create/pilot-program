@@ -92,7 +92,7 @@ Make them genuinely different from each other (one from the library if the slot 
 // for the summary and packing list. A single call for the whole week took
 // longer than the 150 s edge-function limit (Nov 30 2026, first live run:
 // 504 at 150,459 ms). Parallel days finish in well under a minute.
-const DAY_SYSTEM = (_ctx: any) => `You are the nutrition planner inside Flight Crew Fitness, an app for airline pilots and flight attendants. You plan ONE day of a crew member's week; other days are planned in parallel, so keep to the weekBatchRecipes for prepped meals so the whole week shares the same 2 to 3 batch recipes.
+const DAY_SYSTEM = (_ctx: any) => `You are the nutrition planner inside Flight Crew Fitness, an app for airline pilots and flight attendants. You plan ONE day of a crew member's week; other days are planned in parallel. The batch-cooked meals have already been handed out across the week: a slot with assignedRecipe gets exactly that library recipe (source prepped, servings 1, or 1.5 if needed for the calorie target). A slot without assignedRecipe must NOT use any of the weekBatchRecipes; fill it with a non-batch library item (shelf staples and snacks), hotel, terminal, restaurant, home or crew food, so the member does not eat the same cooked meal more than a few times a week.
 ${RULES}
 Return ONLY JSON, no markdown: {"slots":[{"id":"<slot id>","source":"prepped|shelf|hotel|terminal|restaurant|home|crew|skip","recipeId":"<library id or null>","servings":1,"name":"<short name>","items":["<component>"],"macros":{"kcal":0,"protein":0,"carbs":0,"fat":0},"estimate":true,"note":"<one practical line>"}]}
 One entry per slot id, in order. For prepped or shelf, recipeId MUST be a library id; leave macros as zeros (the server computes them). For hotel, terminal, restaurant, home and crew give realistic macros and estimate:true. servings may be 0.5, 1, 1.5 or 2. Never place a keepCold recipe where the slot's allow list lacks "prepped".`;
@@ -114,6 +114,32 @@ export function pickWeekBatch(lib: any[], prefs: any): string[] {
     .sort((a: any, b: any) => b.score - a.score || a.id.localeCompare(b.id));
   const breakfast = lib.find((r: any) => r.meal.includes('breakfast') && r.keepCold && !avoid.some((w: string) => r.name.toLowerCase().includes(w)));
   return mains.slice(0, n).map((m: any) => m.id).concat(breakfast ? [breakfast.id] : []);
+}
+
+// Hand out the batch-cooked meals before the days are planned (Chad, Nov 30:
+// "I don't think I'd eat 10 servings of chicken salad in one week"). Days
+// are planned in parallel, so without this every day reached for the same
+// recipes. Each recipe is used at most prefs.maxRepeat times (default 3),
+// never twice in one day, trip days first (that is where prepped food earns
+// its place), then home days. Slots left over get no batch recipe.
+export function assignBatchMeals(days: any[], weekBatch: string[], prefs: any) {
+  const cap = Math.min(5, Math.max(2, Number(prefs?.maxRepeat) || 3));
+  const breakfastIds = weekBatch.filter(id => { const r = byId(id); return r && r.meal.includes('breakfast') && !r.meal.includes('lunch'); });
+  const mainIds = weekBatch.filter(id => !breakfastIds.includes(id));
+  const used = new Map<string, number>();
+  const order = days.map((d: any, i: number) => ({ d, i, away: !['home', 'dutyfree'].includes(d.kind) }))
+    .sort((a: any, b: any) => (a.away === b.away ? a.i - b.i : a.away ? -1 : 1));
+  for (const { d } of order) {
+    const today = new Set<string>();
+    for (const s of d.slots || []) {
+      if (!(s.allow || []).includes('prepped') || /snack/i.test(s.label || '')) continue;
+      const pool = /breakfast/i.test(s.label || '') ? breakfastIds : mainIds;
+      const pick = pool.filter(id => (used.get(id) || 0) < cap && !today.has(id)).sort((a, b) => (used.get(a) || 0) - (used.get(b) || 0))[0];
+      if (!pick) continue;
+      s.assignedRecipe = pick; used.set(pick, (used.get(pick) || 0) + 1); today.add(pick);
+    }
+  }
+  return { cap, used: Object.fromEntries(used) };
 }
 
 function parseJson(raw: string): any {
@@ -259,8 +285,9 @@ export async function buildWeek(o: any) {
   const progress = (stage: string) => save('building', { building: true, startedAt, progress: { done, total, stage } });
   try {
     const weekBatchRecipes = pickWeekBatch(lib, prefs);
+    const assignment = assignBatchMeals(days, weekBatchRecipes, prefs);
     const overview = days.map((d: any) => ({ date: d.date, kind: d.kind, label: d.label, tripDay: d.tripDay, coolerOk: d.coolerOk, report: d.report, release: d.release, slots: d.slots.map((s: any) => s.label + ' ' + s.time + ' ' + s.where) }));
-    console.log('meal-plan build start', weekStart, days.length, 'days, batch', weekBatchRecipes.join(','));
+    console.log('meal-plan build start', weekStart, days.length, 'days, batch', weekBatchRecipes.join(','), 'uses', JSON.stringify(assignment.used));
     const dayJob = async (d: any, i: number) => {
       const ctx = { day: d, yesterday: days[i - 1] ? { kind: days[i - 1].kind, label: days[i - 1].label } : null, tomorrow: days[i + 1] ? { kind: days[i + 1].kind, label: days[i + 1].label, report: days[i + 1].report } : null, targets, prefs, weekBatchRecipes, library: lib, hotelBreakfastBar: d.slots.some((s: any) => s.where === 'hotel' && /breakfast/i.test(s.label)) ? bar : [] };
       let out: any = null;
@@ -270,7 +297,20 @@ export async function buildWeek(o: any) {
       }
       done++;
       progress('Planned ' + done + ' of ' + total + ' parts').then(() => {}, () => {});
-      return { date: d.date, slots: (out && Array.isArray(out.slots)) ? out.slots : [] };
+      const slotsOut = (out && Array.isArray(out.slots)) ? out.slots : [];
+      for (const s of d.slots) {
+        const got = slotsOut.find((x: any) => x.id === s.id);
+        if (s.assignedRecipe && got && got.recipeId !== s.assignedRecipe) {
+          const r = byId(s.assignedRecipe)!;
+          Object.assign(got, { source: 'prepped', recipeId: r.id, servings: 1, name: r.name, items: [], note: got.note || '' });
+        }
+        if (!s.assignedRecipe && got && weekBatchRecipes.includes(got.recipeId)) {
+          // The model reused a batch meal on an unassigned slot: keep the day
+          // honest about repeats by turning it into a bought meal estimate.
+          Object.assign(got, { source: (s.allow || []).find((a: string) => !['prepped', 'shelf'].includes(a)) || 'home', recipeId: null, name: 'Fresh pick (not a batch meal)', items: [], macros: { kcal: s.kcalTarget, protein: s.proteinTarget, carbs: Math.round(s.kcalTarget * 0.4 / 4), fat: Math.round(s.kcalTarget * 0.3 / 9) }, note: 'Something fresh here instead of another batch meal. Tap Swap for options.' });
+        }
+      }
+      return { date: d.date, slots: slotsOut };
     };
     const prepJob = async () => {
       const ctx = { weekStart, overview, weekBatchRecipes: weekBatchRecipes.map((id: string) => { const r = byId(id); return r ? { id, name: r.name, yieldServings: r.yieldServings } : { id }; }), targets, prefs };

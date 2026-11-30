@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.74.5 / 20261130_07
+ * Version/build: fcf-v5.74.6 / 20261130_08
  */
 
-const FCF_VERSION = 'fcf-v5.74.5';
-const FCF_BUILD   = '20261130_07';
+const FCF_VERSION = 'fcf-v5.74.6';
+const FCF_BUILD   = '20261130_08';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -21781,7 +21781,7 @@ function mealPlannerEnabled() { return !!(ST.user && isPro() && PLANNER_OWNER_ID
 const PLANNER_DEFAULT_PREFS = {
   diet: 'omnivore', restrictions: [], avoid: '', likes: '', mealsPerDay: 4, prepStyle: 'cook', store: 'costco',
   hotelFridge: true, hotelMicrowave: true, coolerBag: true, prepHours: 2, budget: 'normal', weeklyBudget: '', bringMeals: 'auto', notes: '',
-  companyFood: 'none', companyFoodNote: '', screening: 'crew', proteinPowder: true, hotelBreakfast: true,
+  companyFood: 'none', companyFoodNote: '', screening: 'crew', proteinPowder: true, hotelBreakfast: true, maxRepeat: 3,
 };
 const PLANNER_COMPANY_FOOD = { none: 'None', one: 'One crew meal per duty day', each_leg: 'A crew meal on most legs', card: 'Company card or per diem for food', perdiem: 'Per diem only' };
 function plannerPrefs() { return Object.assign({}, PLANNER_DEFAULT_PREFS, ST.mealPlanPrefs || {}); }
@@ -22239,6 +22239,7 @@ function plannerIntakeHtml() {
   parts.push(q('Foods you like', plannerTextArea('likes', 'Chicken, rice bowls, Greek yogurt, tacos…'), 'The plan leans on these.'));
   parts.push(q('Meals a day', pick('mealsPerDay', [[3, '3'], [4, '4 (3 + snack)'], [5, '5 (3 + 2 snacks)']]) + toggle('proteinPowder', 'I travel with protein powder', 'Shakes become a fallback for any slot where food is hard to get, and the protein target per meal counts them.'), 'Protein is spread across all of them; four or more meals makes the per-meal target easier to hit.'));
   parts.push(q('How much do you want to cook?', pick('prepStyle', [['cook', 'Batch cook'], ['assemble', 'Assemble, no cooking'], ['buy', 'Mostly buy']]) + '<div style="height:10px"></div>' + pick('prepHours', [[1, 'About 1 hour a week'], [2, '2 hours'], [3, '3 hours or more']])));
+  parts.push(q('How many times a week will you eat the same cooked meal?', pick('maxRepeat', [[2, '2 times'], [3, '3 times'], [4, '4 times']]), 'Each batch recipe is capped at this many meals, never twice in one day. Trip days get the prepped meals first; the rest of the week is fresh, bought or shelf food.'));
   parts.push(q('Where do you shop?', pick('store', [['costco', 'Costco'], ['walmart', 'Walmart'], ['grocery', 'Any grocery store']]), 'The shopping list names items for that store where it helps.'));
   parts.push(q('On the road', toggle('coolerBag', 'I carry an insulated lunch bag with ice packs', 'Needed for any cold prepped food on day 1 of a trip.') + toggle('hotelFridge', 'My layover hotels usually have a fridge', 'Lets cold prepped food carry into day 2.') + toggle('hotelMicrowave', 'Usually a microwave too', 'Hot meals at the hotel; otherwise everything prepped eats cold.') + toggle('hotelBreakfast', 'Layover hotels usually have a free breakfast bar', 'The plan builds a plate from what those bars actually serve (eggs, hard-boiled eggs, bacon, Greek yogurt, oatmeal, fruit, waffles) with portions and macros, and says what to pocket for later.')));
   parts.push(q('Budget: money and time', pick('budget', [['tight', 'Tight'], ['normal', 'Normal'], ['flexible', 'Flexible']]) + '<div class="fb" style="gap:8px;margin-top:10px"><span style="font-size:0.75rem;color:var(--muted);white-space:nowrap">Groceries per week, about $</span><input type="number" inputmode="numeric" min="0" step="10" placeholder="optional" value="' + crewEsc(d.weeklyBudget) + '" oninput="ST.plannerDraft.weeklyBudget=this.value" style="width:120px;box-sizing:border-box;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--bg2,var(--bg));color:var(--text)"></div>', 'Prep time is the "how much do you want to cook" answer above. The dollar figure steers the shopping list toward bulk proteins, beans, eggs, oats and frozen vegetables when it is tight; the list shows what it assumes.'));
@@ -22316,6 +22317,15 @@ function plannerDayHtml() {
   }
   return parts.join('');
 }
+function plannerBatchLine(b) {
+  const n = Math.round((Number(b.servings) || 0) * 2) / 2;
+  const meals = n === 1 ? '1 meal' : (n % 1 ? n.toFixed(1) : n) + ' meals';
+  const batches = Math.max(1, Math.ceil(n / (b.yieldServings || 1)));
+  const parts = [meals + ' this week'];
+  if ((b.yieldServings || 1) > 1) parts.push(batches === 1 ? 'one batch (makes ' + b.yieldServings + ')' : batches + ' batches (each makes ' + b.yieldServings + ')');
+  parts.push(b.prepMinutes >= 5 ? 'about ' + (b.prepMinutes * batches) + ' min' : 'no cooking');
+  return parts.join(' · ');
+}
 function plannerPrepHtml() {
   const plan = ST.mealPlan; const prep = plan.prep || {};
   const parts = ['<div class="section-label" style="margin-top:0">PREP SHEET</div>'];
@@ -22323,7 +22333,7 @@ function plannerPrepHtml() {
   (prep.batches || []).forEach(b => {
     const isOpen = open === b.recipeId;
     parts.push('<div class="card mb12" style="padding:12px 14px' + (isOpen ? ';border-color:var(--gold)' : '') + '">');
-    parts.push('<div class="fb" style="cursor:pointer" onclick="ST.plannerRecipe=' + (isOpen ? 'null' : '\'' + b.recipeId + '\'') + ';renderPage()"><div><div style="font-size:0.875rem;font-weight:600">' + crewEsc(b.name) + '</div><div style="font-size:0.6875rem;color:var(--muted);margin-top:2px">' + b.servings + ' servings this week · batch makes ' + b.yieldServings + ' · about ' + b.prepMinutes + ' min</div></div><span style="color:var(--muted)">' + (isOpen ? '▾' : '▸') + '</span></div>');
+    parts.push('<div class="fb" style="cursor:pointer" onclick="ST.plannerRecipe=' + (isOpen ? 'null' : '\'' + b.recipeId + '\'') + ';renderPage()"><div><div style="font-size:0.875rem;font-weight:600">' + crewEsc(b.name) + '</div><div style="font-size:0.6875rem;color:var(--muted);margin-top:2px">' + plannerBatchLine(b) + '</div></div><span style="color:var(--muted)">' + (isOpen ? '▾' : '▸') + '</span></div>');
     if (isOpen) {
       parts.push('<ol style="font-size:0.75rem;line-height:1.6;margin:10px 0 0;padding-left:18px">' + (b.steps || []).map(s => '<li>' + crewEsc(s) + '</li>').join('') + '</ol>');
       if (b.storage) parts.push('<div style="font-size:0.6875rem;color:var(--muted);margin-top:8px">Fridge ' + b.storage.fridgeDays + ' days' + (b.storage.freezerOk ? ', freezes well' : '') + (b.storage.keepCold ? ', keep at 40 F or below' : ', shelf stable') + '. ' + crewEsc(b.storage.note || '') + '</div>');

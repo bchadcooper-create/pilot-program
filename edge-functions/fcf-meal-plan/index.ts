@@ -1,0 +1,261 @@
+// Supabase Edge Function: fcf-meal-plan
+//
+// Nutrition planner (Pro, owner-only while it is being built, Nov 30 2026).
+//
+// The app does the schedule work: it turns the member's week (flights,
+// layovers, trip blocks, duty-free days) into dated days with meal SLOTS,
+// each slot carrying a time, where the member will be (home, hotel,
+// terminal, aircraft), a calorie and protein target, and which sources are
+// allowed there (prepped cooler food, shelf-stable prepped food, hotel
+// breakfast, terminal, restaurant, home kitchen). That logic is
+// deterministic and unit-tested in app.js (plannerBuildWeek).
+//
+// This function fills the slots. It gives Claude the slots, the member's
+// intake answers, their targets and the recipe library (library.ts), and
+// asks for one meal per slot plus a prep sheet. It then does the arithmetic
+// itself: library meals get their macros from the library (scaled by
+// servings), the shopping list is summed from library ingredients, day
+// totals are computed, and anything far from target is flagged rather than
+// trusted. The finished plan is stored in meal_plans for the member.
+//
+// Modes:
+//   generate  { weekStart, tz, targets, prefs, days[] }  -> { plan }
+//   swap      { slot, day, prefs, targets, exclude[] }    -> { alternates[] }
+//
+// Reuses the Anthropic secret set for fcf-food-recognition.
+
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { LIBRARY, byId, libraryForPrompt, type Recipe } from "./library.ts";
+
+const ANTHROPIC_API_KEY = Deno.env.get('fcf-food-recognition');
+const ANTHROPIC_MODEL   = 'claude-sonnet-5';
+const LEGACY_MODEL      = 'claude-sonnet-4-6';
+const SUPABASE_URL      = Deno.env.get('SUPABASE_URL');
+const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY');
+const PLAN_VERSION      = 1;
+
+// While the planner is being built and tested it is only on for these
+// accounts, on top of the Pro check. Remove the allowlist to open it to Pro.
+const PLANNER_ALLOWLIST = ['7e41ca46-6e00-4c54-bc3f-2e45d923fe0b'];
+
+const CORS = {
+  'Access-Control-Allow-Origin':  '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+};
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
+
+// ── The rules the plan is built on (sources in claude/nutrition-planner-spec.md) ──
+const RULES = `
+HOUSE RULES FOR EVERY MEAL YOU PLACE
+1. Protein first. Each main meal carries about 0.4 g protein per kg of body weight (Schoenfeld and Aragon 2018, JISSN), the slot's proteinTarget tells you the number. Snacks carry 10 to 25 g. Never leave a main meal under 20 g.
+2. Build each plate as lean protein + vegetables or fruit + a slow carbohydrate (whole grain, potato, beans, fruit) + a little fat. That pattern holds the member's blood sugar steady through a long duty day and is what dietitians recommend for airports and hotels.
+3. Sodium: aim under 2,300 mg for the day (Dietary Guidelines for Americans 2020 to 2025). Pilots keep an FAA blood pressure limit, so do not stack two high-sodium picks (jerky, deli meat, canned soup, fast-food sandwiches) in one day.
+4. Added sugar low: under 10% of calories. Skip pastries, sweetened yogurt, juice and sugary bars.
+5. Night eating: nothing heavy within 2 to 3 hours of planned sleep (FAA fatigue guidance). Between midnight and 05:30 body-clock time, only a small protein snack if the member is on duty, otherwise nothing (NIOSH shift-work guidance).
+6. Before report: eat something. Skipping breakfast before a flight sets up a mid-morning low (FAA, AOPA). If report is before 05:30 make it light (300 to 400 kcal) and put a fuller meal in the first long gap.
+7. Food safety is non-negotiable. Cooler food is for trip day 1, and day 2 only when the slot says a hotel fridge is available. Day 3 and later: shelf-stable prepped food, hotel food, or bought food. Nothing perishable sits out more than 2 hours. Say so in the note when a meal depends on a fridge or microwave.
+8. TSA: solids fly. Yogurt, hummus, nut butter, soups and chili over 3.4 oz do not clear a checkpoint in a carry-on. Use single-serve cups, dry mixes, pouches, or plan to buy those items after security or near the hotel.
+9. Bought food: prefer grilled over fried, bowls and salads over sandwiches when protein is short, water or unsweetened drinks. Name the kind of place (hotel breakfast bar, terminal grab-and-go, sit-down near the hotel, grocery store) and give one concrete example order with a realistic macro estimate. Mark every bought meal estimate:true.
+10. Variety within reason: a member who batch-cooks wants 2 to 3 recipes repeated across the week, not 14 different ones. Reuse recipes across days; vary the bought meals.
+11. Respect the member's diet, allergies and dislikes exactly. Never place a disliked food, even as a side.
+12. Keep every day within about 10% of its calorie target and at or above its protein target. Hit the day, not each slot.
+`;
+
+const GENERATE_SYSTEM = (ctx: any) => `You are the nutrition planner inside Flight Crew Fitness, an app for airline pilots and flight attendants. You write a week of meals that fits a crew schedule exactly as given. You are not a doctor; the app shows its own disclaimer.
+${RULES}
+HOW TO ANSWER
+Return ONLY JSON, no markdown, with this shape:
+{"days":[{"date":"YYYY-MM-DD","slots":[{"id":"<slot id>","source":"prepped|shelf|hotel|terminal|restaurant|home|skip","recipeId":"<library id or null>","servings":1,"name":"<short name>","items":["<component>", "..."],"macros":{"kcal":0,"protein":0,"carbs":0,"fat":0},"estimate":true,"note":"<one practical line: where to get it, how to store or heat it, what to order>"}]}],
+ "prep":{"batches":[{"recipeId":"<id>","servings":0,"note":"<when to cook, how to pack>"}],
+         "extraShopping":[{"name":"","qty":"","section":"Produce|Dairy and eggs|Meat|Deli|Pantry|Frozen|Supplies"}],
+         "packing":["<what goes in the cooler bag, what goes in the suitcase, ice pack plan>"],
+         "tips":["<3 to 5 short tips specific to this week's trips>"]},
+ "summary":"<two sentences the member reads first: what this week looks like and the one thing to do before the trip>"}
+Rules for the JSON: one entry per slot id, in order. For source prepped or shelf, recipeId MUST be a library id and macros can be left as zeros (the server computes them from the library and servings). For hotel, terminal, restaurant and home, give realistic macros and estimate:true. servings may be 0.5, 1, 1.5 or 2 to meet the slot's calorie target. Use "skip" only for a slot the member should not eat (for example the middle of a red-eye), with the reason in note. Library recipes carry their own storage limits: never place a keepCold recipe where the slot's allow list lacks "prepped".
+Member context follows as JSON. The library lists what can be cooked ahead; every library entry is already filtered to the member's diet.`;
+
+const SWAP_SYSTEM = (ctx: any) => `You are the nutrition planner inside Flight Crew Fitness. The member tapped Swap on one meal. Offer three different replacements that fit the same slot: same time, same place, same allowed sources, same calorie and protein target, same storage and TSA limits, and nothing on the exclude list.
+${RULES}
+Return ONLY JSON: {"alternates":[{"source":"prepped|shelf|hotel|terminal|restaurant|home","recipeId":"<library id or null>","servings":1,"name":"","items":[""],"macros":{"kcal":0,"protein":0,"carbs":0,"fat":0},"estimate":true,"note":""}]}
+Make them genuinely different from each other (one from the library if the slot allows prepped or shelf food, one bought, one quick). For library picks leave macros as zeros; the server fills them.`;
+
+function parseJson(raw: string): any {
+  const clean = String(raw || '').replace(/```json|```/g, '').trim();
+  try { return JSON.parse(clean); } catch (_e) { /* salvage below */ }
+  const a = clean.indexOf('{'), b = clean.lastIndexOf('}');
+  if (a >= 0 && b > a) { try { return JSON.parse(clean.slice(a, b + 1)); } catch (_e) { /* give up */ } }
+  return null;
+}
+
+async function askClaude(system: string, user: unknown, maxText: number, effort: 'low' | 'medium'): Promise<any> {
+  const call = (legacy: boolean) => fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-api-key': ANTHROPIC_API_KEY!, 'anthropic-version': '2023-06-01' },
+    body: JSON.stringify(legacy ? {
+      model: LEGACY_MODEL, max_tokens: maxText, system,
+      messages: [{ role: 'user', content: JSON.stringify(user) }],
+    } : {
+      model: ANTHROPIC_MODEL, max_tokens: maxText + (effort === 'medium' ? 6000 : 2500),
+      output_config: { effort }, system,
+      messages: [{ role: 'user', content: JSON.stringify(user) }],
+    }),
+  });
+  const text = (r: any) => (r.content || []).filter((b: any) => b.type === 'text').map((b: any) => b.text || '').join('').trim();
+  let out: any = null;
+  let res = await call(false);
+  if (res.ok) {
+    const r = await res.json();
+    if (r.stop_reason === 'max_tokens') console.warn('meal-plan primary hit max_tokens');
+    out = parseJson(text(r));
+  } else console.warn('meal-plan primary failed', res.status, await res.text());
+  if (!out) {
+    res = await call(true);
+    if (!res.ok) throw new Error('ai_failed: ' + (await res.text()).slice(0, 300));
+    out = parseJson(text(await res.json()));
+  }
+  if (!out) throw new Error('ai_unparseable');
+  return out;
+}
+
+// ── Post-processing: the arithmetic the model is not trusted with ───────────
+const round = (n: number, d = 0) => { const p = Math.pow(10, d); return Math.round((Number(n) || 0) * p) / p; };
+
+export function applyLibrary(slot: any, allowCold: boolean) {
+  const r: Recipe | null = slot.recipeId ? byId(slot.recipeId) : null;
+  const servings = [0.5, 1, 1.5, 2].includes(Number(slot.servings)) ? Number(slot.servings) : 1;
+  if (r) {
+    slot.recipeId = r.id;
+    slot.servings = servings;
+    slot.name = slot.name || r.name;
+    slot.macros = { kcal: round(r.kcal * servings), protein: round(r.protein * servings), carbs: round(r.carbs * servings), fat: round(r.fat * servings) };
+    slot.fiber = r.fiber != null ? round(r.fiber * servings) : undefined;
+    slot.sodiumMg = r.sodiumMg != null ? round(r.sodiumMg * servings) : undefined;
+    slot.estimate = false;
+    slot.storage = r.storage;
+    slot.hotelNeeds = r.hotelNeeds || [];
+    if (r.storage.keepCold && !allowCold) slot.flags = (slot.flags || []).concat(['needs_cooler_not_available']);
+    if (!['prepped', 'shelf'].includes(slot.source)) slot.source = r.storage.keepCold ? 'prepped' : 'shelf';
+  } else {
+    slot.recipeId = null;
+    slot.servings = 1;
+    const m = slot.macros || {};
+    slot.macros = { kcal: round(m.kcal), protein: round(m.protein), carbs: round(m.carbs), fat: round(m.fat) };
+    slot.estimate = true;
+    if (['prepped', 'shelf'].includes(slot.source)) slot.source = 'home';
+  }
+  return slot;
+}
+
+export function flagSlot(slot: any, target: any) {
+  const flags: string[] = slot.flags || [];
+  if (slot.source !== 'skip') {
+    if (target.kcalTarget && Math.abs(slot.macros.kcal - target.kcalTarget) > Math.max(150, target.kcalTarget * 0.4)) flags.push('kcal_far_from_target');
+    if (target.proteinTarget && slot.macros.protein < target.proteinTarget * 0.6) flags.push('protein_low');
+    if (target.allow && !target.allow.includes(slot.source)) flags.push('source_not_allowed_here');
+  }
+  if (flags.length) slot.flags = flags; else delete slot.flags;
+  return slot;
+}
+
+function buildShopping(batches: any[], extra: any[]) {
+  const bySection: Record<string, { name: string; qty: string; store?: string; forRecipes: string[] }[]> = {};
+  const add = (section: string, name: string, qty: string, store: string | undefined, recipe: string) => {
+    const list = bySection[section] = bySection[section] || [];
+    const hit = list.find(x => x.name.toLowerCase() === name.toLowerCase());
+    if (hit) { if (!hit.forRecipes.includes(recipe)) hit.forRecipes.push(recipe); if (qty && !hit.qty.includes(qty)) hit.qty += ' + ' + qty; }
+    else list.push({ name, qty, store, forRecipes: recipe ? [recipe] : [] });
+  };
+  for (const b of batches) {
+    const r = byId(b.recipeId); if (!r) continue;
+    const mult = Math.max(1, Math.ceil((Number(b.servings) || r.yieldServings) / r.yieldServings));
+    for (const ing of r.ingredients) add(ing.section, ing.item, mult > 1 ? `${ing.qty} (x${mult})` : ing.qty, ing.store, r.name);
+  }
+  for (const e of extra || []) if (e && e.name) add(e.section || 'Pantry', e.name, e.qty || '', undefined, '');
+  const order = ['Produce', 'Meat', 'Deli', 'Dairy and eggs', 'Frozen', 'Pantry', 'Supplies'];
+  return Object.keys(bySection).sort((a, b) => (order.indexOf(a) + 99) % 99 - (order.indexOf(b) + 99) % 99)
+    .map(section => ({ section, items: bySection[section] }));
+}
+
+export function finishPlan(req: any, ai: any) {
+  const days = (req.days || []).map((d: any) => {
+    const aiDay = (ai.days || []).find((x: any) => x.date === d.date) || { slots: [] };
+    const slots = (d.slots || []).map((s: any) => {
+      const got = (aiDay.slots || []).find((x: any) => x.id === s.id) || { source: 'skip', name: 'No meal planned', note: 'The planner did not return a meal for this slot. Tap Swap to get options.', macros: {} };
+      const allowCold = (s.allow || []).includes('prepped');
+      const meal = flagSlot(applyLibrary({ ...got }, allowCold), s);
+      return { ...s, meal };
+    });
+    const eaten = slots.map((s: any) => s.meal).filter((m: any) => m.source !== 'skip');
+    const totals = eaten.reduce((a: any, m: any) => ({ kcal: a.kcal + m.macros.kcal, protein: a.protein + m.macros.protein, carbs: a.carbs + m.macros.carbs, fat: a.fat + m.macros.fat }), { kcal: 0, protein: 0, carbs: 0, fat: 0 });
+    const sodium = eaten.reduce((a: number, m: any) => a + (m.sodiumMg || 0), 0);
+    return { ...d, slots, totals, sodiumKnownMg: sodium, estimateShare: eaten.length ? round(eaten.filter((m: any) => m.estimate).length / eaten.length, 2) : 0 };
+  });
+  const batches = (ai.prep?.batches || []).filter((b: any) => byId(b.recipeId)).map((b: any) => {
+    const r = byId(b.recipeId)!;
+    return { recipeId: r.id, name: r.name, servings: Number(b.servings) || r.yieldServings, yieldServings: r.yieldServings, prepMinutes: r.prepMinutes, steps: r.steps, storage: r.storage, note: b.note || '' };
+  });
+  // Any library recipe used in the week but missing from batches gets one.
+  const used = new Map<string, number>();
+  for (const d of days) for (const s of d.slots) if (s.meal.recipeId) used.set(s.meal.recipeId, (used.get(s.meal.recipeId) || 0) + (s.meal.servings || 1));
+  for (const [id, n] of used) if (!batches.find((b: any) => b.recipeId === id)) {
+    const r = byId(id)!; batches.push({ recipeId: id, name: r.name, servings: n, yieldServings: r.yieldServings, prepMinutes: r.prepMinutes, steps: r.steps, storage: r.storage, note: '' });
+  }
+  for (const b of batches) b.servings = Math.max(b.servings, used.get(b.recipeId) || 0);
+  return {
+    version: PLAN_VERSION, generatedAt: new Date().toISOString(), weekStart: req.weekStart, tz: req.tz,
+    targets: req.targets, summary: String(ai.summary || '').slice(0, 600),
+    days,
+    prep: { batches, shopping: buildShopping(batches, ai.prep?.extraShopping || []), packing: (ai.prep?.packing || []).slice(0, 8), tips: (ai.prep?.tips || []).slice(0, 6) },
+  };
+}
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+  try {
+    const authHeader = req.headers.get('Authorization');
+    if (!authHeader) return json({ error: 'Unauthorized' }, 401);
+    const supabase = createClient(SUPABASE_URL!, SUPABASE_ANON_KEY!, { global: { headers: { Authorization: authHeader } } });
+    const { data: { user }, error: userErr } = await supabase.auth.getUser();
+    if (userErr || !user) return json({ error: 'Unauthorized' }, 401);
+
+    const { data: sub } = await supabase.from('subscriptions').select('tier, status, current_period_end').eq('user_id', user.id).maybeSingle();
+    const notExpired = !sub?.current_period_end || new Date(sub.current_period_end) > new Date();
+    const isPro = sub?.tier === 'pro' && (sub?.status === 'active' || sub?.status === 'grace') && notExpired;
+    if (!isPro) return json({ error: 'pro_required' }, 402);
+    if (!PLANNER_ALLOWLIST.includes(user.id)) return json({ error: 'not_enabled' }, 403);
+
+    const body = await req.json();
+    const mode = body.mode;
+    const diet = String(body.prefs?.diet || 'omnivore');
+    const lib = libraryForPrompt(diet);
+
+    if (mode === 'generate') {
+      const { weekStart, tz, targets, prefs, days } = body;
+      if (!weekStart || !Array.isArray(days) || !days.length || !targets) return json({ error: 'bad_request' }, 400);
+      if (days.length > 8 || days.some((d: any) => (d.slots || []).length > 6)) return json({ error: 'too_big' }, 400);
+      const ctx = { weekStart, tz, targets, prefs, days, library: lib };
+      const ai = await askClaude(GENERATE_SYSTEM(ctx), ctx, 9000, 'medium');
+      const plan = finishPlan({ weekStart, tz, targets, days }, ai);
+      const row = { user_id: user.id, week_start: weekStart, plan, prefs: prefs || {}, status: 'ready', updated_at: new Date().toISOString() };
+      const { error: upErr } = await supabase.from('meal_plans').upsert(row, { onConflict: 'user_id,week_start' });
+      if (upErr) console.error('meal_plans upsert failed', upErr.message);
+      return json({ plan, saved: !upErr });
+    }
+
+    if (mode === 'swap') {
+      const { slot, day, targets, prefs, exclude } = body;
+      if (!slot || !day) return json({ error: 'bad_request' }, 400);
+      const ctx = { day, slot, targets, prefs, exclude: exclude || [], library: lib };
+      const ai = await askClaude(SWAP_SYSTEM(ctx), ctx, 1800, 'low');
+      const allowCold = (slot.allow || []).includes('prepped');
+      const alternates = (ai.alternates || []).slice(0, 3).map((a: any) => flagSlot(applyLibrary({ ...a }, allowCold), slot));
+      return json({ alternates });
+    }
+
+    return json({ error: 'invalid_mode' }, 400);
+  } catch (err) {
+    console.error('fcf-meal-plan error:', err);
+    return json({ error: 'internal', detail: String(err).slice(0, 300) }, 500);
+  }
+});

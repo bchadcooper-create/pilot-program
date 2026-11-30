@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.75.0 / 20261130_10
+ * Version/build: fcf-v5.75.1 / 20261130_11
  */
 
-const FCF_VERSION = 'fcf-v5.75.0';
-const FCF_BUILD   = '20261130_10';
+const FCF_VERSION = 'fcf-v5.75.1';
+const FCF_BUILD   = '20261130_11';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -19146,6 +19146,7 @@ function renderMore(p) {
       ['Meds & supplement reminders',  '✓',       '✓'],
       ['Food photo analysis',          '3/week',  'Unlimited'],
       ['AI calendar classification',   '1/month', 'Unlimited'],
+      ['Weekly meal planner',          '–',       '✓'],
       ['AI progression analytics',     '–',       '✓'],
       ['AI fatigue calibration',       '–',       '✓'],
       ['AI fueling logistics',         '–',       '✓'],

@@ -351,3 +351,40 @@ export function libraryForPrompt(diet: string, restrictions: string[] = [], prot
     reheat: r.storage.reheat, tsa: r.storage.tsa, hotelNeeds: r.hotelNeeds || [],
   }));
 }
+
+// What a typical US hotel breakfast bar puts out (limited-service hotels:
+// Hampton, Holiday Inn Express, Fairfield, Courtyard-style buffets). Per
+// portion, approximate, USDA FoodData Central reference values. The planner
+// builds hotel breakfast slots from this list so the member gets a plate,
+// not "eat something at the hotel".
+export type BarItem = { item: string; portion: string; kcal: number; protein: number; carbs: number; fat: number; sodiumMg?: number; note?: string; diet: ('omnivore' | 'pescatarian' | 'vegetarian' | 'vegan')[]; contains?: ('dairy' | 'gluten' | 'nuts' | 'pork')[] };
+export const HOTEL_BREAKFAST: BarItem[] = [
+  { item: 'Scrambled eggs (usually liquid or powdered egg)', portion: '1 cup (2 spoonfuls)', kcal: 300, protein: 20, carbs: 4, fat: 22, sodiumMg: 500, note: 'Protein is real even when the eggs are powdered; the salt is the issue. The best protein on the bar.', diet: ['omnivore','pescatarian','vegetarian'] },
+  { item: 'Hard-boiled egg', portion: '1 egg', kcal: 78, protein: 6, carbs: 1, fat: 5, sodiumMg: 60, note: 'Take two for the bag: they keep until lunch.', diet: ['omnivore','pescatarian','vegetarian'] },
+  { item: 'Bacon', portion: '2 slices', kcal: 90, protein: 6, carbs: 0, fat: 7, sodiumMg: 370, note: 'Two slices, not six; the sodium adds up fast.', diet: ['omnivore'], contains: ['pork'] },
+  { item: 'Pork sausage links', portion: '2 links', kcal: 180, protein: 8, carbs: 1, fat: 16, sodiumMg: 420, diet: ['omnivore'], contains: ['pork'] },
+  { item: 'Turkey sausage links', portion: '2 links', kcal: 130, protein: 9, carbs: 1, fat: 10, sodiumMg: 380, diet: ['omnivore'] },
+  { item: 'Greek yogurt, plain', portion: '5.3 oz cup', kcal: 90, protein: 16, carbs: 6, fat: 0, sodiumMg: 60, note: 'Second-best protein on the bar. Flavored Greek is about 130 kcal with 12 g protein and 15 g sugar.', diet: ['omnivore','pescatarian','vegetarian'], contains: ['dairy'] },
+  { item: 'Regular flavored yogurt', portion: '6 oz cup', kcal: 150, protein: 6, carbs: 26, fat: 2, sodiumMg: 90, note: 'Mostly sugar; pick Greek when it is there.', diet: ['omnivore','pescatarian','vegetarian'], contains: ['dairy'] },
+  { item: 'Cottage cheese', portion: '1/2 cup', kcal: 90, protein: 12, carbs: 4, fat: 3, sodiumMg: 350, diet: ['omnivore','pescatarian','vegetarian'], contains: ['dairy'] },
+  { item: 'Oatmeal, plain', portion: '1 cup cooked', kcal: 160, protein: 6, carbs: 27, fat: 3, sodiumMg: 10, note: 'Add nuts or a scoop of your own protein powder; skip the brown sugar packets.', diet: ['omnivore','pescatarian','vegetarian','vegan'], contains: ['gluten'] },
+  { item: 'Mixed fruit (melon, pineapple, grapes)', portion: '1 cup', kcal: 80, protein: 1, carbs: 20, fat: 0, sodiumMg: 10, diet: ['omnivore','pescatarian','vegetarian','vegan'] },
+  { item: 'Banana or apple', portion: '1', kcal: 100, protein: 1, carbs: 26, fat: 0, sodiumMg: 1, note: 'Take one for the bag.', diet: ['omnivore','pescatarian','vegetarian','vegan'] },
+  { item: 'Whole wheat toast', portion: '1 slice', kcal: 80, protein: 4, carbs: 14, fat: 1, sodiumMg: 140, diet: ['omnivore','pescatarian','vegetarian','vegan'], contains: ['gluten'] },
+  { item: 'Peanut butter packet', portion: '1 tbsp', kcal: 95, protein: 4, carbs: 3, fat: 8, sodiumMg: 70, diet: ['omnivore','pescatarian','vegetarian','vegan'], contains: ['nuts'] },
+  { item: 'Make-your-own waffle', portion: '1 Belgian waffle', kcal: 400, protein: 7, carbs: 55, fat: 16, sodiumMg: 600, note: 'With 2 tbsp syrup add 100 kcal and 26 g sugar: a 500-kcal, 7 g protein breakfast. A treat on a day off, not a duty-day base.', diet: ['omnivore','pescatarian','vegetarian'], contains: ['gluten','dairy'] },
+  { item: 'Bagel with cream cheese', portion: '1 bagel + 1 tbsp', kcal: 330, protein: 12, carbs: 57, fat: 7, sodiumMg: 550, diet: ['omnivore','pescatarian','vegetarian'], contains: ['gluten','dairy'] },
+  { item: 'Biscuit and sausage gravy', portion: '1 biscuit, 1/2 cup gravy', kcal: 450, protein: 9, carbs: 45, fat: 26, sodiumMg: 1100, note: 'Half the day\'s sodium in one plate.', diet: ['omnivore'], contains: ['gluten','dairy','pork'] },
+  { item: 'Pastry or muffin', portion: '1', kcal: 400, protein: 5, carbs: 55, fat: 18, sodiumMg: 350, note: 'Skip; it is a dessert.', diet: ['omnivore','pescatarian','vegetarian'], contains: ['gluten','dairy'] },
+  { item: 'Cold cereal with 2% milk', portion: '1 cup + 1/2 cup', kcal: 170, protein: 6, carbs: 30, fat: 3, sodiumMg: 200, diet: ['omnivore','pescatarian','vegetarian'], contains: ['gluten','dairy'] },
+  { item: 'Orange juice', portion: '8 oz', kcal: 110, protein: 2, carbs: 26, fat: 0, sodiumMg: 2, note: 'Liquid sugar; water or black coffee instead.', diet: ['omnivore','pescatarian','vegetarian','vegan'] },
+  { item: 'Coffee, black', portion: '12 oz', kcal: 5, protein: 0, carbs: 0, fat: 0, sodiumMg: 5, note: 'Fine before a flight; none within 3 to 4 hours of planned sleep (FAA).', diet: ['omnivore','pescatarian','vegetarian','vegan'] },
+];
+export function hotelBarForPrompt(diet: string, restrictions: string[] = []) {
+  const has = (b: BarItem, k: string) => (b.contains || []).includes(k as any);
+  return HOTEL_BREAKFAST.filter(b => b.diet.includes(diet as any))
+    .filter(b => !((restrictions.includes('halal') || restrictions.includes('kosher')) && has(b, 'pork')))
+    .filter(b => !(restrictions.includes('gluten-free') && has(b, 'gluten')))
+    .filter(b => !(restrictions.includes('dairy-free') && has(b, 'dairy')))
+    .filter(b => !(restrictions.includes('nut-free') && has(b, 'nuts')));
+}

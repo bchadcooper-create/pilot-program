@@ -25,7 +25,7 @@
 // Reuses the Anthropic secret set for fcf-food-recognition.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { LIBRARY, byId, libraryForPrompt, type Recipe } from "./library.ts";
+import { LIBRARY, byId, libraryForPrompt, hotelBarForPrompt, type Recipe } from "./library.ts";
 
 const ANTHROPIC_API_KEY = Deno.env.get('fcf-food-recognition');
 const ANTHROPIC_MODEL   = 'claude-sonnet-5';
@@ -63,6 +63,7 @@ HOUSE RULES FOR EVERY MEAL YOU PLACE
 13. Company food. prefs.companyFood is one of none, one (one crew meal per duty day), each_leg (a crew meal on most legs), card (company card or per diem that pays for food), perdiem. When a slot's allow list contains "crew", a company meal is available there: use source "crew" for it when it is the sensible choice, name what to eat from a typical crew meal and what to leave (the dessert, the roll, the chips), give an estimate, and still offer a packed fallback in the note for the legs with no meal. With card or perdiem, bought meals cost the member nothing, so lean on bought food where the slot allows it and keep prepped food for early reports, late arrivals and places where nothing is open. Use prefs.companyFoodNote.
 14. Protein powder. If prefs.proteinPowder is true the member carries powder: a shake (about 120 kcal, 24 g protein per scoop in water) is the fallback for any slot where food is hard to get, and it can top up a low-protein bought meal; say so in the note. If false, never plan a shake.
 15. Budget. prefs.budget is tight, normal or flexible, and prefs.weeklyBudget, when set, is the approximate grocery dollars for the week. On tight or a low dollar figure, build around eggs, canned fish, chicken thighs or rotisserie chicken, beans and lentils, oats, rice, frozen vegetables, bananas and apples, repeat two recipes, and put a one-line cost note in prep.tips saying what the shopping list roughly costs and the biggest line item. prefs.prepHours (1, 2, 3) is the cooking time available for the week: match the number and size of batches to it (1 hour means no-cook assembly or one sheet pan).
+16. Hotel breakfast. When prefs.hotelBreakfast is true and a hotel slot is breakfast, build the plate from hotelBreakfastBar (the context lists what a typical US hotel bar serves with per-portion macros): name the exact items and portions in items[], sum them into macros, estimate:true, and keep it to the pattern eggs or Greek yogurt for protein, fruit, one slow carb, two slices of bacon at most. Say what to take for the bag (hard-boiled eggs, a banana, a yogurt cup). Waffles, pastries, biscuits and gravy and juice are named as what to skip on a duty day, not placed. If the bar is unlikely to have enough protein (vegan, or dairy-free and egg-free), fall back to the member's own carry food and say so.
 `;
 
 const GENERATE_SYSTEM = (ctx: any) => `You are the nutrition planner inside Flight Crew Fitness, an app for airline pilots and flight attendants. You write a week of meals that fits a crew schedule exactly as given. You are not a doctor; the app shows its own disclaimer.
@@ -237,7 +238,7 @@ Deno.serve(async (req) => {
       const { weekStart, tz, targets, prefs, days } = body;
       if (!weekStart || !Array.isArray(days) || !days.length || !targets) return json({ error: 'bad_request' }, 400);
       if (days.length > 8 || days.some((d: any) => (d.slots || []).length > 6)) return json({ error: 'too_big' }, 400);
-      const ctx = { weekStart, tz, targets, prefs, days, library: lib };
+      const ctx = { weekStart, tz, targets, prefs, days, library: lib, hotelBreakfastBar: prefs?.hotelBreakfast === false ? [] : hotelBarForPrompt(diet, Array.isArray(prefs?.restrictions) ? prefs.restrictions.map(String) : []) };
       const ai = await askClaude(GENERATE_SYSTEM(ctx), ctx, 9000, 'medium');
       const plan = finishPlan({ weekStart, tz, targets, days }, ai);
       const row = { user_id: user.id, week_start: weekStart, plan, prefs: prefs || {}, status: 'ready', updated_at: new Date().toISOString() };
@@ -249,7 +250,7 @@ Deno.serve(async (req) => {
     if (mode === 'swap') {
       const { slot, day, targets, prefs, exclude } = body;
       if (!slot || !day) return json({ error: 'bad_request' }, 400);
-      const ctx = { day, slot, targets, prefs, exclude: exclude || [], library: lib };
+      const ctx = { day, slot, targets, prefs, exclude: exclude || [], library: lib, hotelBreakfastBar: (slot.where === 'hotel' && /breakfast/i.test(String(slot.label || '')) && prefs?.hotelBreakfast !== false) ? hotelBarForPrompt(diet, Array.isArray(prefs?.restrictions) ? prefs.restrictions.map(String) : []) : [] };
       const ai = await askClaude(SWAP_SYSTEM(ctx), ctx, 1800, 'low');
       const allowCold = (slot.allow || []).includes('prepped');
       const alternates = (ai.alternates || []).slice(0, 3).map((a: any) => flagSlot(applyLibrary({ ...a }, allowCold), slot));

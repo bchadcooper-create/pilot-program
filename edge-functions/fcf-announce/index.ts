@@ -9,8 +9,11 @@
 // set to 'approved', and only those are sent. Tables are closed to the anon
 // key (RLS on, no policies).
 //
-//   POST {action:'drain', limit?}  -> sends up to `limit` (max 50) approved rows,
-//        skipping anyone in email_optouts. Logs to announce_log.
+//   POST {action:'drain', limit?}  -> sends up to `limit` (max 50) approved rows whose
+//        send_after has passed, skipping opt-outs and (skip_if_pro) members who are
+//        already Pro. {SPOTS} is filled with founding_spots_left at send time.
+//        A pg_cron job (fcf-announce-drain) calls this every 10 minutes.
+//        Logs to announce_log.
 //   GET or POST ?unsub=<token>     -> one-click unsubscribe (List-Unsubscribe),
 //        adds the address to email_optouts and marks any held/approved rows skipped.
 //
@@ -36,6 +39,16 @@ async function unsubscribe(token: string) {
   await SB.from('email_optouts').upsert({ email, user_id: row.user_id, source: 'link' }, { onConflict: 'email' });
   await SB.from('email_outbox').update({ status: 'skipped', detail: 'opted out' }).eq('to_email', row.to_email).in('status', ['held', 'approved']);
   return true;
+}
+
+async function isPro(userId: string) {
+  const { data } = await SB.from('subscriptions').select('tier,status,current_period_end').eq('user_id', userId).maybeSingle();
+  if (!data || data.tier !== 'pro' || !['active', 'grace'].includes(data.status)) return false;
+  return !data.current_period_end || new Date(data.current_period_end) > new Date();
+}
+async function spotsLeft(): Promise<number | null> {
+  const { data, error } = await SB.rpc('founding_spots_left');
+  return error || data == null ? null : Number(data);
 }
 
 async function sendOne(r: any) {
@@ -66,7 +79,8 @@ Deno.serve(async (req) => {
   let body: any = {}; try { body = await req.json(); } catch (_e) { /* empty */ }
   if (body.action !== 'drain') return json({ error: 'invalid_action' }, 400);
   const limit = Math.min(50, Math.max(1, Number(body.limit) || 25));
-  const { data: rows, error } = await SB.from('email_outbox').select('*').eq('status', 'approved').order('id').limit(limit);
+  const nowIso = new Date().toISOString();
+  const { data: rows, error } = await SB.from('email_outbox').select('*').eq('status', 'approved').or(`send_after.is.null,send_after.lte.${nowIso}`).order('id').limit(limit);
   if (error) return json({ error: error.message }, 500);
   const { data: outs } = await SB.from('email_optouts').select('email');
   const blocked = new Set((outs || []).map((o: any) => o.email.toLowerCase()));
@@ -76,12 +90,18 @@ Deno.serve(async (req) => {
     const { data: claimed } = await SB.from('email_outbox').update({ status: 'sending' }).eq('id', r.id).eq('status', 'approved').select('id');
     if (!claimed || !claimed.length) continue;
     if (blocked.has(r.to_email.toLowerCase())) { await SB.from('email_outbox').update({ status: 'skipped', detail: 'opted out' }).eq('id', r.id); result.skipped++; continue; }
+    if (r.skip_if_pro && r.user_id && await isPro(r.user_id)) { await SB.from('email_outbox').update({ status: 'skipped', detail: 'already Pro' }).eq('id', r.id); result.skipped++; continue; }
+    if (r.body_text.includes('{SPOTS}') || r.subject.includes('{SPOTS}')) {
+      const spots = await spotsLeft();
+      if (spots === null) { await SB.from('email_outbox').update({ status: 'approved' }).eq('id', r.id); result.errors.push('spots count unavailable'); break; }
+      r.body_text = r.body_text.replaceAll('{SPOTS}', String(spots)); r.subject = r.subject.replaceAll('{SPOTS}', String(spots));
+    }
     const s = await sendOne(r);
     await SB.from('email_outbox').update({ status: s.ok ? 'sent' : 'failed', detail: s.detail, sent_at: s.ok ? new Date().toISOString() : null }).eq('id', r.id);
     await SB.from('announce_log').insert({ campaign: r.campaign, user_id: r.user_id, status: s.ok ? 'sent' : 'failed', detail: s.detail, sent_at: new Date().toISOString() });
     if (s.ok) result.sent++; else { result.failed++; result.errors.push(s.detail); }
     await new Promise(res => setTimeout(res, 250));
   }
-  const { count } = await SB.from('email_outbox').select('id', { count: 'exact', head: true }).eq('status', 'approved');
+  const { count } = await SB.from('email_outbox').select('id', { count: 'exact', head: true }).eq('status', 'approved').or(`send_after.is.null,send_after.lte.${nowIso}`);
   return json({ ...result, remaining: count || 0 });
 });

@@ -22221,8 +22221,8 @@ function plannerEntryCardHtml(from) {
 // cards Pro members see, then the upgrade sheet. Sample data only; nothing
 // here reads or calls the planner function.
 const PLANNER_SAMPLE_DAY = {
-  date: '2026-12-08', kind: 'trip', label: 'Day 1 of 3 · PHX to ORD to DCA', report: '05:40',
-  legs: [{ dep: '06:25', from: 'PHX', to: 'ORD', arr: '11:50' }, { dep: '13:05', from: 'ORD', to: 'DCA', arr: '16:10' }],
+  date: '2026-12-08', kind: 'trip', label: 'Day 1 of 3 · DFW to ORD to DCA', report: '05:40',
+  legs: [{ dep: '06:25', from: 'DFW', to: 'ORD', arr: '08:45' }, { dep: '13:05', from: 'ORD', to: 'DCA', arr: '16:10' }],
   slots: [
     { id: 'p1', time: '04:55', label: 'Breakfast', where: 'home', kcalTarget: 450, proteinTarget: 35, meal: { source: 'prepped', name: 'Veggie egg muffins (3) + banana', items: ['Made Sunday', 'Eat before you drive in'], macros: { kcal: 430, protein: 31, carbs: 38, fat: 17 }, storage: { keepCold: true, reheat: 'microwave' } } },
     { id: 'p2', time: '09:30', label: 'Snack', where: 'aircraft', kcalTarget: 250, proteinTarget: 20, meal: { source: 'shelf', name: 'String cheese, apple, almonds', items: ['Flight bag'], macros: { kcal: 260, protein: 13, carbs: 22, fat: 15 }, storage: { keepCold: false } } },

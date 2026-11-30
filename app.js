@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.73.4 / 20261130_01
+ * Version/build: fcf-v5.74.0 / 20261130_02
  */
 
-const FCF_VERSION = 'fcf-v5.73.4';
-const FCF_BUILD   = '20261130_01';
+const FCF_VERSION = 'fcf-v5.74.0';
+const FCF_BUILD   = '20261130_02';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -189,8 +189,8 @@ function renderUnitsControl() {
 // (notifications, exports, the share picture).
 // ICONS:BEGIN  (written by scripts/build_icons.py; edit the table there, not here)
 // Lucide icons, ISC licence: vendor/lucide-LICENSE.txt
-const ICON_PATHS = {"arrow-down-to-line":"<path d=\"M12 17V3\"/><path d=\"m6 11 6 6 6-6\"/><path d=\"M19 21H5\"/>","award":"<path d=\"m15.477 12.89 1.515 8.526a.5.5 0 0 1-.81.47l-3.58-2.687a1 1 0 0 0-1.197 0l-3.586 2.686a.5.5 0 0 1-.81-.469l1.514-8.526\"/><circle cx=\"12\" cy=\"8\" r=\"6\"/>","badge-check":"<path d=\"M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z\"/><path d=\"m9 12 2 2 4-4\"/>","bandage":"<path d=\"M10 10.01h.01\"/><path d=\"M10 14.01h.01\"/><path d=\"M14 10.01h.01\"/><path d=\"M14 14.01h.01\"/><path d=\"M18 6v11.5\"/><path d=\"M6 6v12\"/><rect x=\"2\" y=\"6\" width=\"20\" height=\"12\" rx=\"2\"/>","bed":"<path d=\"M2 4v16\"/><path d=\"M2 8h18a2 2 0 0 1 2 2v10\"/><path d=\"M2 17h20\"/><path d=\"M6 8v9\"/>","beef":"<circle cx=\"12.5\" cy=\"8.5\" r=\"2.5\"/><path d=\"M12.5 2a6.5 6.5 0 0 0-6.22 4.6c-1.1 3.13-.78 3.9-3.18 6.08A3 3 0 0 0 5 18c4 0 8.4-1.8 11.4-4.3A6.5 6.5 0 0 0 12.5 2Z\"/><path d=\"m18.5 6 2.19 4.5a6.48 6.48 0 0 1 .31 2 6.49 6.49 0 0 1-2.6 5.2C15.4 20.2 11 22 7 22a3 3 0 0 1-2.68-1.66L2.4 16.5\"/>","bell":"<path d=\"M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9\"/><path d=\"M10.3 21a1.94 1.94 0 0 0 3.4 0\"/>","biceps-flexed":"<path d=\"M12.409 13.017A5 5 0 0 1 22 15c0 3.866-4 7-9 7-4.077 0-8.153-.82-10.371-2.462-.426-.316-.631-.832-.62-1.362C2.118 12.723 2.627 2 10 2a3 3 0 0 1 3 3 2 2 0 0 1-2 2c-1.105 0-1.64-.444-2-1\"/><path d=\"M15 14a5 5 0 0 0-7.584 2\"/><path d=\"M9.964 6.825C8.019 7.977 9.5 13 8 15\"/>","book-open":"<path d=\"M12 7v14\"/><path d=\"M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z\"/>","calendar":"<path d=\"M8 2v4\"/><path d=\"M16 2v4\"/><rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"/><path d=\"M3 10h18\"/>","camera":"<path d=\"M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z\"/><circle cx=\"12\" cy=\"13\" r=\"3\"/>","car-taxi-front":"<path d=\"M10 2h4\"/><path d=\"m21 8-2 2-1.5-3.7A2 2 0 0 0 15.646 5H8.4a2 2 0 0 0-1.903 1.257L5 10 3 8\"/><path d=\"M7 14h.01\"/><path d=\"M17 14h.01\"/><rect width=\"18\" height=\"8\" x=\"3\" y=\"10\" rx=\"2\"/><path d=\"M5 18v2\"/><path d=\"M19 18v2\"/>","chart-column":"<path d=\"M3 3v16a2 2 0 0 0 2 2h16\"/><path d=\"M18 17V9\"/><path d=\"M13 17V5\"/><path d=\"M8 17v-3\"/>","chevrons-up":"<path d=\"m17 11-5-5-5 5\"/><path d=\"m17 18-5-5-5 5\"/>","circle":"<circle cx=\"12\" cy=\"12\" r=\"10\"/>","circle-alert":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><line x1=\"12\" x2=\"12\" y1=\"8\" y2=\"12\"/><line x1=\"12\" x2=\"12.01\" y1=\"16\" y2=\"16\"/>","circle-check":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m9 12 2 2 4-4\"/>","clipboard-list":"<rect width=\"8\" height=\"4\" x=\"8\" y=\"2\" rx=\"1\" ry=\"1\"/><path d=\"M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2\"/><path d=\"M12 11h4\"/><path d=\"M12 16h4\"/><path d=\"M8 11h.01\"/><path d=\"M8 16h.01\"/>","clock":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><polyline points=\"12 6 12 12 16 14\"/>","coffee":"<path d=\"M10 2v2\"/><path d=\"M14 2v2\"/><path d=\"M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1\"/><path d=\"M6 2v2\"/>","cup-soda":"<path d=\"m6 8 1.75 12.28a2 2 0 0 0 2 1.72h4.54a2 2 0 0 0 2-1.72L18 8\"/><path d=\"M5 8h14\"/><path d=\"M7 15a6.47 6.47 0 0 1 5 0 6.47 6.47 0 0 0 5 0\"/><path d=\"m12 8 1-6h2\"/>","download":"<path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"/><polyline points=\"7 10 12 15 17 10\"/><line x1=\"12\" x2=\"12\" y1=\"15\" y2=\"3\"/>","droplet":"<path d=\"M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z\"/>","dumbbell":"<path d=\"M14.4 14.4 9.6 9.6\"/><path d=\"M18.657 21.485a2 2 0 1 1-2.829-2.828l-1.767 1.768a2 2 0 1 1-2.829-2.829l6.364-6.364a2 2 0 1 1 2.829 2.829l-1.768 1.767a2 2 0 1 1 2.828 2.829z\"/><path d=\"m21.5 21.5-1.4-1.4\"/><path d=\"M3.9 3.9 2.5 2.5\"/><path d=\"M6.404 12.768a2 2 0 1 1-2.829-2.829l1.768-1.767a2 2 0 1 1-2.828-2.829l2.828-2.828a2 2 0 1 1 2.829 2.828l1.767-1.768a2 2 0 1 1 2.829 2.829z\"/>","ear":"<path d=\"M6 8.5a6.5 6.5 0 1 1 13 0c0 6-6 6-6 10a3.5 3.5 0 1 1-7 0\"/><path d=\"M15 8.5a2.5 2.5 0 0 0-5 0v1a2 2 0 1 1 0 4\"/>","eye":"<path d=\"M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>","flame":"<path d=\"M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z\"/>","footprints":"<path d=\"M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0Z\"/><path d=\"M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0Z\"/><path d=\"M16 17h4\"/><path d=\"M4 13h4\"/>","gauge":"<path d=\"m12 14 4-4\"/><path d=\"M3.34 19a10 10 0 1 1 17.32 0\"/>","globe":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20\"/><path d=\"M2 12h20\"/>","graduation-cap":"<path d=\"M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z\"/><path d=\"M22 10v6\"/><path d=\"M6 12.5V16a6 3 0 0 0 12 0v-3.5\"/>","heart-pulse":"<path d=\"M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z\"/><path d=\"M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27\"/>","hotel":"<path d=\"M10 22v-6.57\"/><path d=\"M12 11h.01\"/><path d=\"M12 7h.01\"/><path d=\"M14 15.43V22\"/><path d=\"M15 16a5 5 0 0 0-6 0\"/><path d=\"M16 11h.01\"/><path d=\"M16 7h.01\"/><path d=\"M8 11h.01\"/><path d=\"M8 7h.01\"/><rect x=\"4\" y=\"2\" width=\"16\" height=\"20\" rx=\"2\"/>","hourglass":"<path d=\"M5 22h14\"/><path d=\"M5 2h14\"/><path d=\"M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22\"/><path d=\"M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2\"/>","id-card":"<path d=\"M16 10h2\"/><path d=\"M16 14h2\"/><path d=\"M6.17 15a3 3 0 0 1 5.66 0\"/><circle cx=\"9\" cy=\"11\" r=\"2\"/><rect x=\"2\" y=\"5\" width=\"20\" height=\"14\" rx=\"2\"/>","image":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" ry=\"2\"/><circle cx=\"9\" cy=\"9\" r=\"2\"/><path d=\"m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21\"/>","leaf":"<path d=\"M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z\"/><path d=\"M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12\"/>","lightbulb":"<path d=\"M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5\"/><path d=\"M9 18h6\"/><path d=\"M10 22h4\"/>","lock":"<rect width=\"18\" height=\"11\" x=\"3\" y=\"11\" rx=\"2\" ry=\"2\"/><path d=\"M7 11V7a5 5 0 0 1 10 0v4\"/>","medal":"<path d=\"M7.21 15 2.66 7.14a2 2 0 0 1 .13-2.2L4.4 2.8A2 2 0 0 1 6 2h12a2 2 0 0 1 1.6.8l1.6 2.14a2 2 0 0 1 .14 2.2L16.79 15\"/><path d=\"M11 12 5.12 2.2\"/><path d=\"m13 12 5.88-9.8\"/><path d=\"M8 7h8\"/><circle cx=\"12\" cy=\"17\" r=\"5\"/><path d=\"M12 18v-2h-.5\"/>","message-circle":"<path d=\"M7.9 20A9 9 0 1 0 4 16.1L2 22Z\"/>","moon":"<path d=\"M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z\"/>","newspaper":"<path d=\"M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2\"/><path d=\"M18 14h-8\"/><path d=\"M15 18h-5\"/><path d=\"M10 6h8v4h-8V6Z\"/>","notebook-pen":"<path d=\"M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4\"/><path d=\"M2 6h4\"/><path d=\"M2 10h4\"/><path d=\"M2 14h4\"/><path d=\"M2 18h4\"/><path d=\"M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z\"/>","pencil":"<path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\"/><path d=\"m15 5 4 4\"/>","person-standing":"<circle cx=\"12\" cy=\"5\" r=\"1\"/><path d=\"m9 20 3-6 3 6\"/><path d=\"m6 8 6 2 6-2\"/><path d=\"M12 10v4\"/>","pill":"<path d=\"m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z\"/><path d=\"m8.5 8.5 7 7\"/>","plane":"<path d=\"M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z\"/>","plane-landing":"<path d=\"M2 22h20\"/><path d=\"M3.77 10.77 2 9l2-4.5 1.1.55c.55.28.9.84.9 1.45s.35 1.17.9 1.45L8 8.5l3-6 1.05.53a2 2 0 0 1 1.09 1.52l.72 5.4a2 2 0 0 0 1.09 1.52l4.4 2.2c.42.22.78.55 1.01.96l.6 1.03c.49.88-.06 1.98-1.06 2.1l-1.18.15c-.47.06-.95-.02-1.37-.24L4.29 11.15a2 2 0 0 1-.52-.38Z\"/>","plane-takeoff":"<path d=\"M2 22h20\"/><path d=\"M6.36 17.4 4 17l-2-4 1.1-.55a2 2 0 0 1 1.8 0l.17.1a2 2 0 0 0 1.8 0L8 12 5 6l.9-.45a2 2 0 0 1 2.09.2l4.02 3a2 2 0 0 0 2.1.2l4.19-2.06a2.41 2.41 0 0 1 1.73-.17L21 7a1.4 1.4 0 0 1 .87 1.99l-.38.76c-.23.46-.6.84-1.07 1.08L7.58 17.2a2 2 0 0 1-1.22.18Z\"/>","radio":"<path d=\"M4.9 19.1C1 15.2 1 8.8 4.9 4.9\"/><path d=\"M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5\"/><circle cx=\"12\" cy=\"12\" r=\"2\"/><path d=\"M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5\"/><path d=\"M19.1 4.9C23 8.8 23 15.1 19.1 19\"/>","refresh-cw":"<path d=\"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8\"/><path d=\"M21 3v5h-5\"/><path d=\"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16\"/><path d=\"M8 16H3v5\"/>","repeat":"<path d=\"m17 2 4 4-4 4\"/><path d=\"M3 11v-1a4 4 0 0 1 4-4h14\"/><path d=\"m7 22-4-4 4-4\"/><path d=\"M21 13v1a4 4 0 0 1-4 4H3\"/>","route":"<circle cx=\"6\" cy=\"19\" r=\"3\"/><path d=\"M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15\"/><circle cx=\"18\" cy=\"5\" r=\"3\"/>","save":"<path d=\"M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z\"/><path d=\"M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7\"/><path d=\"M7 3v4a1 1 0 0 0 1 1h7\"/>","scale":"<path d=\"m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z\"/><path d=\"m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z\"/><path d=\"M7 21h10\"/><path d=\"M12 3v18\"/><path d=\"M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2\"/>","scan-barcode":"<path d=\"M3 7V5a2 2 0 0 1 2-2h2\"/><path d=\"M17 3h2a2 2 0 0 1 2 2v2\"/><path d=\"M21 17v2a2 2 0 0 1-2 2h-2\"/><path d=\"M7 21H5a2 2 0 0 1-2-2v-2\"/><path d=\"M8 7v10\"/><path d=\"M12 7v10\"/><path d=\"M17 7v10\"/>","search":"<circle cx=\"11\" cy=\"11\" r=\"8\"/><path d=\"m21 21-4.3-4.3\"/>","settings":"<path d=\"M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>","share":"<path d=\"M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8\"/><polyline points=\"16 6 12 2 8 6\"/><line x1=\"12\" x2=\"12\" y1=\"2\" y2=\"15\"/>","share-2":"<circle cx=\"18\" cy=\"5\" r=\"3\"/><circle cx=\"6\" cy=\"12\" r=\"3\"/><circle cx=\"18\" cy=\"19\" r=\"3\"/><line x1=\"8.59\" x2=\"15.42\" y1=\"13.51\" y2=\"17.49\"/><line x1=\"15.41\" x2=\"8.59\" y1=\"6.51\" y2=\"10.49\"/>","shield":"<path d=\"M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z\"/>","siren":"<path d=\"M7 18v-6a5 5 0 1 1 10 0v6\"/><path d=\"M5 21a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-1a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2z\"/><path d=\"M21 12h1\"/><path d=\"M18.5 4.5 18 5\"/><path d=\"M2 12h1\"/><path d=\"M12 2v1\"/><path d=\"m4.929 4.929.707.707\"/><path d=\"M12 12v6\"/>","smartphone":"<rect width=\"14\" height=\"20\" x=\"5\" y=\"2\" rx=\"2\" ry=\"2\"/><path d=\"M12 18h.01\"/>","sprout":"<path d=\"M7 20h10\"/><path d=\"M10 20c5.5-2.5.8-6.4 3-10\"/><path d=\"M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8z\"/><path d=\"M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z\"/>","star":"<path d=\"M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z\"/>","stethoscope":"<path d=\"M11 2v2\"/><path d=\"M5 2v2\"/><path d=\"M5 3H4a2 2 0 0 0-2 2v4a6 6 0 0 0 12 0V5a2 2 0 0 0-2-2h-1\"/><path d=\"M8 15a6 6 0 0 0 12 0v-3\"/><circle cx=\"20\" cy=\"10\" r=\"2\"/>","sun":"<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2\"/><path d=\"M12 20v2\"/><path d=\"m4.93 4.93 1.41 1.41\"/><path d=\"m17.66 17.66 1.41 1.41\"/><path d=\"M2 12h2\"/><path d=\"M20 12h2\"/><path d=\"m6.34 17.66-1.41 1.41\"/><path d=\"m19.07 4.93-1.41 1.41\"/>","sunrise":"<path d=\"M12 2v8\"/><path d=\"m4.93 10.93 1.41 1.41\"/><path d=\"M2 18h2\"/><path d=\"M20 18h2\"/><path d=\"m19.07 10.93-1.41 1.41\"/><path d=\"M22 22H2\"/><path d=\"m8 6 4-4 4 4\"/><path d=\"M16 18a4 4 0 0 0-8 0\"/>","target":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><circle cx=\"12\" cy=\"12\" r=\"6\"/><circle cx=\"12\" cy=\"12\" r=\"2\"/>","thumbs-up":"<path d=\"M7 10v12\"/><path d=\"M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z\"/>","timer":"<line x1=\"10\" x2=\"14\" y1=\"2\" y2=\"2\"/><line x1=\"12\" x2=\"15\" y1=\"14\" y2=\"11\"/><circle cx=\"12\" cy=\"14\" r=\"8\"/>","trash-2":"<path d=\"M3 6h18\"/><path d=\"M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6\"/><path d=\"M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2\"/><line x1=\"10\" x2=\"10\" y1=\"11\" y2=\"17\"/><line x1=\"14\" x2=\"14\" y1=\"11\" y2=\"17\"/>","trending-down":"<polyline points=\"22 17 13.5 8.5 8.5 13.5 2 7\"/><polyline points=\"16 17 22 17 22 11\"/>","trending-up":"<polyline points=\"22 7 13.5 15.5 8.5 10.5 2 17\"/><polyline points=\"16 7 22 7 22 13\"/>","triangle-alert":"<path d=\"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3\"/><path d=\"M12 9v4\"/><path d=\"M12 17h.01\"/>","trophy":"<path d=\"M6 9H4.5a2.5 2.5 0 0 1 0-5H6\"/><path d=\"M18 9h1.5a2.5 2.5 0 0 0 0-5H18\"/><path d=\"M4 22h16\"/><path d=\"M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22\"/><path d=\"M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22\"/><path d=\"M18 2H6v7a6 6 0 0 0 12 0V2Z\"/>","user":"<path d=\"M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2\"/><circle cx=\"12\" cy=\"7\" r=\"4\"/>","users":"<path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"/><circle cx=\"9\" cy=\"7\" r=\"4\"/><path d=\"M22 21v-2a4 4 0 0 0-3-3.87\"/><path d=\"M16 3.13a4 4 0 0 1 0 7.75\"/>","utensils":"<path d=\"M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2\"/><path d=\"M7 2v20\"/><path d=\"M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7\"/>","video":"<path d=\"m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5\"/><rect x=\"2\" y=\"6\" width=\"14\" height=\"12\" rx=\"2\"/>","watch":"<circle cx=\"12\" cy=\"12\" r=\"6\"/><polyline points=\"12 10 12 12 13 13\"/><path d=\"m16.13 7.66-.81-4.05a2 2 0 0 0-2-1.61h-2.68a2 2 0 0 0-2 1.61l-.78 4.05\"/><path d=\"m7.88 16.36.8 4a2 2 0 0 0 2 1.61h2.72a2 2 0 0 0 2-1.61l.81-4.05\"/>","wifi":"<path d=\"M12 20h.01\"/><path d=\"M2 8.82a15 15 0 0 1 20 0\"/><path d=\"M5 12.859a10 10 0 0 1 14 0\"/><path d=\"M8.5 16.429a5 5 0 0 1 7 0\"/>","wrench":"<path d=\"M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z\"/>","zap":"<path d=\"M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z\"/>"};
-const EMOJI_ICONS = {"🏀":"chevrons-up","💪":"biceps-flexed","🌿":"leaf","🔥":"flame","🚶":"footprints","🏃":"route","🏋":"dumbbell","🍑":"target","⚡":"zap","🦵":"arrow-down-to-line","🎯":"target","🧘":"person-standing","❤":"heart-pulse","🌱":"sprout","✅":"circle-check:ok","⚠":"triangle-alert:warn","🚨":"siren:err","🔴":"circle-alert:err","🟢":"circle-check:ok","🟡":"circle-alert:warn","💡":"lightbulb","🔒":"lock","🚕":"car-taxi-front","🛫":"plane-takeoff","🛬":"plane-landing","✈️":"plane","📅":"calendar","🏨":"hotel","🛏":"bed","📟":"radio","🎓":"graduation-cap","😴":"moon","🕐":"clock","☀":"sun","🌅":"sunrise","🌍":"globe","⭐":"star","🏅":"medal","🏆":"trophy","🎖":"award","💯":"badge-check","🦾":"shield","🥇":"medal:gold","🥈":"medal","🥉":"medal","👟":"footprints","💧":"droplet","💊":"pill","🩹":"bandage","🩺":"stethoscope","👁":"eye","👂":"ear","⚖":"scale","🥩":"beef","🍽":"utensils","☕":"coffee","🥣":"utensils","🥤":"cup-soda","📉":"trending-down","📈":"trending-up","📊":"chart-column","📋":"clipboard-list","📝":"notebook-pen","🪪":"id-card","📖":"book-open","📰":"newspaper","👤":"user","👥":"users","💬":"message-circle","👏":"thumbs-up","👍":"thumbs-up","📡":"share-2","📤":"share","📥":"download","⬆":"share","🛡":"shield","⌚":"watch","💍":"circle","📱":"smartphone","📲":"smartphone","🔔":"bell","📷":"camera","🖼":"image","📹":"video","🔎":"search","⚙":"settings","🗑":"trash-2","✏":"pencil","💾":"save","⏱":"timer","⏳":"hourglass","🛠":"wrench","🔁":"repeat","🔄":"refresh-cw","🔢":"scan-barcode","🚦":"gauge","📶":"wifi"};
+const ICON_PATHS = {"arrow-down-to-line":"<path d=\"M12 17V3\"/><path d=\"m6 11 6 6 6-6\"/><path d=\"M19 21H5\"/>","award":"<path d=\"m15.477 12.89 1.515 8.526a.5.5 0 0 1-.81.47l-3.58-2.687a1 1 0 0 0-1.197 0l-3.586 2.686a.5.5 0 0 1-.81-.469l1.514-8.526\"/><circle cx=\"12\" cy=\"8\" r=\"6\"/>","badge-check":"<path d=\"M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z\"/><path d=\"m9 12 2 2 4-4\"/>","bandage":"<path d=\"M10 10.01h.01\"/><path d=\"M10 14.01h.01\"/><path d=\"M14 10.01h.01\"/><path d=\"M14 14.01h.01\"/><path d=\"M18 6v11.5\"/><path d=\"M6 6v12\"/><rect x=\"2\" y=\"6\" width=\"20\" height=\"12\" rx=\"2\"/>","bed":"<path d=\"M2 4v16\"/><path d=\"M2 8h18a2 2 0 0 1 2 2v10\"/><path d=\"M2 17h20\"/><path d=\"M6 8v9\"/>","beef":"<circle cx=\"12.5\" cy=\"8.5\" r=\"2.5\"/><path d=\"M12.5 2a6.5 6.5 0 0 0-6.22 4.6c-1.1 3.13-.78 3.9-3.18 6.08A3 3 0 0 0 5 18c4 0 8.4-1.8 11.4-4.3A6.5 6.5 0 0 0 12.5 2Z\"/><path d=\"m18.5 6 2.19 4.5a6.48 6.48 0 0 1 .31 2 6.49 6.49 0 0 1-2.6 5.2C15.4 20.2 11 22 7 22a3 3 0 0 1-2.68-1.66L2.4 16.5\"/>","bell":"<path d=\"M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9\"/><path d=\"M10.3 21a1.94 1.94 0 0 0 3.4 0\"/>","biceps-flexed":"<path d=\"M12.409 13.017A5 5 0 0 1 22 15c0 3.866-4 7-9 7-4.077 0-8.153-.82-10.371-2.462-.426-.316-.631-.832-.62-1.362C2.118 12.723 2.627 2 10 2a3 3 0 0 1 3 3 2 2 0 0 1-2 2c-1.105 0-1.64-.444-2-1\"/><path d=\"M15 14a5 5 0 0 0-7.584 2\"/><path d=\"M9.964 6.825C8.019 7.977 9.5 13 8 15\"/>","book-open":"<path d=\"M12 7v14\"/><path d=\"M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z\"/>","calendar":"<path d=\"M8 2v4\"/><path d=\"M16 2v4\"/><rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"/><path d=\"M3 10h18\"/>","camera":"<path d=\"M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z\"/><circle cx=\"12\" cy=\"13\" r=\"3\"/>","car-taxi-front":"<path d=\"M10 2h4\"/><path d=\"m21 8-2 2-1.5-3.7A2 2 0 0 0 15.646 5H8.4a2 2 0 0 0-1.903 1.257L5 10 3 8\"/><path d=\"M7 14h.01\"/><path d=\"M17 14h.01\"/><rect width=\"18\" height=\"8\" x=\"3\" y=\"10\" rx=\"2\"/><path d=\"M5 18v2\"/><path d=\"M19 18v2\"/>","chart-column":"<path d=\"M3 3v16a2 2 0 0 0 2 2h16\"/><path d=\"M18 17V9\"/><path d=\"M13 17V5\"/><path d=\"M8 17v-3\"/>","chevrons-up":"<path d=\"m17 11-5-5-5 5\"/><path d=\"m17 18-5-5-5 5\"/>","circle":"<circle cx=\"12\" cy=\"12\" r=\"10\"/>","circle-alert":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><line x1=\"12\" x2=\"12\" y1=\"8\" y2=\"12\"/><line x1=\"12\" x2=\"12.01\" y1=\"16\" y2=\"16\"/>","circle-check":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m9 12 2 2 4-4\"/>","clipboard-list":"<rect width=\"8\" height=\"4\" x=\"8\" y=\"2\" rx=\"1\" ry=\"1\"/><path d=\"M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2\"/><path d=\"M12 11h4\"/><path d=\"M12 16h4\"/><path d=\"M8 11h.01\"/><path d=\"M8 16h.01\"/>","clock":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><polyline points=\"12 6 12 12 16 14\"/>","coffee":"<path d=\"M10 2v2\"/><path d=\"M14 2v2\"/><path d=\"M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1\"/><path d=\"M6 2v2\"/>","cooking-pot":"<path d=\"M2 12h20\"/><path d=\"M20 12v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8\"/><path d=\"m4 8 16-4\"/><path d=\"m8.86 6.78-.45-1.81a2 2 0 0 1 1.45-2.43l1.94-.48a2 2 0 0 1 2.43 1.46l.45 1.8\"/>","cup-soda":"<path d=\"m6 8 1.75 12.28a2 2 0 0 0 2 1.72h4.54a2 2 0 0 0 2-1.72L18 8\"/><path d=\"M5 8h14\"/><path d=\"M7 15a6.47 6.47 0 0 1 5 0 6.47 6.47 0 0 0 5 0\"/><path d=\"m12 8 1-6h2\"/>","download":"<path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"/><polyline points=\"7 10 12 15 17 10\"/><line x1=\"12\" x2=\"12\" y1=\"15\" y2=\"3\"/>","droplet":"<path d=\"M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z\"/>","dumbbell":"<path d=\"M14.4 14.4 9.6 9.6\"/><path d=\"M18.657 21.485a2 2 0 1 1-2.829-2.828l-1.767 1.768a2 2 0 1 1-2.829-2.829l6.364-6.364a2 2 0 1 1 2.829 2.829l-1.768 1.767a2 2 0 1 1 2.828 2.829z\"/><path d=\"m21.5 21.5-1.4-1.4\"/><path d=\"M3.9 3.9 2.5 2.5\"/><path d=\"M6.404 12.768a2 2 0 1 1-2.829-2.829l1.768-1.767a2 2 0 1 1-2.828-2.829l2.828-2.828a2 2 0 1 1 2.829 2.828l1.767-1.768a2 2 0 1 1 2.829 2.829z\"/>","ear":"<path d=\"M6 8.5a6.5 6.5 0 1 1 13 0c0 6-6 6-6 10a3.5 3.5 0 1 1-7 0\"/><path d=\"M15 8.5a2.5 2.5 0 0 0-5 0v1a2 2 0 1 1 0 4\"/>","eye":"<path d=\"M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>","flame":"<path d=\"M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z\"/>","footprints":"<path d=\"M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0Z\"/><path d=\"M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0Z\"/><path d=\"M16 17h4\"/><path d=\"M4 13h4\"/>","gauge":"<path d=\"m12 14 4-4\"/><path d=\"M3.34 19a10 10 0 1 1 17.32 0\"/>","globe":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20\"/><path d=\"M2 12h20\"/>","graduation-cap":"<path d=\"M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z\"/><path d=\"M22 10v6\"/><path d=\"M6 12.5V16a6 3 0 0 0 12 0v-3.5\"/>","heart-pulse":"<path d=\"M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z\"/><path d=\"M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27\"/>","hotel":"<path d=\"M10 22v-6.57\"/><path d=\"M12 11h.01\"/><path d=\"M12 7h.01\"/><path d=\"M14 15.43V22\"/><path d=\"M15 16a5 5 0 0 0-6 0\"/><path d=\"M16 11h.01\"/><path d=\"M16 7h.01\"/><path d=\"M8 11h.01\"/><path d=\"M8 7h.01\"/><rect x=\"4\" y=\"2\" width=\"16\" height=\"20\" rx=\"2\"/>","hourglass":"<path d=\"M5 22h14\"/><path d=\"M5 2h14\"/><path d=\"M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22\"/><path d=\"M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2\"/>","house":"<path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\"/><path d=\"M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/>","id-card":"<path d=\"M16 10h2\"/><path d=\"M16 14h2\"/><path d=\"M6.17 15a3 3 0 0 1 5.66 0\"/><circle cx=\"9\" cy=\"11\" r=\"2\"/><rect x=\"2\" y=\"5\" width=\"20\" height=\"14\" rx=\"2\"/>","image":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" ry=\"2\"/><circle cx=\"9\" cy=\"9\" r=\"2\"/><path d=\"m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21\"/>","leaf":"<path d=\"M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z\"/><path d=\"M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12\"/>","lightbulb":"<path d=\"M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5\"/><path d=\"M9 18h6\"/><path d=\"M10 22h4\"/>","lock":"<rect width=\"18\" height=\"11\" x=\"3\" y=\"11\" rx=\"2\" ry=\"2\"/><path d=\"M7 11V7a5 5 0 0 1 10 0v4\"/>","medal":"<path d=\"M7.21 15 2.66 7.14a2 2 0 0 1 .13-2.2L4.4 2.8A2 2 0 0 1 6 2h12a2 2 0 0 1 1.6.8l1.6 2.14a2 2 0 0 1 .14 2.2L16.79 15\"/><path d=\"M11 12 5.12 2.2\"/><path d=\"m13 12 5.88-9.8\"/><path d=\"M8 7h8\"/><circle cx=\"12\" cy=\"17\" r=\"5\"/><path d=\"M12 18v-2h-.5\"/>","message-circle":"<path d=\"M7.9 20A9 9 0 1 0 4 16.1L2 22Z\"/>","moon":"<path d=\"M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z\"/>","newspaper":"<path d=\"M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2\"/><path d=\"M18 14h-8\"/><path d=\"M15 18h-5\"/><path d=\"M10 6h8v4h-8V6Z\"/>","notebook-pen":"<path d=\"M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4\"/><path d=\"M2 6h4\"/><path d=\"M2 10h4\"/><path d=\"M2 14h4\"/><path d=\"M2 18h4\"/><path d=\"M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z\"/>","pencil":"<path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\"/><path d=\"m15 5 4 4\"/>","person-standing":"<circle cx=\"12\" cy=\"5\" r=\"1\"/><path d=\"m9 20 3-6 3 6\"/><path d=\"m6 8 6 2 6-2\"/><path d=\"M12 10v4\"/>","pill":"<path d=\"m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z\"/><path d=\"m8.5 8.5 7 7\"/>","plane":"<path d=\"M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z\"/>","plane-landing":"<path d=\"M2 22h20\"/><path d=\"M3.77 10.77 2 9l2-4.5 1.1.55c.55.28.9.84.9 1.45s.35 1.17.9 1.45L8 8.5l3-6 1.05.53a2 2 0 0 1 1.09 1.52l.72 5.4a2 2 0 0 0 1.09 1.52l4.4 2.2c.42.22.78.55 1.01.96l.6 1.03c.49.88-.06 1.98-1.06 2.1l-1.18.15c-.47.06-.95-.02-1.37-.24L4.29 11.15a2 2 0 0 1-.52-.38Z\"/>","plane-takeoff":"<path d=\"M2 22h20\"/><path d=\"M6.36 17.4 4 17l-2-4 1.1-.55a2 2 0 0 1 1.8 0l.17.1a2 2 0 0 0 1.8 0L8 12 5 6l.9-.45a2 2 0 0 1 2.09.2l4.02 3a2 2 0 0 0 2.1.2l4.19-2.06a2.41 2.41 0 0 1 1.73-.17L21 7a1.4 1.4 0 0 1 .87 1.99l-.38.76c-.23.46-.6.84-1.07 1.08L7.58 17.2a2 2 0 0 1-1.22.18Z\"/>","radio":"<path d=\"M4.9 19.1C1 15.2 1 8.8 4.9 4.9\"/><path d=\"M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5\"/><circle cx=\"12\" cy=\"12\" r=\"2\"/><path d=\"M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5\"/><path d=\"M19.1 4.9C23 8.8 23 15.1 19.1 19\"/>","refresh-cw":"<path d=\"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8\"/><path d=\"M21 3v5h-5\"/><path d=\"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16\"/><path d=\"M8 16H3v5\"/>","repeat":"<path d=\"m17 2 4 4-4 4\"/><path d=\"M3 11v-1a4 4 0 0 1 4-4h14\"/><path d=\"m7 22-4-4 4-4\"/><path d=\"M21 13v1a4 4 0 0 1-4 4H3\"/>","route":"<circle cx=\"6\" cy=\"19\" r=\"3\"/><path d=\"M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15\"/><circle cx=\"18\" cy=\"5\" r=\"3\"/>","save":"<path d=\"M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z\"/><path d=\"M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7\"/><path d=\"M7 3v4a1 1 0 0 0 1 1h7\"/>","scale":"<path d=\"m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z\"/><path d=\"m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z\"/><path d=\"M7 21h10\"/><path d=\"M12 3v18\"/><path d=\"M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2\"/>","scan-barcode":"<path d=\"M3 7V5a2 2 0 0 1 2-2h2\"/><path d=\"M17 3h2a2 2 0 0 1 2 2v2\"/><path d=\"M21 17v2a2 2 0 0 1-2 2h-2\"/><path d=\"M7 21H5a2 2 0 0 1-2-2v-2\"/><path d=\"M8 7v10\"/><path d=\"M12 7v10\"/><path d=\"M17 7v10\"/>","search":"<circle cx=\"11\" cy=\"11\" r=\"8\"/><path d=\"m21 21-4.3-4.3\"/>","settings":"<path d=\"M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>","share":"<path d=\"M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8\"/><polyline points=\"16 6 12 2 8 6\"/><line x1=\"12\" x2=\"12\" y1=\"2\" y2=\"15\"/>","share-2":"<circle cx=\"18\" cy=\"5\" r=\"3\"/><circle cx=\"6\" cy=\"12\" r=\"3\"/><circle cx=\"18\" cy=\"19\" r=\"3\"/><line x1=\"8.59\" x2=\"15.42\" y1=\"13.51\" y2=\"17.49\"/><line x1=\"15.41\" x2=\"8.59\" y1=\"6.51\" y2=\"10.49\"/>","shield":"<path d=\"M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z\"/>","shopping-cart":"<circle cx=\"8\" cy=\"21\" r=\"1\"/><circle cx=\"19\" cy=\"21\" r=\"1\"/><path d=\"M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12\"/>","siren":"<path d=\"M7 18v-6a5 5 0 1 1 10 0v6\"/><path d=\"M5 21a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-1a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2z\"/><path d=\"M21 12h1\"/><path d=\"M18.5 4.5 18 5\"/><path d=\"M2 12h1\"/><path d=\"M12 2v1\"/><path d=\"m4.929 4.929.707.707\"/><path d=\"M12 12v6\"/>","smartphone":"<rect width=\"14\" height=\"20\" x=\"5\" y=\"2\" rx=\"2\" ry=\"2\"/><path d=\"M12 18h.01\"/>","sprout":"<path d=\"M7 20h10\"/><path d=\"M10 20c5.5-2.5.8-6.4 3-10\"/><path d=\"M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8z\"/><path d=\"M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z\"/>","star":"<path d=\"M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z\"/>","stethoscope":"<path d=\"M11 2v2\"/><path d=\"M5 2v2\"/><path d=\"M5 3H4a2 2 0 0 0-2 2v4a6 6 0 0 0 12 0V5a2 2 0 0 0-2-2h-1\"/><path d=\"M8 15a6 6 0 0 0 12 0v-3\"/><circle cx=\"20\" cy=\"10\" r=\"2\"/>","sun":"<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2\"/><path d=\"M12 20v2\"/><path d=\"m4.93 4.93 1.41 1.41\"/><path d=\"m17.66 17.66 1.41 1.41\"/><path d=\"M2 12h2\"/><path d=\"M20 12h2\"/><path d=\"m6.34 17.66-1.41 1.41\"/><path d=\"m19.07 4.93-1.41 1.41\"/>","sunrise":"<path d=\"M12 2v8\"/><path d=\"m4.93 10.93 1.41 1.41\"/><path d=\"M2 18h2\"/><path d=\"M20 18h2\"/><path d=\"m19.07 10.93-1.41 1.41\"/><path d=\"M22 22H2\"/><path d=\"m8 6 4-4 4 4\"/><path d=\"M16 18a4 4 0 0 0-8 0\"/>","target":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><circle cx=\"12\" cy=\"12\" r=\"6\"/><circle cx=\"12\" cy=\"12\" r=\"2\"/>","thumbs-up":"<path d=\"M7 10v12\"/><path d=\"M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z\"/>","timer":"<line x1=\"10\" x2=\"14\" y1=\"2\" y2=\"2\"/><line x1=\"12\" x2=\"15\" y1=\"14\" y2=\"11\"/><circle cx=\"12\" cy=\"14\" r=\"8\"/>","trash-2":"<path d=\"M3 6h18\"/><path d=\"M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6\"/><path d=\"M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2\"/><line x1=\"10\" x2=\"10\" y1=\"11\" y2=\"17\"/><line x1=\"14\" x2=\"14\" y1=\"11\" y2=\"17\"/>","trending-down":"<polyline points=\"22 17 13.5 8.5 8.5 13.5 2 7\"/><polyline points=\"16 17 22 17 22 11\"/>","trending-up":"<polyline points=\"22 7 13.5 15.5 8.5 10.5 2 17\"/><polyline points=\"16 7 22 7 22 13\"/>","triangle-alert":"<path d=\"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3\"/><path d=\"M12 9v4\"/><path d=\"M12 17h.01\"/>","trophy":"<path d=\"M6 9H4.5a2.5 2.5 0 0 1 0-5H6\"/><path d=\"M18 9h1.5a2.5 2.5 0 0 0 0-5H18\"/><path d=\"M4 22h16\"/><path d=\"M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22\"/><path d=\"M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22\"/><path d=\"M18 2H6v7a6 6 0 0 0 12 0V2Z\"/>","user":"<path d=\"M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2\"/><circle cx=\"12\" cy=\"7\" r=\"4\"/>","users":"<path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"/><circle cx=\"9\" cy=\"7\" r=\"4\"/><path d=\"M22 21v-2a4 4 0 0 0-3-3.87\"/><path d=\"M16 3.13a4 4 0 0 1 0 7.75\"/>","utensils":"<path d=\"M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2\"/><path d=\"M7 2v20\"/><path d=\"M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7\"/>","video":"<path d=\"m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5\"/><rect x=\"2\" y=\"6\" width=\"14\" height=\"12\" rx=\"2\"/>","watch":"<circle cx=\"12\" cy=\"12\" r=\"6\"/><polyline points=\"12 10 12 12 13 13\"/><path d=\"m16.13 7.66-.81-4.05a2 2 0 0 0-2-1.61h-2.68a2 2 0 0 0-2 1.61l-.78 4.05\"/><path d=\"m7.88 16.36.8 4a2 2 0 0 0 2 1.61h2.72a2 2 0 0 0 2-1.61l.81-4.05\"/>","wifi":"<path d=\"M12 20h.01\"/><path d=\"M2 8.82a15 15 0 0 1 20 0\"/><path d=\"M5 12.859a10 10 0 0 1 14 0\"/><path d=\"M8.5 16.429a5 5 0 0 1 7 0\"/>","wrench":"<path d=\"M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z\"/>","zap":"<path d=\"M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z\"/>"};
+const EMOJI_ICONS = {"🏀":"chevrons-up","💪":"biceps-flexed","🌿":"leaf","🔥":"flame","🚶":"footprints","🏃":"route","🏋":"dumbbell","🍑":"target","⚡":"zap","🦵":"arrow-down-to-line","🎯":"target","🧘":"person-standing","❤":"heart-pulse","🌱":"sprout","✅":"circle-check:ok","⚠":"triangle-alert:warn","🚨":"siren:err","🔴":"circle-alert:err","🟢":"circle-check:ok","🟡":"circle-alert:warn","💡":"lightbulb","🔒":"lock","🚕":"car-taxi-front","🛫":"plane-takeoff","🛬":"plane-landing","✈️":"plane","📅":"calendar","🗓":"calendar","🏠":"house","🛒":"shopping-cart","🍳":"cooking-pot","🏨":"hotel","🛏":"bed","📟":"radio","🎓":"graduation-cap","😴":"moon","🕐":"clock","☀":"sun","🌅":"sunrise","🌍":"globe","⭐":"star","🏅":"medal","🏆":"trophy","🎖":"award","💯":"badge-check","🦾":"shield","🥇":"medal:gold","🥈":"medal","🥉":"medal","👟":"footprints","💧":"droplet","💊":"pill","🩹":"bandage","🩺":"stethoscope","👁":"eye","👂":"ear","⚖":"scale","🥩":"beef","🍽":"utensils","☕":"coffee","🥣":"utensils","🥤":"cup-soda","📉":"trending-down","📈":"trending-up","📊":"chart-column","📋":"clipboard-list","📝":"notebook-pen","🪪":"id-card","📖":"book-open","📰":"newspaper","👤":"user","👥":"users","💬":"message-circle","👏":"thumbs-up","👍":"thumbs-up","📡":"share-2","📤":"share","📥":"download","⬆":"share","🛡":"shield","⌚":"watch","💍":"circle","📱":"smartphone","📲":"smartphone","🔔":"bell","📷":"camera","🖼":"image","📹":"video","🔎":"search","⚙":"settings","🗑":"trash-2","✏":"pencil","💾":"save","⏱":"timer","⏳":"hourglass","🛠":"wrench","🔁":"repeat","🔄":"refresh-cw","🔢":"scan-barcode","🚦":"gauge","📶":"wifi"};
 const EMOJI_KEEP = "·•←↑→↓↩↻⇄⌄▲▶▼◀★✈✎✓✕✦❖➰";
 // ICONS:END
 function iconSvg(name, tone) {
@@ -2934,7 +2934,7 @@ function switchTab(tab) {
   if (tab === 'preflight' && prevTab !== 'preflight') collapsePreflight();
   if (ST.tab === 'fuelplan' && tab !== 'fuelplan') { ST.fuelPlanDraftSynced = false; ST.manualTargetsOpen = false; ST.manualTargetsWarning = null; }
   ST.tab = tab;
-  const MORE_SUBVIEWS = ['profile','wisdom','devices','data','badges','superuser','medical'];
+  const MORE_SUBVIEWS = ['profile','wisdom','devices','data','badges','superuser','medical','planner'];
   const hl = MORE_SUBVIEWS.includes(tab) ? 'more' : tab;
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === hl));
   const tabbar = document.getElementById('tabbar');
@@ -5141,6 +5141,7 @@ function renderPage() {
   else if (ST.tab === 'data')        renderData(p);
   else if (ST.tab === 'nutrition')   return renderNutrition(p);
   else if (ST.tab === 'fuelplan')    renderNutritionGoalsSetup(p);
+  else if (ST.tab === 'planner')     return renderPlanner(p);
   else if (ST.tab === 'badges')      renderBadges(p);
   else if (ST.tab === 'superuser')   renderSuperUser(p);
   else if (ST.tab === 'medical')     renderMedical(p);
@@ -5243,6 +5244,7 @@ function applyProfileToState(profile) {
   if (typeof profile.trackNutrition === 'boolean') ST.trackNutrition = profile.trackNutrition;
   if (typeof profile.trackHydration === 'boolean') ST.trackHydration = profile.trackHydration;
   if (profile.nutritionGoals)               ST.nutritionGoals = profile.nutritionGoals;
+  if (profile.mealPlanPrefs)                ST.mealPlanPrefs = profile.mealPlanPrefs;
   ST.medications = Array.isArray(profile.medications) ? profile.medications.map(normalizeMedication).filter(Boolean) : [];
   if (profile.medsSkipped) ST.medsSkipped = true;
   // Text size follows the account: a choice made on the phone shows up on
@@ -21653,6 +21655,7 @@ async function renderNutrition(p) {
   const g = ST.nutritionGoals;
   const meals = ST.todaysMeals || [];
   const dayTotals = sumMealNutrients(meals.flatMap(m => m.meal_data.items));
+  if (g && g.mode !== 'none') parts.push(plannerEntryCardHtml());
 
   if (!g) {
     parts.push('<div class="card mb12"><div style="font-size:0.8125rem;font-weight:600;margin-bottom:6px">Set up your fuel plan</div><div style="font-size:0.75rem;color:var(--muted);line-height:1.6;margin-bottom:12px">Calorie and macro targets built from your own biometrics, or skip targets entirely and just log what you eat.</div><button class="btn btn-gold" onclick="switchTab(\'fuelplan\')">Set Up Fuel Plan</button></div>');
@@ -21738,6 +21741,489 @@ async function renderNutrition(p) {
   // Fired after innerHTML so the card element definitely exists
   if (isPro() && hasScheduleForFueling) loadFuelLogistics();
 }
+
+// ─── NUTRITION PLANNER (Pro; owner-only while in development, Nov 30 2026) ──
+// A week of meals laid over the flying schedule. The schedule work happens
+// here, deterministically (plannerBuildWeek): each day becomes a kind (home,
+// duty-free, report, away, return, turn), a duty window, and meal slots with
+// a time, a place (home, hotel, terminal, aircraft), a calorie and protein
+// target, and the food sources that are safe there. The fcf-meal-plan edge
+// function fills the slots from the recipe library plus bought options, and
+// the result is stored in meal_plans. Design notes and the sources behind
+// the rules: project doc claude/nutrition-planner-spec.md.
+const MEAL_PLAN_EDGE_FN = 'https://dnxkydxbyihgsictbzjz.supabase.co/functions/v1/fcf-meal-plan';
+const PLANNER_OWNER_IDS = ['7e41ca46-6e00-4c54-bc3f-2e45d923fe0b'];
+function mealPlannerEnabled() { return !!(ST.user && isPro() && PLANNER_OWNER_IDS.includes(ST.user.id)); }
+
+const PLANNER_DEFAULT_PREFS = {
+  diet: 'omnivore', avoid: '', likes: '', mealsPerDay: 4, prepStyle: 'cook', store: 'costco',
+  hotelFridge: true, hotelMicrowave: true, coolerBag: true, prepHours: 2, budget: 'normal', bringMeals: 'auto', notes: '',
+};
+function plannerPrefs() { return Object.assign({}, PLANNER_DEFAULT_PREFS, ST.mealPlanPrefs || {}); }
+
+// ── Schedule → day context ───────────────────────────────────────────────────
+const pHHMM = ms => { const d = new Date(ms); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+const pMinOfDay = ms => { const d = new Date(ms); return d.getHours() * 60 + d.getMinutes(); };
+function plannerDayBounds(dateStr) {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const start = new Date(y, m - 1, d, 0, 0, 0, 0).getTime();
+  return { start, end: start + 86400000, noon: start + 12 * 3600000 };
+}
+function plannerCheckInTime(e) {
+  const m = String((e && e.notes) || '').match(/C\/I\s*:\s*(\d{1,2}):(\d{2})/i);
+  return m ? (+m[1]) * 60 + (+m[2]) : null;
+}
+function plannerCheckOutTime(e) {
+  const m = String((e && e.notes) || '').match(/C\/O\s*:\s*(\d{1,2}):(\d{2})/i);
+  return m ? (+m[1]) * 60 + (+m[2]) : null;
+}
+// Where does the member sleep on the night that begins on dateStr?
+// 'home', or an airport code when the schedule shows a layover.
+function plannerOvernight(events, dateStr, homeBase) {
+  const { start, end } = plannerDayBounds(dateStr);
+  const night = start + 22 * 3600000;
+  const lay = (events || []).find(e => e && e.type === 'layover' && new Date(e.start).getTime() <= night + 3 * 3600000 && new Date(e.end).getTime() >= night);
+  if (lay) return layoverAirportOf(lay) || lay.airport || 'away';
+  const flights = (events || []).filter(e => e && e.type === 'flight').map(e => ({ e, s: new Date(e.start).getTime(), en: new Date(e.end).getTime() })).filter(f => isFinite(f.s) && isFinite(f.en)).sort((a, b) => a.s - b.s);
+  const lastToday = flights.filter(f => f.en >= start && f.en < end + 4 * 3600000 && f.s < end).pop();
+  if (lastToday) {
+    const dest = flightRoute(lastToday.e).destination || String(lastToday.e.airport || '').toUpperCase();
+    const next = flights.find(f => f.s > lastToday.en);
+    const gapH = next ? (next.s - lastToday.en) / 3600000 : 99;
+    if (dest && dest !== homeBase && gapH < 40) return dest;
+    if (dest && dest === homeBase) return 'home';
+    if (!dest && next && gapH < 30) return 'away';
+  }
+  const tb = tripBlockToday(events, new Date(start + 20 * 3600000));
+  if (tb && !tb.lastDay) return tb.tonightLayover || 'away';
+  return 'home';
+}
+function plannerPrevDate(dateStr) { const { start } = plannerDayBounds(dateStr); return localDateStr(new Date(start - 43200000)); }
+
+function plannerDayContext(events, dateStr, homeBase) {
+  const { start, end, noon } = plannerDayBounds(dateStr);
+  const list = events || [];
+  const flights = list.filter(e => e && e.type === 'flight').map(e => ({ e, s: new Date(e.start).getTime(), en: new Date(e.end).getTime() }))
+    .filter(f => isFinite(f.s) && isFinite(f.en) && f.s < end && f.en > start).sort((a, b) => a.s - b.s);
+  const dutyFree = list.some(e => e && e.type === 'dutyfree' && new Date(e.start).getTime() <= noon && new Date(e.end).getTime() >= noon);
+  const tb = tripBlockToday(list, new Date(noon));
+  const onTrip = !!tb;   // the block touches this date (before/after only describe the instant)
+  const wokeAt = plannerOvernight(list, plannerPrevDate(dateStr), homeBase);
+  const sleepAt = plannerOvernight(list, dateStr, homeBase);
+  const legs = flights.map(f => { const r = flightRoute(f.e); return { from: r.origin || '', to: r.destination || '', dep: pHHMM(f.s), arr: pHHMM(f.en), depMin: pMinOfDay(f.s), arrMin: pMinOfDay(f.en) + (f.en >= end ? 1440 : 0) }; });
+  let reportMin = null, releaseMin = null;
+  if (legs.length) { reportMin = Math.max(0, legs[0].depMin - 60); releaseMin = legs[legs.length - 1].arrMin + 30; }
+  else if (onTrip) {
+    if (tb.firstDay) reportMin = plannerCheckInTime(tb) ?? null;
+    if (tb.lastDay) releaseMin = plannerCheckOutTime(tb) ?? null;
+  }
+  const gaps = [];
+  for (let i = 0; i + 1 < legs.length; i++) {
+    const mins = legs[i + 1].depMin - legs[i].arrMin;
+    if (mins >= 20) gaps.push({ at: legs[i].to || 'airport', startMin: legs[i].arrMin, minutes: mins });
+  }
+  const duty = legs.length > 0 || onTrip;
+  let kind = 'home';
+  if (duty) {
+    if (wokeAt === 'home' && sleepAt === 'home') kind = 'turn';
+    else if (wokeAt === 'home') kind = 'report';
+    else if (sleepAt === 'home') kind = 'return';
+    else kind = 'away';
+  } else if (dutyFree) kind = 'dutyfree';
+  // Trip day number without a trip block: count the nights away on either
+  // side of this date (day 1 is the first day that starts at home).
+  let tripDay = 0, tripDays = 0;
+  if (onTrip) { tripDay = tb.dayNumber; tripDays = tb.totalDays; }
+  else if (duty) {
+    let back = 0, d = dateStr;
+    while (back < 8 && plannerOvernight(list, plannerPrevDate(d), homeBase) !== 'home') { back++; d = plannerPrevDate(d); }
+    let fwd = 0; d = dateStr;
+    while (fwd < 8 && plannerOvernight(list, d, homeBase) !== 'home') { fwd++; d = localDateStr(new Date(plannerDayBounds(d).end + 43200000)); }
+    tripDay = back + 1; tripDays = back + 1 + fwd;
+  }
+  const labelMap = {
+    home: 'Day off at home', dutyfree: 'Duty-free day at home', turn: 'Out and back, home tonight',
+    report: 'Trip starts' + (sleepAt !== 'home' && sleepAt !== 'away' ? ', layover in ' + sleepAt : ''),
+    away: 'Trip day ' + tripDay + (tripDays ? ' of ' + tripDays : '') + (sleepAt !== 'home' && sleepAt !== 'away' ? ', layover in ' + sleepAt : ''),
+    return: 'Last trip day, home tonight',
+  };
+  return { date: dateStr, kind, label: labelMap[kind], wokeAt, sleepAt, duty, legs, gaps, reportMin, releaseMin, tripDay, tripDays, timesKnown: legs.length > 0 || reportMin != null || releaseMin != null };
+}
+
+// ── Day context → meal slots ─────────────────────────────────────────────────
+const PLANNER_SHARES = { 3: [0.30, 0.35, 0.35], 4: [0.25, 0.30, 0.30, 0.15], 5: [0.25, 0.25, 0.30, 0.10, 0.10] };
+function plannerAllow(where, coolerOk) {
+  const base = { home: ['home', 'prepped', 'shelf', 'restaurant'], hotel: ['shelf', 'hotel', 'restaurant'], terminal: ['shelf', 'terminal'], aircraft: ['shelf'], car: ['shelf', 'prepped'] }[where] || ['shelf'];
+  return (coolerOk && !base.includes('prepped') && where !== 'home') ? ['prepped'].concat(base) : base;
+}
+function plannerBuildDay(ctx, prefs, targets, nextCtx) {
+  const mealsPerDay = Math.min(5, Math.max(3, Number(prefs.mealsPerDay) || 4));
+  const shares = PLANNER_SHARES[mealsPerDay].slice();
+  const kg = (targets.weightLb || 180) / 2.2046;
+  // Each main meal carries at least 0.4 g/kg (Schoenfeld and Aragon 2018),
+  // raised when the day's protein target needs more than that across the
+  // mains once snacks (15 g each) are counted.
+  const snackCount = mealsPerDay - 3;
+  const mainProtein = Math.round(Math.max(0.4 * kg, ((targets.protein || 150) - 15 * snackCount) / 3));
+  const coolerOk = !!prefs.coolerBag && (ctx.tripDay <= 1 || (ctx.tripDay === 2 && !!prefs.hotelFridge));
+  const sleepHome = ctx.sleepAt === 'home';
+  const wokeHome = ctx.wokeAt === 'home';
+  const nextReport = nextCtx && nextCtx.reportMin != null ? nextCtx.reportMin : null;
+  let wakeMin = ctx.reportMin != null ? Math.max(4 * 60, ctx.reportMin - 75) : 6 * 60 + 30;
+  let sleepMin = 22 * 60 + 30;
+  if (nextReport != null) { let want = nextReport - 8 * 60 - 30; if (want < 0) want += 1440; sleepMin = Math.min(22 * 60 + 30, Math.max(19 * 60 + 30, want)); }
+  if (ctx.releaseMin != null && ctx.releaseMin + 90 > sleepMin) sleepMin = Math.min(ctx.releaseMin + 120, 25 * 60);
+  const slots = [];
+  const place = (min) => {
+    if (!ctx.duty) return 'home';
+    if (ctx.reportMin != null && min < ctx.reportMin) return wokeHome ? 'home' : 'hotel';
+    if (ctx.releaseMin != null && min >= ctx.releaseMin) return sleepHome ? 'home' : 'hotel';
+    const gap = ctx.gaps.find(g => min >= g.startMin && min <= g.startMin + g.minutes);
+    if (gap) return 'terminal';
+    if (ctx.legs.some(l => min >= l.depMin && min <= l.arrMin)) return 'aircraft';
+    return ctx.timesKnown ? 'terminal' : (ctx.tripDay > 1 || !wokeHome ? 'hotel' : 'home');
+  };
+  const add = (id, label, min, share, opts) => {
+    min = Math.round(min);
+    const where = (opts && opts.where) || place(min);
+    const isSnack = /snack/i.test(label);
+    slots.push({
+      id, label, time: pHHMM((min % 1440) * 60000 + plannerDayBounds(ctx.date).start), minuteOfDay: min, where,
+      allow: plannerAllow(where, coolerOk),
+      kcalTarget: Math.round((targets.calories || 2200) * share), proteinTarget: isSnack ? 15 : mainProtein,
+      light: !!(opts && opts.light), context: (opts && opts.context) || '',
+    });
+  };
+  // Breakfast: within half an hour of waking. Very early report: light, and
+  // the first long gap carries a fuller meal (FAA: eat before you fly; AOPA:
+  // skipped meals set up a mid-morning low).
+  const earlyReport = ctx.reportMin != null && ctx.reportMin < 5 * 60 + 30;
+  let bShare = shares[0], lShare = shares[1], dShare = shares[2];
+  if (earlyReport) { lShare += bShare - 0.15; bShare = 0.15; }
+  const breakfastMin = ctx.reportMin != null && wokeHome ? Math.min(wakeMin + 30, ctx.reportMin - 20) : wakeMin + 30;
+  add('breakfast', 'Breakfast', breakfastMin, bShare, { light: earlyReport, context: earlyReport ? 'Report before 05:30: keep this light; the first long gap carries the fuller meal.' : (ctx.duty && ctx.reportMin != null ? 'Before report at ' + pHHMM(ctx.reportMin * 60000 + plannerDayBounds(ctx.date).start) + '.' : '') });
+  // Lunch: first gap of 45+ minutes after 10:30, else in flight (shelf food),
+  // else at release if release is before 15:00, else 12:30 wherever they are.
+  let lunchMin = 12 * 60 + 30, lunchCtx = '';
+  if (ctx.duty && ctx.timesKnown) {
+    const midday = g => g.startMin >= 10 * 60 && g.startMin <= 15 * 60;
+    const gap = ctx.gaps.find(g => midday(g) && g.minutes >= 45) || ctx.gaps.find(g => midday(g) && g.minutes >= 20);
+    if (gap && gap.minutes >= 45) { lunchMin = gap.startMin + 15; lunchCtx = gap.minutes + ' minute gap in ' + gap.at + '.'; }
+    else if (gap) { lunchMin = gap.startMin + 5; lunchCtx = 'Only a ' + gap.minutes + ' minute turn in ' + gap.at + ': something already in the bag, eaten at the gate or on the next leg.'; }
+    else if (ctx.releaseMin != null && ctx.releaseMin <= 14 * 60 && ctx.releaseMin > 10 * 60) { lunchMin = ctx.releaseMin + 30; lunchCtx = 'After release.'; }
+    else if (ctx.reportMin != null && ctx.reportMin >= 12 * 60 + 30) { lunchMin = ctx.reportMin - 90; lunchCtx = 'Before an afternoon report.'; }
+    else { const leg = ctx.legs.find(l => l.depMin <= 13 * 60 && l.arrMin >= 12 * 60); if (leg) { lunchMin = 12 * 60 + 30; lunchCtx = 'In flight ' + leg.from + ' to ' + leg.to + ': no cooler food after 2 hours out of the fridge; shelf-stable or bought before boarding.'; } }
+  }
+  add('lunch', 'Lunch', lunchMin, lShare, { context: lunchCtx });
+  // Dinner: 45 minutes after release when that lands between 15:00 and
+  // 21:30; a late release gets a light, protein-forward meal (FAA: no heavy
+  // meal before sleep); otherwise 18:30 wherever they are sleeping.
+  let dinnerMin = 18 * 60 + 30, dinnerLight = false, dinnerCtx = '';
+  if (ctx.duty && ctx.releaseMin != null) {
+    if (ctx.releaseMin >= 15 * 60 && ctx.releaseMin <= 21 * 60 + 30) { dinnerMin = ctx.releaseMin + 45; dinnerCtx = 'After release, ' + (sleepHome ? 'at home' : 'near the hotel') + '.'; }
+    else if (ctx.releaseMin > 21 * 60 + 30) { dinnerMin = ctx.releaseMin + 30; dinnerLight = true; dShare = Math.min(dShare, 0.22); dinnerCtx = 'Late release: light and protein-forward, nothing heavy within 2 to 3 hours of sleep. Most places near the hotel will be closed; this is the meal to carry.'; }
+  } else if (ctx.duty && ctx.timesKnown && ctx.reportMin != null && ctx.reportMin >= 17 * 60) { dinnerMin = ctx.reportMin - 90; dinnerCtx = 'Before an evening report.'; }
+  if (dinnerMin < lunchMin + 180) dinnerMin = lunchMin + 180;
+  add('dinner', 'Dinner', dinnerMin, dShare, { light: dinnerLight, context: dinnerCtx });
+  // Snacks: in the longest open stretch between mains; on duty prefer a gap.
+  const snackShares = shares.slice(3);
+  const mains = () => slots.filter(s => !/snack/i.test(s.label)).map(s => s.minuteOfDay).sort((a, b) => a - b);
+  snackShares.forEach((share, i) => {
+    const ms = mains().concat(slots.filter(s => /snack/i.test(s.label)).map(s => s.minuteOfDay)).sort((a, b) => a - b);
+    let best = null;
+    for (let j = 0; j + 1 < ms.length; j++) { const w = ms[j + 1] - ms[j]; if (w >= 180 && (!best || w > best.w)) best = { w, at: ms[j] + w / 2 }; }
+    if (!best) return;
+    let at = best.at, ctxText = '';
+    if (ctx.duty) {
+      const gap = ctx.gaps.find(g => g.minutes >= 30 && g.startMin >= best.at - best.w / 2 && g.startMin + g.minutes <= best.at + best.w / 2);
+      if (gap) { at = gap.startMin + 10; ctxText = 'Gap in ' + gap.at + '.'; }
+      else if (ctx.legs.some(l => at >= l.depMin && at <= l.arrMin)) ctxText = 'In flight: shelf-stable.';
+    }
+    add('snack' + (i + 1), 'Snack', at, share, { context: ctxText });
+  });
+  // Night rule: nothing between 00:00 and 05:30 unless on duty, and then
+  // only a small protein snack (NIOSH shift-work guidance).
+  const kept = slots.filter(s => { const m = s.minuteOfDay % 1440; const night = m < 5 * 60 + 30 && !(s.id === 'breakfast' && ctx.reportMin != null); if (!night) return true; if (!ctx.duty) return false; s.light = true; s.kcalTarget = Math.min(s.kcalTarget, 250); s.context = (s.context + ' Night hours: small protein snack only.').trim(); return true; });
+  kept.sort((a, b) => a.minuteOfDay - b.minuteOfDay);
+  return {
+    date: ctx.date, kind: ctx.kind, label: ctx.label, wokeAt: ctx.wokeAt, sleepAt: ctx.sleepAt, tripDay: ctx.tripDay, tripDays: ctx.tripDays,
+    legs: ctx.legs.map(l => ({ from: l.from, to: l.to, dep: l.dep, arr: l.arr })), gaps: ctx.gaps.map(g => ({ at: g.at, minutes: g.minutes, start: pHHMM(g.startMin * 60000 + plannerDayBounds(ctx.date).start) })),
+    report: ctx.reportMin != null ? pHHMM(ctx.reportMin * 60000 + plannerDayBounds(ctx.date).start) : null,
+    release: ctx.releaseMin != null ? pHHMM((ctx.releaseMin % 1440) * 60000 + plannerDayBounds(ctx.date).start) : null,
+    timesKnown: ctx.timesKnown, coolerOk, hotelFridge: !!prefs.hotelFridge, hotelMicrowave: !!prefs.hotelMicrowave,
+    plannedSleep: pHHMM((sleepMin % 1440) * 60000 + plannerDayBounds(ctx.date).start),
+    slots: kept.map(s => ({ id: s.id, label: s.label, time: s.time, where: s.where, allow: s.allow, kcalTarget: s.kcalTarget, proteinTarget: s.proteinTarget, light: s.light, context: s.context })),
+  };
+}
+function plannerBuildWeek(events, weekStart, prefs, targets, homeBase, nDays) {
+  const n = nDays || 7;
+  const dates = [];
+  const { start } = plannerDayBounds(weekStart);
+  for (let i = 0; i < n + 1; i++) dates.push(localDateStr(new Date(start + i * 86400000 + 43200000)));
+  const ctxs = dates.map(d => plannerDayContext(events, d, homeBase));
+  return ctxs.slice(0, n).map((c, i) => plannerBuildDay(c, prefs, targets, ctxs[i + 1]));
+}
+// How many prepped main meals the week can actually use (cooler-safe slots).
+function plannerPreppedCapacity(days) {
+  let n = 0;
+  days.forEach(d => d.slots.forEach(s => { if (!/snack/i.test(s.label) && s.allow.includes('prepped') && s.where !== 'home') n++; }));
+  return n;
+}
+
+// ── Data ─────────────────────────────────────────────────────────────────────
+async function savePlannerPrefs(prefs) {
+  ST.mealPlanPrefs = prefs;
+  try { const pr = (await dbGetProfile()) || {}; pr.mealPlanPrefs = prefs; await dbSetProfile(pr); } catch (e) { console.warn('planner prefs save failed', e); }
+}
+async function loadMealPlan(weekStart) {
+  if (!ST.user) return null;
+  try {
+    const { data } = await withTimeout(SB.from('meal_plans').select('week_start,plan,prefs,updated_at').eq('user_id', ST.user.id).order('week_start', { ascending: false }).limit(3));
+    const rows = data || [];
+    const hit = weekStart ? rows.find(r => r.week_start === weekStart) : rows[0];
+    ST.mealPlan = hit ? hit.plan : null;
+    ST.mealPlanWeek = hit ? hit.week_start : null;
+    return ST.mealPlan;
+  } catch (e) { return null; }
+}
+async function saveMealPlanEdit() {
+  if (!ST.user || !ST.mealPlan || !ST.mealPlanWeek) return;
+  try { await SB.from('meal_plans').update({ plan: ST.mealPlan, updated_at: new Date().toISOString() }).eq('user_id', ST.user.id).eq('week_start', ST.mealPlanWeek); } catch (e) { console.warn('plan save failed', e); }
+}
+function plannerTargets() {
+  const g = ST.nutritionGoals;
+  if (!g || g.mode === 'none' || !g.calories) return null;
+  return { calories: g.calories, protein: g.protein, carbs: g.carbs, fat: g.fat, mode: g.mode, weightLb: ST.lastWeight || null };
+}
+async function callMealPlan(body) {
+  const { data: { session } } = await SB.auth.getSession();
+  if (!session) throw new Error('Not signed in');
+  const controller = new AbortController();
+  const t = setTimeout(() => controller.abort(), 140000);
+  const res = await fetch(MEAL_PLAN_EDGE_FN, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + session.access_token }, body: JSON.stringify(body), signal: controller.signal }).finally(() => clearTimeout(t));
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(out.error === 'pro_required' ? 'Pro required' : out.error === 'not_enabled' ? 'Planner is not enabled for this account yet' : (out.detail || out.error || ('HTTP ' + res.status)));
+  return out;
+}
+async function generateMealPlan() {
+  const targets = plannerTargets();
+  if (!targets) { showBigToast('Set up your Fuel Plan targets first.', 'info'); switchTab('fuelplan'); return; }
+  const prefs = plannerPrefs();
+  const events = getActiveSchedule().events || [];
+  const weekStart = ST.plannerWeekStart || localDateStr(new Date());
+  const days = plannerBuildWeek(events, weekStart, prefs, targets, ST.homeBase || '');
+  ST.plannerBusy = 'Building your week…';
+  renderPage();
+  try {
+    const out = await callMealPlan({ mode: 'generate', weekStart, tz: localTimezoneName(), targets, prefs: { ...prefs, preppedCapacity: plannerPreppedCapacity(days) }, days });
+    ST.mealPlan = out.plan; ST.mealPlanWeek = weekStart; ST.plannerView = 'week'; ST.plannerDay = 0;
+    if (!out.saved) showBigToast('Plan built, but it could not be saved. It will stay until you leave this screen.', 'info');
+  } catch (e) {
+    showBigToast('Could not build the plan: ' + e.message, 'error');
+  }
+  ST.plannerBusy = null;
+  renderPage();
+}
+async function swapMeal(di, slotId) {
+  const day = ST.mealPlan.days[di]; const slot = day.slots.find(s => s.id === slotId);
+  if (!slot) return;
+  const exclude = [slot.meal && slot.meal.name].concat(slot.rejected || []).filter(Boolean);
+  ST.plannerBusy = 'Finding swaps…'; renderPage();
+  try {
+    const { slots, totals, ...dayCtx } = day;
+    const { meal, rejected, ...slotCtx } = slot;
+    const out = await callMealPlan({ mode: 'swap', day: dayCtx, slot: slotCtx, targets: plannerTargets(), prefs: plannerPrefs(), exclude });
+    ST.plannerSwap = { di, slotId, alternates: out.alternates || [] };
+  } catch (e) { showBigToast('Could not get swaps: ' + e.message, 'error'); }
+  ST.plannerBusy = null; renderPage();
+}
+function applySwap(idx) {
+  const sw = ST.plannerSwap; if (!sw) return;
+  const day = ST.mealPlan.days[sw.di]; const slot = day.slots.find(s => s.id === sw.slotId);
+  const alt = sw.alternates[idx]; if (!slot || !alt) return;
+  slot.rejected = (slot.rejected || []).concat([slot.meal && slot.meal.name]).filter(Boolean).slice(-6);
+  slot.meal = alt;
+  closeModal();
+  day.totals = day.slots.filter(s => s.meal && s.meal.source !== 'skip').reduce((a, s) => ({ kcal: a.kcal + (s.meal.macros.kcal || 0), protein: a.protein + (s.meal.macros.protein || 0), carbs: a.carbs + (s.meal.macros.carbs || 0), fat: a.fat + (s.meal.macros.fat || 0) }), { kcal: 0, protein: 0, carbs: 0, fat: 0 });
+  ST.plannerSwap = null;
+  saveMealPlanEdit();
+  haptic('medium');
+  renderPage();
+}
+async function logPlannedMeal(di, slotId) {
+  const slot = ST.mealPlan.days[di].slots.find(s => s.id === slotId); if (!slot || !slot.meal) return;
+  const m = slot.meal;
+  const type = /breakfast/i.test(slot.label) ? 'breakfast' : /lunch/i.test(slot.label) ? 'lunch' : /dinner/i.test(slot.label) ? 'dinner' : 'snack';
+  const items = [{ description: m.name, servingText: m.servings && m.servings !== 1 ? m.servings + ' servings' : '1 serving', nutrients: { calories: m.macros.kcal, protein: m.macros.protein, carbs: m.macros.carbs, fat: m.macros.fat, fiber: m.fiber || 0, sugar: 0 }, source: 'planner' }];
+  const saved = await saveMealLog(type, items);
+  if (saved) { slot.logged = true; saveMealPlanEdit(); showBigToast('Logged to Fuel.', 'success'); } else showBigToast('Could not log that meal.', 'error');
+  renderPage();
+}
+
+// ── Rendering ────────────────────────────────────────────────────────────────
+const PLANNER_SOURCE_LABEL = { prepped: 'PREPPED · COOLER', shelf: 'PREPPED · SHELF', hotel: 'HOTEL', terminal: 'TERMINAL', restaurant: 'RESTAURANT', home: 'HOME KITCHEN', skip: 'SKIP' };
+const PLANNER_KIND_ICON = { home: '🏠', dutyfree: '🏠', turn: '✈️', report: '🛫', away: '🏨', return: '🛬' };
+function plannerWeekday(dateStr) { const { noon } = plannerDayBounds(dateStr); return new Date(noon).toLocaleDateString('en-US', { weekday: 'short' }); }
+function plannerMonthDay(dateStr) { const { noon } = plannerDayBounds(dateStr); return new Date(noon).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); }
+function plannerBackLink() {
+  const v = ST.plannerView || 'week';
+  const target = v === 'day' || v === 'prep' || v === 'intake' ? "ST.plannerView='week';renderPage()" : "switchTab('nutrition')";
+  const text = v === 'day' || v === 'prep' || (v === 'intake' && ST.mealPlan) ? '← Week' : '← Fuel';
+  return '<button class="btn-ghost" style="font-size:0.75rem;padding:6px 0;margin-bottom:8px" onclick="' + target + '">' + text + '</button>';
+}
+function plannerEntryCardHtml() {
+  if (!mealPlannerEnabled()) return '';
+  return '<div class="card mb12" style="cursor:pointer;border-color:var(--gold)" onclick="switchTab(\'planner\')"><div class="fb"><div><div style="font-size:0.875rem;font-weight:600">🗓️ Weekly meal planner</div><div style="font-size:0.6875rem;color:var(--muted);margin-top:3px">Meals laid over your trips: what to prep, what to carry, what to buy.</div></div><span style="color:var(--muted)">›</span></div></div>';
+}
+
+async function renderPlanner(p) {
+  if (!mealPlannerEnabled()) { p.innerHTML = moreBackLink() + '<div class="alert alert-info"><div class="alert-icon">🔒</div><div>The meal planner is still in development.</div></div>'; return; }
+  if (ST.mealPlan === undefined || (ST.mealPlan && ST.plannerLoadedFor !== ST.user.id)) { await loadMealPlan(); ST.plannerLoadedFor = ST.user.id; }
+  if (ST.mealPlan === undefined) { await loadMealPlan(); ST.plannerLoadedFor = ST.user.id; }
+  if (!ST.plannerView) ST.plannerView = (ST.mealPlanPrefs && ST.mealPlan) ? 'week' : (ST.mealPlanPrefs ? 'week' : 'intake');
+  if (ST.tab !== 'planner') return;
+  const parts = [plannerBackLink()];
+  if (ST.plannerBusy) {
+    parts.push('<div class="card mb12" style="text-align:center;padding:28px 16px"><div style="font-size:1.75rem;margin-bottom:8px">🍳</div><div style="font-size:0.875rem;font-weight:600">' + ST.plannerBusy + '</div><div style="font-size:0.6875rem;color:var(--muted);margin-top:6px;line-height:1.6">Reading your schedule, matching meals to each duty day, and building the prep list. About a minute.</div></div>');
+    p.innerHTML = parts.join(''); return;
+  }
+  const v = ST.plannerView;
+  if (v === 'intake') parts.push(plannerIntakeHtml());
+  else if (v === 'day') parts.push(plannerDayHtml());
+  else if (v === 'prep') parts.push(plannerPrepHtml());
+  else parts.push(plannerWeekHtml());
+  parts.push('<div style="font-size:0.625rem;color:var(--muted);line-height:1.6;margin-top:14px;text-align:center">Planning numbers, not medical advice. Bought-meal macros are estimates. Talk to a doctor or dietitian for anything specific to you.</div>');
+  p.innerHTML = parts.join('');
+  if (ST.plannerSwap) plannerSwapModal();
+}
+
+function plannerIntakeHtml() {
+  const d = ST.plannerDraft || (ST.plannerDraft = plannerPrefs());
+  const t = plannerTargets();
+  const parts = ['<div class="section-label" style="margin-top:0">MEAL PLANNER SETUP</div>'];
+  if (!t) parts.push('<div class="alert alert-info mb12"><div class="alert-icon">📋</div><div>The planner builds from your Fuel Plan targets (calories and protein). Set those first.</div></div><button class="btn btn-gold mb12" onclick="switchTab(\'fuelplan\')">Set Up Fuel Plan →</button>');
+  else parts.push('<div class="card mb12"><div style="font-size:0.75rem;color:var(--muted);line-height:1.6">Building from your Fuel Plan: <strong style="color:var(--text)">' + t.calories.toLocaleString() + ' cal</strong>, <strong style="color:var(--text)">' + t.protein + ' g protein</strong> a day' + (t.weightLb ? ', about ' + Math.round(0.4 * t.weightLb / 2.2046) + ' g protein per main meal' : '') + '. <span style="text-decoration:underline;cursor:pointer" onclick="switchTab(\'fuelplan\')">Adjust</span></div></div>');
+  const pick = (key, opts) => '<div style="display:flex;flex-wrap:wrap;gap:6px">' + opts.map(([val, label]) => '<button type="button" class="chip' + (String(d[key]) === String(val) ? ' chip-on' : '') + '" style="padding:7px 11px;border-radius:999px;border:1px solid ' + (String(d[key]) === String(val) ? 'var(--gold)' : 'var(--border)') + ';background:' + (String(d[key]) === String(val) ? 'rgba(201,168,76,0.12)' : 'transparent') + ';color:' + (String(d[key]) === String(val) ? 'var(--gold)' : 'var(--text)') + ';font-size:0.75rem" onclick="ST.plannerDraft.' + key + '=' + (typeof val === 'string' ? '\'' + val + '\'' : val) + ';renderPage()">' + label + '</button>').join('') + '</div>';
+  const toggle = (key, label, sub) => '<div class="fb" style="padding:10px 0;border-bottom:1px solid var(--border)"><div><div style="font-size:0.8125rem">' + label + '</div>' + (sub ? '<div style="font-size:0.6875rem;color:var(--muted)">' + sub + '</div>' : '') + '</div><label class="switch"><input type="checkbox" ' + (d[key] ? 'checked' : '') + ' onchange="ST.plannerDraft.' + key + '=this.checked"><span class="slider"></span></label></div>';
+  const q = (title, body, hint) => '<div class="card mb12"><div style="font-size:0.8125rem;font-weight:600;margin-bottom:8px">' + title + '</div>' + body + (hint ? '<div style="font-size:0.6875rem;color:var(--muted);margin-top:8px;line-height:1.5">' + hint + '</div>' : '') + '</div>';
+  parts.push(q('How do you eat?', pick('diet', [['omnivore', 'Everything'], ['pescatarian', 'Pescatarian'], ['vegetarian', 'Vegetarian'], ['vegan', 'Vegan']])));
+  parts.push(q('Anything to avoid?', '<input type="text" placeholder="Allergies, intolerances, foods you will not eat" value="' + crewEsc(d.avoid) + '" oninput="ST.plannerDraft.avoid=this.value">', 'Taken literally: nothing on this list is placed anywhere in the week.'));
+  parts.push(q('Foods you like', '<input type="text" placeholder="Chicken, rice bowls, Greek yogurt, tacos…" value="' + crewEsc(d.likes) + '" oninput="ST.plannerDraft.likes=this.value">', 'The plan leans on these.'));
+  parts.push(q('Meals a day', pick('mealsPerDay', [[3, '3'], [4, '4 (3 + snack)'], [5, '5 (3 + 2 snacks)']]), 'Protein is spread across all of them; four or more meals makes the per-meal target easier to hit.'));
+  parts.push(q('How much do you want to cook?', pick('prepStyle', [['cook', 'Batch cook'], ['assemble', 'Assemble, no cooking'], ['buy', 'Mostly buy']]) + '<div style="height:10px"></div>' + pick('prepHours', [[1, 'About 1 hour a week'], [2, '2 hours'], [3, '3 hours or more']])));
+  parts.push(q('Where do you shop?', pick('store', [['costco', 'Costco'], ['walmart', 'Walmart'], ['grocery', 'Any grocery store']]), 'The shopping list names items for that store where it helps.'));
+  parts.push(q('On the road', toggle('coolerBag', 'I carry an insulated lunch bag with ice packs', 'Needed for any cold prepped food on day 1 of a trip.') + toggle('hotelFridge', 'My layover hotels usually have a fridge', 'Lets cold prepped food carry into day 2.') + toggle('hotelMicrowave', 'Usually a microwave too', 'Hot meals at the hotel; otherwise everything prepped eats cold.')));
+  parts.push(q('Budget', pick('budget', [['tight', 'Tight'], ['normal', 'Normal'], ['flexible', 'Flexible']])));
+  parts.push(q('Anything else the planner should know?', '<input type="text" placeholder="Early reports wreck my appetite, I hate cold chicken, crew meals on some legs…" value="' + crewEsc(d.notes) + '" oninput="ST.plannerDraft.notes=this.value">'));
+  parts.push('<button class="btn btn-gold" ' + (t ? '' : 'disabled') + ' onclick="savePlannerPrefs(ST.plannerDraft).then(()=>{ST.plannerDraft=null;generateMealPlan()})">Build this week\'s plan</button>');
+  if (ST.mealPlan) parts.push('<button class="btn-ghost mt8" style="display:block;width:100%;text-align:center" onclick="savePlannerPrefs(ST.plannerDraft).then(()=>{ST.plannerDraft=null;ST.plannerView=\'week\';renderPage()})">Save answers without rebuilding</button>');
+  return parts.join('');
+}
+
+function plannerWeekHtml() {
+  const plan = ST.mealPlan;
+  const parts = ['<div class="section-label" style="margin-top:0">MEAL PLANNER</div>'];
+  if (!plan) {
+    const t = plannerTargets();
+    parts.push('<div class="card mb12"><div style="font-size:0.875rem;font-weight:600;margin-bottom:6px">No plan yet for this week</div><div style="font-size:0.75rem;color:var(--muted);line-height:1.6;margin-bottom:12px">The planner reads the next 7 days of your schedule, puts 3 to 5 meals on each day at the times you can actually eat, and tells you what to prep, what to carry and what to buy.</div>' + (t ? '<button class="btn btn-gold" onclick="generateMealPlan()">Build this week\'s plan</button>' : '<button class="btn btn-gold" onclick="switchTab(\'fuelplan\')">Set Up Fuel Plan first →</button>') + '<button class="btn-ghost mt8" style="display:block;width:100%;text-align:center" onclick="ST.plannerDraft=null;ST.plannerView=\'intake\';renderPage()">Change my answers</button></div>');
+    return parts.join('');
+  }
+  if (plan.summary) parts.push('<div class="card mb12" style="border-color:var(--gold)"><div style="font-family:var(--mono);font-size:0.625rem;letter-spacing:.13em;color:var(--gold);margin-bottom:6px">THIS WEEK</div><div style="font-size:0.8125rem;line-height:1.6">' + crewEsc(plan.summary) + '</div></div>');
+  parts.push('<div class="card mb12" style="padding:10px 12px">');
+  plan.days.forEach((d, i) => {
+    const kcal = Math.round(d.totals ? d.totals.kcal : 0), pro = Math.round(d.totals ? d.totals.protein : 0);
+    const target = plan.targets ? plan.targets.calories : 0;
+    const off = target ? (kcal - target) / target : 0;
+    const col = Math.abs(off) <= 0.1 ? 'var(--green)' : Math.abs(off) <= 0.2 ? 'var(--amber)' : 'var(--red)';
+    const prepped = d.slots.filter(s => s.meal && (s.meal.source === 'prepped' || s.meal.source === 'shelf')).length;
+    parts.push('<div class="fb" style="padding:10px 2px;border-bottom:1px solid var(--border);cursor:pointer" onclick="ST.plannerDay=' + i + ';ST.plannerView=\'day\';renderPage()">' +
+      '<div style="display:flex;gap:10px;align-items:center;min-width:0"><div style="width:40px;text-align:center"><div style="font-family:var(--mono);font-size:0.625rem;color:var(--muted);letter-spacing:.08em">' + plannerWeekday(d.date).toUpperCase() + '</div><div style="font-size:1rem;font-weight:600">' + plannerMonthDay(d.date).split(' ')[1] + '</div></div>' +
+      '<div style="min-width:0"><div style="font-size:0.8125rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + (PLANNER_KIND_ICON[d.kind] || '') + ' ' + crewEsc(d.label) + '</div><div style="font-size:0.6875rem;color:var(--muted)">' + d.slots.length + ' meals' + (prepped ? ' · ' + prepped + ' prepped' : '') + (d.report ? ' · report ' + d.report : '') + '</div></div></div>' +
+      '<div style="text-align:right;flex-shrink:0;padding-left:8px"><div style="font-family:var(--mono);font-size:0.75rem;color:' + col + '">' + kcal.toLocaleString() + '</div><div style="font-family:var(--mono);font-size:0.625rem;color:var(--muted)">P' + pro + 'g</div></div></div>');
+  });
+  parts.push('</div>');
+  parts.push('<button class="btn btn-outline mb8" onclick="ST.plannerView=\'prep\';renderPage()">🛒 Prep sheet and shopping list</button>');
+  parts.push('<div class="fb" style="gap:8px"><button class="btn-ghost" style="font-size:0.75rem" onclick="ST.plannerDraft=null;ST.plannerView=\'intake\';renderPage()">Change answers</button><button class="btn-ghost" style="font-size:0.75rem" onclick="appConfirm(\'Rebuild the whole week? Swaps you made will be lost.\', \'Rebuild\').then(ok=>{if(ok)generateMealPlan()})">↻ Rebuild week</button></div>');
+  if (plan.generatedAt) parts.push('<div style="font-size:0.625rem;color:var(--muted);text-align:center;margin-top:6px">Built ' + new Date(plan.generatedAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' from the schedule at that time. Rebuild after a schedule change.</div>');
+  return parts.join('');
+}
+
+function plannerMealCardHtml(di, d, s) {
+  const m = s.meal || {};
+  const src = PLANNER_SOURCE_LABEL[m.source] || (m.source || '').toUpperCase();
+  const flags = (m.flags || []).map(f => ({ kcal_far_from_target: 'calories off target', protein_low: 'protein low for this slot', source_not_allowed_here: 'check: may not keep here', needs_cooler_not_available: 'needs a cooler this day does not have' })[f] || f);
+  const parts = ['<div class="card mb12" style="padding:12px 14px' + (s.logged ? ';opacity:.75' : '') + '">'];
+  parts.push('<div class="fb" style="margin-bottom:6px"><div><span style="font-family:var(--mono);font-size:0.6875rem;color:var(--gold)">' + s.time + '</span> <span style="font-family:var(--mono);font-size:0.625rem;letter-spacing:.1em;color:var(--muted)">' + s.label.toUpperCase() + ' · ' + s.where.toUpperCase() + '</span></div><span style="font-family:var(--mono);font-size:0.5625rem;letter-spacing:.08em;padding:2px 6px;border-radius:4px;border:1px solid var(--border);color:var(--muted)">' + src + '</span></div>');
+  parts.push('<div style="font-size:0.9375rem;font-weight:600;line-height:1.3">' + crewEsc(m.name || 'No meal') + '</div>');
+  if (m.items && m.items.length) parts.push('<div style="font-size:0.75rem;color:var(--muted);margin-top:4px;line-height:1.5">' + m.items.map(crewEsc).join(' · ') + '</div>');
+  if (m.macros) parts.push('<div style="font-family:var(--mono);font-size:0.6875rem;margin-top:8px"><span style="color:var(--gold)">' + Math.round(m.macros.kcal) + ' cal</span><span style="color:var(--muted)"> · P' + Math.round(m.macros.protein) + ' · C' + Math.round(m.macros.carbs) + ' · F' + Math.round(m.macros.fat) + (m.sodiumMg ? ' · Na ' + m.sodiumMg + 'mg' : '') + (m.estimate ? ' · est.' : '') + '</span><span style="color:var(--muted);float:right">target ' + s.kcalTarget + ' · P' + s.proteinTarget + '</span></div>');
+  if (m.note) parts.push('<div style="font-size:0.75rem;line-height:1.55;margin-top:8px;padding-top:8px;border-top:1px solid var(--border)">' + crewEsc(m.note) + '</div>');
+  if (s.context) parts.push('<div style="font-size:0.6875rem;color:var(--muted);margin-top:6px">' + crewEsc(s.context) + '</div>');
+  if (m.storage && m.source !== 'skip') {
+    const st = [];
+    if (m.storage.keepCold) st.push('keep cold'); else st.push('shelf stable');
+    if (m.storage.reheat === 'microwave') st.push('microwave'); else if (m.storage.reheat === 'hot-water') st.push('hot water');
+    if (m.storage.tsa === 'gel-limit') st.push('TSA: 3.4 oz limit'); else if (m.storage.tsa === 'frozen-only') st.push('TSA: carry on only frozen solid');
+    parts.push('<div style="font-size:0.625rem;color:var(--muted);margin-top:6px">' + st.join(' · ') + (m.storage.note ? ' · ' + crewEsc(m.storage.note) : '') + '</div>');
+  }
+  if (flags.length) parts.push('<div style="font-size:0.6875rem;color:var(--amber);margin-top:6px">⚠ ' + flags.join('; ') + '</div>');
+  if (m.source !== 'skip') parts.push('<div class="fb" style="margin-top:10px;gap:12px;justify-content:flex-start"><button class="btn-ghost" style="font-size:0.75rem" onclick="swapMeal(' + di + ',\'' + s.id + '\')">⇄ Swap</button>' + (s.logged ? '<span style="font-size:0.6875rem;color:var(--green)">✓ Logged</span>' : '<button class="btn-ghost" style="font-size:0.75rem" onclick="logPlannedMeal(' + di + ',\'' + s.id + '\')">🍽️ Log as eaten</button>') + (m.recipeId ? '<button class="btn-ghost" style="font-size:0.75rem" onclick="ST.plannerRecipe=\'' + m.recipeId + '\';ST.plannerView=\'prep\';renderPage()">Recipe</button>' : '') + '</div>');
+  parts.push('</div>');
+  return parts.join('');
+}
+function plannerDayHtml() {
+  const plan = ST.mealPlan; const di = Math.min(ST.plannerDay || 0, plan.days.length - 1); const d = plan.days[di];
+  const parts = [];
+  parts.push('<div class="fb" style="margin-bottom:8px"><button class="btn-ghost" style="font-size:0.875rem" ' + (di === 0 ? 'disabled' : 'onclick="ST.plannerDay=' + (di - 1) + ';renderPage()"') + '>‹</button><div style="text-align:center"><div style="font-size:1rem;font-weight:600">' + plannerWeekday(d.date) + ' ' + plannerMonthDay(d.date) + '</div><div style="font-size:0.75rem;color:var(--muted)">' + (PLANNER_KIND_ICON[d.kind] || '') + ' ' + crewEsc(d.label) + '</div></div><button class="btn-ghost" style="font-size:0.875rem" ' + (di >= plan.days.length - 1 ? 'disabled' : 'onclick="ST.plannerDay=' + (di + 1) + ';renderPage()"') + '>›</button></div>');
+  if (d.legs && d.legs.length) parts.push('<div class="card mb12" style="padding:10px 14px"><div style="font-family:var(--mono);font-size:0.625rem;letter-spacing:.12em;color:var(--muted);margin-bottom:4px">DUTY</div><div style="font-size:0.75rem;line-height:1.6">' + (d.report ? 'Report ' + d.report + ' · ' : '') + d.legs.map(l => l.dep + ' ' + l.from + '→' + l.to + ' ' + l.arr).join(' · ') + (d.release ? ' · Release ' + d.release : '') + '</div>' + (d.gaps && d.gaps.length ? '<div style="font-size:0.6875rem;color:var(--muted);margin-top:4px">Gaps: ' + d.gaps.map(g => g.minutes + ' min in ' + g.at + ' from ' + g.start).join(', ') + '</div>' : '') + '</div>');
+  else if (d.kind !== 'home' && d.kind !== 'dutyfree' && !d.timesKnown) parts.push('<div class="alert alert-info mb12"><div class="alert-icon">📅</div><div>Trip day without leg times on the calendar (trip block only). Meal times are a normal-day guess; upload the schedule file for exact gaps.</div></div>');
+  const food = d.coolerOk ? 'Cooler food is safe today' + (d.tripDay === 2 ? ' (hotel fridge overnight)' : '') + '.' : (d.kind === 'home' || d.kind === 'dutyfree' ? 'Home kitchen day.' : 'Shelf-stable prepped food, hotel or bought meals only today (cold prepped food is past its safe window).');
+  parts.push('<div style="font-size:0.6875rem;color:var(--muted);margin:0 2px 10px">' + food + (d.plannedSleep ? ' Planned sleep about ' + d.plannedSleep + '.' : '') + '</div>');
+  d.slots.forEach(s => parts.push(plannerMealCardHtml(di, d, s)));
+  if (d.totals) {
+    const t = plan.targets || {};
+    parts.push('<div class="card mb12" style="padding:10px 14px"><div class="fb" style="font-family:var(--mono);font-size:0.6875rem"><span style="color:var(--muted)">DAY TOTAL</span><span>' + Math.round(d.totals.kcal).toLocaleString() + ' / ' + (t.calories || '–') + ' cal · P' + Math.round(d.totals.protein) + '/' + (t.protein || '–') + ' · C' + Math.round(d.totals.carbs) + ' · F' + Math.round(d.totals.fat) + '</span></div>' + (d.sodiumKnownMg ? '<div style="font-size:0.625rem;color:var(--muted);margin-top:4px">Known sodium from prepped food: ' + d.sodiumKnownMg + ' mg (bought meals not counted). Day limit 2,300 mg.</div>' : '') + '</div>');
+  }
+  return parts.join('');
+}
+function plannerPrepHtml() {
+  const plan = ST.mealPlan; const prep = plan.prep || {};
+  const parts = ['<div class="section-label" style="margin-top:0">PREP SHEET</div>'];
+  const open = ST.plannerRecipe;
+  (prep.batches || []).forEach(b => {
+    const isOpen = open === b.recipeId;
+    parts.push('<div class="card mb12" style="padding:12px 14px' + (isOpen ? ';border-color:var(--gold)' : '') + '">');
+    parts.push('<div class="fb" style="cursor:pointer" onclick="ST.plannerRecipe=' + (isOpen ? 'null' : '\'' + b.recipeId + '\'') + ';renderPage()"><div><div style="font-size:0.875rem;font-weight:600">' + crewEsc(b.name) + '</div><div style="font-size:0.6875rem;color:var(--muted);margin-top:2px">' + b.servings + ' servings this week · batch makes ' + b.yieldServings + ' · about ' + b.prepMinutes + ' min</div></div><span style="color:var(--muted)">' + (isOpen ? '▾' : '▸') + '</span></div>');
+    if (isOpen) {
+      parts.push('<ol style="font-size:0.75rem;line-height:1.6;margin:10px 0 0;padding-left:18px">' + (b.steps || []).map(s => '<li>' + crewEsc(s) + '</li>').join('') + '</ol>');
+      if (b.storage) parts.push('<div style="font-size:0.6875rem;color:var(--muted);margin-top:8px">Fridge ' + b.storage.fridgeDays + ' days' + (b.storage.freezerOk ? ', freezes well' : '') + (b.storage.keepCold ? ', keep at 40 F or below' : ', shelf stable') + '. ' + crewEsc(b.storage.note || '') + '</div>');
+      if (b.note) parts.push('<div style="font-size:0.75rem;margin-top:8px">' + crewEsc(b.note) + '</div>');
+    }
+    parts.push('</div>');
+  });
+  if (!(prep.batches || []).length) parts.push('<div class="alert alert-info mb12"><div class="alert-icon">🛒</div><div>No batch cooking this week: the plan is built from bought and assembled meals.</div></div>');
+  parts.push('<div class="section-label">SHOPPING LIST' + (plannerPrefs().store !== 'grocery' ? ' · ' + plannerPrefs().store.toUpperCase() : '') + '</div>');
+  (prep.shopping || []).forEach(sec => {
+    parts.push('<div class="card mb12" style="padding:10px 14px"><div style="font-family:var(--mono);font-size:0.625rem;letter-spacing:.12em;color:var(--gold);margin-bottom:6px">' + crewEsc(sec.section).toUpperCase() + '</div>');
+    sec.items.forEach(it => parts.push('<div style="padding:5px 0;border-bottom:1px solid var(--border)"><div class="fb"><span style="font-size:0.8125rem">' + crewEsc(it.name) + '</span><span style="font-family:var(--mono);font-size:0.6875rem;color:var(--muted);padding-left:10px;text-align:right">' + crewEsc(it.qty) + '</span></div>' + (it.store ? '<div style="font-size:0.625rem;color:var(--muted)">' + crewEsc(it.store) + '</div>' : '') + '</div>'));
+    parts.push('</div>');
+  });
+  if ((prep.packing || []).length) parts.push('<div class="section-label">PACKING</div><div class="card mb12"><ul style="font-size:0.75rem;line-height:1.65;margin:0;padding-left:18px">' + prep.packing.map(x => '<li>' + crewEsc(x) + '</li>').join('') + '</ul></div>');
+  parts.push('<div class="section-label">FOOD SAFETY ON THE ROAD</div><div class="card mb12"><ul style="font-size:0.75rem;line-height:1.65;margin:0;padding-left:18px"><li>Cold food stays at 40 F or below. Two hours is the limit in the 40 to 140 F zone, one hour when it is above 90 F outside.</li><li>Pack straight from the fridge or freezer into the insulated bag with frozen ice packs; a frozen meal is its own ice pack. A full bag stays cold longer than a half-empty one.</li><li>Cooked leftovers: 3 to 4 days in the fridge, 3 to 4 months frozen. Hard-boiled eggs in the shell: 1 week.</li><li>TSA: solids fly. Yogurt, hummus, nut butter, soups and chili over 3.4 oz go in a checked bag, or are bought after security. Ice packs must be frozen solid at the checkpoint.</li><li>Hotel: into the fridge within 2 hours of arriving. Microwave to steaming hot (165 F).</li></ul></div>');
+  if ((prep.tips || []).length) parts.push('<div class="section-label">THIS WEEK</div><div class="card mb12"><ul style="font-size:0.75rem;line-height:1.65;margin:0;padding-left:18px">' + prep.tips.map(x => '<li>' + crewEsc(x) + '</li>').join('') + '</ul></div>');
+  return parts.join('');
+}
+function plannerSwapModal() {
+  const root = document.getElementById('modalRoot'); const sw = ST.plannerSwap; if (!root || !sw) return;
+  const d = ST.mealPlan.days[sw.di]; const s = d.slots.find(x => x.id === sw.slotId);
+  const alts = sw.alternates || [];
+  root.innerHTML = '<div class="modal-bg modal-bg-anim" onclick="if(event.target===this){ST.plannerSwap=null;closeModal()}"><div class="modal-sheet modal-sheet-anim" style="max-height:85vh;overflow:auto"><div class="modal-handle"></div>' +
+    '<div class="modal-title">Swap ' + s.label.toLowerCase() + ' · ' + s.time + '</div>' +
+    (alts.length ? alts.map((a, i) => '<div class="card mb8" style="padding:12px 14px;cursor:pointer" onclick="applySwap(' + i + ')"><div class="fb"><div style="font-size:0.875rem;font-weight:600">' + crewEsc(a.name) + '</div><span style="font-family:var(--mono);font-size:0.5625rem;letter-spacing:.08em;color:var(--muted)">' + (PLANNER_SOURCE_LABEL[a.source] || '') + '</span></div>' + (a.items && a.items.length ? '<div style="font-size:0.6875rem;color:var(--muted);margin-top:3px">' + a.items.map(crewEsc).join(' · ') + '</div>' : '') + '<div style="font-family:var(--mono);font-size:0.6875rem;margin-top:6px"><span style="color:var(--gold)">' + Math.round(a.macros.kcal) + ' cal</span><span style="color:var(--muted)"> · P' + Math.round(a.macros.protein) + ' · C' + Math.round(a.macros.carbs) + ' · F' + Math.round(a.macros.fat) + (a.estimate ? ' · est.' : '') + '</span></div>' + (a.note ? '<div style="font-size:0.75rem;margin-top:6px;line-height:1.5">' + crewEsc(a.note) + '</div>' : '') + ((a.flags || []).length ? '<div style="font-size:0.6875rem;color:var(--amber);margin-top:4px">⚠ ' + a.flags.join(', ') + '</div>' : '') + '</div>').join('') : '<div class="alert alert-info mb12"><div class="alert-icon">💡</div><div>No swaps came back. Try again in a moment.</div></div>') +
+    '<button class="btn btn-outline mb8" onclick="ST.plannerSwap=null;closeModal();swapMeal(' + sw.di + ',\'' + sw.slotId + '\')">More options</button>' +
+    '<button class="btn-ghost" style="display:block;width:100%;text-align:center" onclick="ST.plannerSwap=null;closeModal()">Keep what I have</button></div></div>';
+}
+
 
 // ─── QUICK ACTIONS (the "+" tab-bar button) ────────────────────────────────
 function openQuickActions() {

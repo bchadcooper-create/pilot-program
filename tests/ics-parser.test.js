@@ -2868,6 +2868,73 @@ test('Duty free period from the AI sorter (typed rest) sets Commercial Gym, not 
   if (out.restHome) throw new Error('rest at home read as layover');
 });
 
+test('Meal planner: schedule becomes day kinds and meal slots that respect duty, food safety and night hours', () => {
+  const r = (code) => vm.runInContext(code, ctx);
+  const out = r(`(() => {
+    ST.homeBase = 'PHX';
+    const L = (d, h, m) => new Date(2026, 11, d, h, m || 0).toISOString();
+    const events = [
+      { title: 'Duty free period', type: 'dutyfree', start: L(1, 0), end: L(1, 23, 59) },
+      // 4-day trip: early report day 2, long overnight in RDM, 25 min turn in SLC day 3, late release home day 4
+      { title: 'AA4114 PHX-RDM', type: 'flight', origin: 'PHX', destination: 'RDM', start: L(2, 5, 20), end: L(2, 7, 50) },
+      { title: 'Layover RDM', type: 'layover', airport: 'RDM', start: L(2, 8, 20), end: L(3, 9, 0) },
+      { title: 'AA4115 RDM-SLC', type: 'flight', origin: 'RDM', destination: 'SLC', start: L(3, 10, 0), end: L(3, 12, 10) },
+      { title: 'AA4116 SLC-FAT', type: 'flight', origin: 'SLC', destination: 'FAT', start: L(3, 12, 35), end: L(3, 14, 20) },
+      { title: 'Layover FAT', type: 'layover', airport: 'FAT', start: L(3, 14, 50), end: L(4, 17, 0) },
+      { title: 'AA4117 FAT-PHX', type: 'flight', origin: 'FAT', destination: 'PHX', start: L(4, 18, 0), end: L(4, 21, 55) },
+      // out-and-back day 6
+      { title: 'AA4200 PHX-ABQ', type: 'flight', origin: 'PHX', destination: 'ABQ', start: L(6, 9, 0), end: L(6, 10, 15) },
+      { title: 'AA4201 ABQ-PHX', type: 'flight', origin: 'ABQ', destination: 'PHX', start: L(6, 11, 30), end: L(6, 12, 50) },
+    ];
+    const prefs = { mealsPerDay: 4, coolerBag: true, hotelFridge: true, hotelMicrowave: true };
+    const targets = { calories: 2200, protein: 170, weightLb: 190 };
+    const week = plannerBuildWeek(events, '2026-12-01', prefs, targets, 'PHX', 7);
+    const block = plannerBuildWeek([{ title: '10027 (Historical)', type: 'trip', location: 'RDM,RDM,SLC', notes: 'C/I: 14:40 C/O: 19:57 L/O: RDM,RDM,SLC', start: L(1, 14, 40), end: L(4, 19, 57) }], '2026-12-01', prefs, targets, 'PHX', 4);
+    return { week: week.map(d => ({ kind: d.kind, label: d.label, tripDay: d.tripDay, coolerOk: d.coolerOk, report: d.report, release: d.release, slots: d.slots.map(s => [s.id, s.time, s.where, s.allow.join('|'), s.kcalTarget, s.proteinTarget, s.light]) })),
+             block: block.map(d => [d.kind, d.tripDay, d.coolerOk, d.timesKnown, d.slots.length]),
+             cap: plannerPreppedCapacity(week) };
+  })()`);
+  const w = out.week;
+  const kinds = w.map(d => d.kind).join(',');
+  if (kinds !== 'dutyfree,report,away,return,home,turn,home') throw new Error('kinds ' + kinds);
+  // Day 2: early report, light breakfast at home before report, cooler food allowed (trip day 1)
+  const d2 = w[1];
+  if (d2.report !== '04:20') throw new Error('report ' + d2.report);
+  const b2 = d2.slots.find(s => s[0] === 'breakfast');
+  if (!b2 || b2[2] !== 'home' || !b2[6] || b2[1] > '04:00') throw new Error('day2 breakfast ' + JSON.stringify(b2));
+  if (!d2.coolerOk || d2.tripDay !== 1) throw new Error('day2 cooler ' + JSON.stringify([d2.coolerOk, d2.tripDay]));
+  // Day 3: trip day 2 with hotel fridge keeps cooler food; lunch lands in flight or the SLC turn, not at a restaurant
+  const d3 = w[2];
+  if (!d3.coolerOk || d3.tripDay !== 2) throw new Error('day3 ' + JSON.stringify([d3.coolerOk, d3.tripDay]));
+  const l3 = d3.slots.find(s => s[0] === 'lunch');
+  if (!l3 || l3[3].includes('restaurant')) throw new Error('day3 lunch ' + JSON.stringify(l3));
+  // Day 4: trip day 3, no cold prepped food; late release means a light dinner at home after 22:00
+  const d4 = w[3];
+  if (d4.coolerOk || d4.tripDay !== 3) throw new Error('day4 ' + JSON.stringify([d4.coolerOk, d4.tripDay]));
+  const din4 = d4.slots.find(s => s[0] === 'dinner');
+  if (!din4 || !din4[6] || din4[2] !== 'home' || din4[1] < '22:00') throw new Error('day4 dinner ' + JSON.stringify(din4));
+  if (d4.slots.some(s => s[3].includes('prepped') && s[2] !== 'home')) throw new Error('cold prepped food offered on trip day 3');
+  // Protein per main meal: at least 0.4 g/kg (34 g at 190 lb), raised so three mains plus a 15 g snack reach the 170 g day: (170-15)/3 = 52
+  if (b2[5] !== 52) throw new Error('protein target ' + b2[5]);
+  const low = r("plannerBuildWeek([], '2026-12-01', { mealsPerDay: 4 }, { calories: 2000, protein: 100, weightLb: 190 }, 'PHX', 1)[0].slots[0].proteinTarget");
+  if (low !== 34) throw new Error('0.4 g/kg floor ' + low);
+  // Day totals sum to the calorie target within rounding
+  w.forEach(d => { const sum = d.slots.reduce((a, s) => a + s[4], 0); if (Math.abs(sum - 2200) > 60 && d.kind !== 'return') throw new Error(d.kind + ' kcal sum ' + sum); });
+  // Nothing scheduled between 00:00 and 05:30 on a day off
+  w.filter(d => d.kind === 'home' || d.kind === 'dutyfree').forEach(d => d.slots.forEach(s => { if (s[1] < '05:30') throw new Error('night slot on ' + d.kind + ' ' + s[1]); }));
+  // Turn day: lunch in the ABQ gap, home for dinner
+  const d6 = w[5];
+  const l6 = d6.slots.find(s => s[0] === 'lunch');
+  if (!l6 || l6[2] !== 'terminal') throw new Error('turn lunch ' + JSON.stringify(l6));
+  if (d6.slots.find(s => s[0] === 'dinner')[2] !== 'home') throw new Error('turn dinner not home');
+  // Trip block without leg times still gets day kinds, 4 slots, and loses cooler food after day 2
+  const bk = out.block.map(b => b[0]).join(',');
+  if (bk !== 'report,away,away,return') throw new Error('block kinds ' + bk);
+  if (out.block[0][2] !== true || out.block[2][2] !== false) throw new Error('block cooler ' + JSON.stringify(out.block));
+  if (out.block.some(b => b[3])) throw new Error('block should report timesKnown=false');
+  if (out.cap < 2) throw new Error('prepped capacity ' + out.cap);
+});
+
 (async () => {
   for (const [name, fn] of asyncTests) {
     try { await fn(); passed++; console.log('  ✓ ' + name); }

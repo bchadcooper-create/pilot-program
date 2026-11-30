@@ -34,17 +34,17 @@ export type Recipe = {
 
 export const LIBRARY: Recipe[] = [
   // ── Breakfast ─────────────────────────────────────────────────────────────
-  { id: 'hotel_oats_kit', contains: ['dairy', 'gluten', 'powder'], name: 'Hotel oats kit (oats + protein powder jar)', meal: ['breakfast'], diet: ['omnivore','pescatarian','vegetarian'],
+  { id: 'hotel_oats_kit', contains: ['dairy', 'gluten', 'powder'], name: 'Hotel oats kit (oats + protein powder, pre-mixed)', meal: ['breakfast'], diet: ['omnivore','pescatarian','vegetarian'],
     tags: ['shelf','nocook','quick','highfiber'], kcal: 340, protein: 31, carbs: 38, fat: 8, fiber: 6, sodiumMg: 160,
-    serving: '1 jar (1/2 cup oats, 1 scoop whey, 1 tbsp chia)', yieldServings: 5, prepMinutes: 10,
+    serving: '1 container or bag (1/2 cup oats, 1 scoop whey, 1 tbsp chia)', yieldServings: 5, prepMinutes: 10,
     ingredients: [
       { item: 'Old-fashioned rolled oats', qty: '2.5 cups (5 x 1/2 cup)', store: 'Costco: Quaker 10 lb; Walmart: Great Value 42 oz', section: 'Pantry' },
       { item: 'Whey protein powder, vanilla', qty: '5 scoops', store: 'Costco: Kirkland or Orgain; Walmart: Premier Protein powder', section: 'Pantry' },
       { item: 'Chia seeds', qty: '5 tbsp', store: 'Costco: Kirkland organic chia', section: 'Pantry' },
       { item: 'Cinnamon', qty: '1 tsp', section: 'Pantry' },
-      { item: 'Small jars or zip bags', qty: '5', section: 'Supplies' },
+      { item: 'Small plastic food containers (about 2 cups) or zip bags', qty: '5', store: 'Costco: Glad or Rubbermaid TakeAlongs; Walmart: Ziploc containers', section: 'Supplies' },
     ],
-    steps: ['Mix oats, protein, chia and cinnamon in each jar or bag.', 'At the hotel add about 3/4 cup hot water from the coffee maker or kettle, or cold water or milk the night before.', 'Add a banana or a handful of berries from the breakfast bar if there is one.'],
+    steps: ['Mix oats, protein, chia and cinnamon in each container or bag.', 'At the hotel add about 3/4 cup hot water from the coffee maker or kettle, or cold water or milk the night before.', 'Add a banana or a handful of berries from the breakfast bar if there is one.'],
     storage: { keepCold: false, fridgeDays: 30, freezerOk: false, reheat: 'hot-water', tsa: 'solid', note: 'Dry mix, flies anywhere. Add liquid only at the hotel.' }, hotelNeeds: ['kettle'] },
 
   { id: 'egg_muffins', contains: ['dairy'], name: 'Veggie egg muffins', meal: ['breakfast','snack'], diet: ['omnivore','pescatarian','vegetarian'],
@@ -130,7 +130,7 @@ export const LIBRARY: Recipe[] = [
       { item: 'Onion and bell pepper', qty: '1 each, diced', section: 'Produce' },
       { item: 'Chili powder, cumin, garlic', qty: '2 tbsp, 1 tbsp, 3 cloves', section: 'Pantry' },
     ],
-    steps: ['Brown turkey with onion and pepper. Add spices, tomatoes, beans and 1 cup water. Simmer 25 minutes.', 'Cool in shallow containers within 2 hours, then fridge or freeze in single portions.', 'Hotel: microwave 2 to 3 minutes. A wide-mouth insulated food jar keeps it hot about 5 hours for a car trip or a commute.'],
+    steps: ['Brown turkey with onion and pepper. Add spices, tomatoes, beans and 1 cup water. Simmer 25 minutes.', 'Cool in shallow containers within 2 hours, then fridge or freeze in single portions.', 'Hotel: microwave 2 to 3 minutes. An insulated stainless food container (thermos style) keeps it hot about 5 hours for a car trip or a commute.'],
     storage: { keepCold: true, fridgeDays: 3, freezerOk: true, reheat: 'microwave', tsa: 'frozen-only', note: 'Chili is a liquid to TSA. Carry on only if frozen solid, or eat it at home, in the car, or from a checked bag.' }, hotelNeeds: ['microwave'] },
 
   { id: 'chicken_fajita_bowl', name: 'Chicken fajita bowl', meal: ['lunch','dinner'], diet: ['omnivore'],
@@ -171,9 +171,9 @@ export const LIBRARY: Recipe[] = [
     steps: ['Cook quinoa, cool. Box quinoa with vegetables. Keep the salmon pouch sealed on top and the dressing in a 2 oz cup.', 'Assemble when you eat. Eats cold.'],
     storage: { keepCold: true, fridgeDays: 4, freezerOk: false, reheat: 'none', tsa: 'solid', note: 'The sealed pouch is shelf stable; only the quinoa and vegetables need the cooler.' } },
 
-  { id: 'greek_chicken_jar_salad', contains: ['dairy', 'meatdairy'], name: 'Greek chicken jar salad', meal: ['lunch','dinner'], diet: ['omnivore'],
+  { id: 'greek_chicken_jar_salad', contains: ['dairy', 'meatdairy'], name: 'Greek chicken layered salad', meal: ['lunch','dinner'], diet: ['omnivore'],
     tags: ['cold','nocook','highfiber'], kcal: 440, protein: 48, carbs: 32, fat: 16, fiber: 8, sodiumMg: 610,
-    serving: '1 quart jar: 4 oz chicken, 1/2 cup chickpeas, 1/4 cup feta, vegetables, 2 cups romaine', yieldServings: 4, prepMinutes: 25,
+    serving: '1 tall plastic container (about 4 cups): 4 oz chicken, 1/2 cup chickpeas, 1/4 cup feta, vegetables, 2 cups romaine', yieldServings: 4, prepMinutes: 25,
     ingredients: [
       { item: 'Cooked chicken breast (rotisserie or grilled)', qty: '1 lb', section: 'Deli' },
       { item: 'Chickpeas, canned, rinsed', qty: '2 cups', section: 'Pantry' },
@@ -181,10 +181,10 @@ export const LIBRARY: Recipe[] = [
       { item: 'Cucumber, tomato, red onion', qty: '3 cups', section: 'Produce' },
       { item: 'Romaine hearts', qty: '8 cups chopped', store: 'Costco: 6 pack', section: 'Produce' },
       { item: 'Greek vinaigrette', qty: '6 tbsp', section: 'Pantry' },
-      { item: 'Quart jars or tall containers', qty: '4', section: 'Supplies' },
+      { item: 'Tall leak-proof plastic food containers (about 4 cups)', qty: '4', store: 'Costco: Glad or Rubbermaid TakeAlongs (plastic); Walmart: Ziploc', section: 'Supplies' },
     ],
-    steps: ['Layer from the bottom: dressing, chickpeas, cucumber and tomato, chicken, feta, romaine on top. The greens stay crisp 3 days.', 'Shake and eat from the jar, or dump in a bowl.'],
-    storage: { keepCold: true, fridgeDays: 3, freezerOk: false, reheat: 'none', tsa: 'solid', note: 'Dressing stays under 3.4 oz per jar.' } },
+    steps: ['Layer in the container from the bottom: dressing, chickpeas, cucumber and tomato, chicken, feta, romaine on top. The greens stay crisp 3 days.', 'Shake the closed container and eat from it, or tip it into a bowl.'],
+    storage: { keepCold: true, fridgeDays: 3, freezerOk: false, reheat: 'none', tsa: 'solid', note: 'Dressing stays under 3.4 oz per container.' } },
 
   { id: 'turkey_taco_bowl', contains: ['dairy', 'meatdairy'], name: 'Turkey taco bowl', meal: ['lunch','dinner'], diet: ['omnivore'],
     tags: ['microwave','freezer','highfiber'], kcal: 525, protein: 41, carbs: 55, fat: 15, fiber: 10, sodiumMg: 560,

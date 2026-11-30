@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.74.4 / 20261130_06
+ * Version/build: fcf-v5.74.5 / 20261130_07
  */
 
-const FCF_VERSION = 'fcf-v5.74.4';
-const FCF_BUILD   = '20261130_06';
+const FCF_VERSION = 'fcf-v5.74.5';
+const FCF_BUILD   = '20261130_07';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -19067,6 +19067,7 @@ function renderMore(p) {
   // Pilot Profile is the picture in the header. Badges live on Ranks.
   if (isSuperUser()) parts.push(item('🛡️','Super User','Sales, signups and activity',"switchTab('superuser')"));
 
+  parts.push(plannerEntryCardHtml('more'));
   parts.push(moreSectionHeader('mission', 'Mission Settings', 'Nutrition, FAA medical, what you track'));
   if (moreSectionOpen('mission')) {
     parts.push('<div style="padding-left:10px;border-left:2px solid var(--border);margin-bottom:12px">');
@@ -21677,7 +21678,6 @@ async function renderNutrition(p) {
   const g = ST.nutritionGoals;
   const meals = ST.todaysMeals || [];
   const dayTotals = sumMealNutrients(meals.flatMap(m => m.meal_data.items));
-  if (g && g.mode !== 'none') parts.push(plannerEntryCardHtml());
 
   if (!g) {
     parts.push('<div class="card mb12"><div style="font-size:0.8125rem;font-weight:600;margin-bottom:6px">Set up your fuel plan</div><div style="font-size:0.75rem;color:var(--muted);line-height:1.6;margin-bottom:12px">Calorie and macro targets built from your own biometrics, or skip targets entirely and just log what you eat.</div><button class="btn btn-gold" onclick="switchTab(\'fuelplan\')">Set Up Fuel Plan</button></div>');
@@ -21720,6 +21720,7 @@ async function renderNutrition(p) {
   // Moved up per direct feedback — this used to be the last thing on the
   // screen, after the full meal list, instead of the first action available.
   parts.push('<button class="btn btn-gold mb12" onclick="openMealBuilder()">+ Log a Meal</button>');
+  if (g && g.mode !== 'none') parts.push(plannerEntryCardHtml('nutrition'));
   // ADDED (Sep 11, 2026): the free-tier AI photo-scan limit was previously
   // only ever mentioned reactively, in the paywall shown AFTER hitting it —
   // someone could scan 3 times, get blocked, and only then learn a limit
@@ -22173,13 +22174,24 @@ function plannerWeekday(dateStr) { const { noon } = plannerDayBounds(dateStr); r
 function plannerMonthDay(dateStr) { const { noon } = plannerDayBounds(dateStr); return new Date(noon).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); }
 function plannerBackLink() {
   const v = ST.plannerView || 'week';
-  const target = v === 'day' || v === 'prep' || v === 'intake' ? "ST.plannerView='week';renderPage()" : "switchTab('nutrition')";
-  const text = v === 'day' || v === 'prep' || (v === 'intake' && ST.mealPlan) ? '← Week' : '← Fuel';
+  const home = ST.plannerFrom === 'more' ? 'more' : 'nutrition';
+  const target = v === 'day' || v === 'prep' || (v === 'intake' && ST.mealPlan) ? "ST.plannerView='week';renderPage()" : "switchTab('" + home + "')";
+  const text = v === 'day' || v === 'prep' || (v === 'intake' && ST.mealPlan) ? '← Week' : (home === 'more' ? '← Menu' : '← Fuel');
   return '<button class="btn-ghost" style="font-size:0.75rem;padding:6px 0;margin-bottom:8px" onclick="' + target + '">' + text + '</button>';
 }
-function plannerEntryCardHtml() {
+// Planner entry (Chad, Nov 30 2026: "should be in a different place and
+// highlighted"). Its own gold card at the top of the Menu, outside the
+// folding sections, and under Log a Meal on the Fuel page instead of above
+// the day's numbers. from = where Back returns to.
+function plannerEntryCardHtml(from) {
   if (!mealPlannerEnabled()) return '';
-  return '<div class="card mb12" style="cursor:pointer;border-color:var(--gold)" onclick="switchTab(\'planner\')"><div class="fb"><div><div style="font-size:0.875rem;font-weight:600">🗓️ Weekly meal planner</div><div style="font-size:0.6875rem;color:var(--muted);margin-top:3px">Meals laid over your trips: what to prep, what to carry, what to buy.</div></div><span style="color:var(--muted)">›</span></div></div>';
+  const plan = ST.mealPlan && ST.mealPlan.days ? ST.mealPlan : null;
+  const sub = ST.plannerJob ? 'Building your week now…' : plan ? 'This week is planned. Open it for today\'s meals and the prep list.' : 'Meals laid over your trips: what to prep, what to carry, what to buy.';
+  return '<div class="card mb12" style="cursor:pointer;border:1.5px solid var(--gold);background:linear-gradient(135deg,rgba(201,168,76,0.16),rgba(201,168,76,0.04));box-shadow:0 4px 16px rgba(201,168,76,0.18)" onclick="ST.plannerFrom=\'' + (from || 'nutrition') + '\';switchTab(\'planner\')">' +
+    '<div class="fb"><div style="display:flex;gap:12px;align-items:center;min-width:0"><div style="font-size:1.5rem">🗓️</div><div style="min-width:0">' +
+    '<div style="display:flex;align-items:center;gap:8px"><span style="font-size:0.9375rem;font-weight:700">Weekly Meal Planner</span><span style="font-family:var(--mono);font-size:0.5625rem;letter-spacing:.12em;padding:2px 6px;border-radius:4px;background:var(--gold);color:#1a1a1a">NEW</span></div>' +
+    '<div style="font-size:0.75rem;color:var(--muted);margin-top:3px;line-height:1.45">' + sub + '</div></div></div>' +
+    '<span style="color:var(--gold);font-size:1.25rem;padding-left:8px">›</span></div></div>';
 }
 
 async function renderPlanner(p) {

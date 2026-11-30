@@ -1,6 +1,5 @@
 // Meal planner render check (Nov 30 2026). Runs against the local server with
-// the auth shortcut, the owner id (the planner is allowlisted to it while in
-// development), a Pro subscription in ST, a fake schedule, and the
+// the auth shortcut, the owner id, a Pro subscription in ST, a fake schedule, and the
 // fcf-meal-plan function stubbed to echo a plan built from the request's
 // own slots. Checks intake, week, day, prep sheet and the swap modal, and
 // that the generate request carries the slot contract the function expects.
@@ -107,8 +106,17 @@ let fail = 0; const check = (n, c, g) => { console.log((c ? 'PASS ' : 'FAIL ') +
   check('food safety text follows the crew screening answer', (await p.locator('text=/crew portal/').count()) >= 1);
   check('prep sheet shows batches, shopping by section, packing and food safety', (await p.locator('text=Veggie egg muffins').count()) >= 1 && (await p.locator('text=DAIRY AND EGGS').count()) === 1 && (await p.locator('text=FOOD SAFETY ON THE ROAD').count()) === 1 && (await p.locator('text=SHOPPING LIST · WALMART').count()) === 1);
   await p.screenshot({ path: S + '/planner-05-prep.png', fullPage: true });
-  await p.evaluate(() => { ST.subscription = null; renderPage(); }); await p.waitForTimeout(400);
-  check('without Pro the planner is locked', !!(await p.locator('text=still in development').count()));
+  await p.evaluate(() => { ST.subscription = null; ST.user = { id: '11111111-2222-3333-4444-555555555555', email: 'free@test' }; renderPage(); }); await p.waitForTimeout(400);
+  check('free member sees the sample day, not a build button', (await p.locator('text=SAMPLE DAY').count()) === 1 && (await p.locator('text=Greek chicken layered salad').count()) === 1 && !(await p.locator('button', { hasText: 'Build this week' }).count()));
+  check('free preview Back link goes to the page it came from', !(await p.locator('button', { hasText: '← Week' }).count()));
+  check('sample meal cards have no Swap or Log buttons', !(await p.locator('button', { hasText: 'Swap' }).count()) && !(await p.locator('button', { hasText: 'Log as eaten' }).count()));
+  await p.screenshot({ path: S + '/planner-06-free-preview.png', fullPage: true });
+  await p.locator('button', { hasText: 'Plan my week with Pro' }).click(); await p.waitForTimeout(600);
+  const pw = await p.evaluate(() => (document.getElementById('modalRoot') || {}).textContent || '');
+  check('upgrade button opens the paywall with the planner reason and Founding offer', /Weekly Meal Planner is a Pro feature/.test(pw) && /FOUNDING CREW/.test(pw), pw.slice(0, 200));
+  await p.screenshot({ path: S + '/planner-07-paywall.png', fullPage: true });
+  await p.evaluate(() => { closeModal(); switchTab('more'); }); await p.waitForTimeout(500);
+  check('free member Menu card shows the PRO tag', !!(await p.locator('.card', { hasText: 'Weekly Meal Planner' }).filter({ hasText: 'PRO' }).count()));
   check('no page errors', errs.length === 0, errs);
   await b.close();
   console.log(fail ? 'FAILED ' + fail : 'ALL PASS');

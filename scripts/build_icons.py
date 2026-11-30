@@ -30,7 +30,7 @@ EMOJI = {
     '🟢': 'circle-check:ok', '🟡': 'circle-alert:warn', '💡': 'lightbulb', '🔒': 'lock',
     # flight phases and schedule
     '🚕': 'car-taxi-front', '🛫': 'plane-takeoff', '🛬': 'plane-landing', '✈️': 'plane',
-    '📅': 'calendar', '🗓': 'calendar', '🏠': 'house', '🛒': 'shopping-cart', '🍳': 'cooking-pot', '🏨': 'hotel', '🛏': 'bed', '📟': 'radio', '🎓': 'graduation-cap', '😴': 'moon',
+    '📅': 'calendar', '🗓': 'calendar', '🏠': 'house', '🛒': 'shopping-cart', '🍳': 'cooking-pot', '🧊': 'snowflake', '🏨': 'hotel', '🛏': 'bed', '📟': 'radio', '🎓': 'graduation-cap', '😴': 'moon',
     '🕐': 'clock', '☀': 'sun', '🌅': 'sunrise', '🌍': 'globe',
     # badges and ranks
     '⭐': 'star', '🏅': 'medal', '🏆': 'trophy', '🎖': 'award', '💯': 'badge-check', '🦾': 'shield',

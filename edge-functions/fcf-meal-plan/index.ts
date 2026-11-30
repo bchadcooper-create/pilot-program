@@ -1,6 +1,6 @@
 // Supabase Edge Function: fcf-meal-plan
 //
-// Nutrition planner (Pro, owner-only while it is being built, Nov 30 2026).
+// Nutrition planner (Pro, opened to every Pro member Nov 30 2026).
 //
 // The app does the schedule work: it turns the member's week (flights,
 // layovers, trip blocks, duty-free days) into dated days with meal SLOTS,
@@ -37,9 +37,9 @@ const SUPABASE_URL      = Deno.env.get('SUPABASE_URL');
 const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY');
 const PLAN_VERSION      = 1;
 
-// While the planner is being built and tested it is only on for these
-// accounts, on top of the Pro check. Remove the allowlist to open it to Pro.
-const PLANNER_ALLOWLIST = ['7e41ca46-6e00-4c54-bc3f-2e45d923fe0b'];
+// Open to every Pro member (Chad, Nov 30 2026). Daily caps keep one account
+// from running up the AI bill: a week plan is about 8 model calls.
+export const DAILY_CAPS: Record<string, number> = { generate: 4, swap: 40 };
 
 const CORS = {
   'Access-Control-Allow-Origin':  '*',
@@ -349,10 +349,20 @@ Deno.serve(async (req) => {
     const notExpired = !sub?.current_period_end || new Date(sub.current_period_end) > new Date();
     const isPro = sub?.tier === 'pro' && (sub?.status === 'active' || sub?.status === 'grace') && notExpired;
     if (!isPro) return json({ error: 'pro_required' }, 402);
-    if (!PLANNER_ALLOWLIST.includes(user.id)) return json({ error: 'not_enabled' }, 403);
 
     const body = await req.json();
     const mode = body.mode;
+    if (mode === 'generate' || mode === 'swap') {
+      const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+      const { count } = await supabase.from('meal_plan_runs').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('mode', mode).gte('created_at', since);
+      if ((count || 0) >= DAILY_CAPS[mode]) return json({ error: 'daily_limit', limit: DAILY_CAPS[mode] }, 429);
+      if (mode === 'generate') {
+        const fresh = new Date(Date.now() - 3 * 60 * 1000).toISOString();
+        const { data: running } = await supabase.from('meal_plans').select('week_start').eq('user_id', user.id).eq('status', 'building').gte('updated_at', fresh).limit(1);
+        if (running && running.length) return json({ error: 'already_building', weekStart: running[0].week_start }, 409);
+      }
+      await supabase.from('meal_plan_runs').insert({ user_id: user.id, mode });
+    }
     const diet = String(body.prefs?.diet || 'omnivore');
     const lib = libraryForPrompt(diet, Array.isArray(body.prefs?.restrictions) ? body.prefs.restrictions.map(String) : [], body.prefs?.proteinPowder !== false);
 

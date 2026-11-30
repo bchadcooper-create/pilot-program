@@ -65,9 +65,12 @@ let fail = 0; const check = (n, c, g) => { console.log((c ? 'PASS ' : 'FAIL ') +
   await p.locator('button', { hasText: 'Pescatarian' }).click();
   await p.fill('input[placeholder^="Allergies"]', 'no cilantro');
   await p.locator('button', { hasText: /^Walmart$/ }).click();
+  await p.locator('button', { hasText: /^Dairy-free$/ }).click();
+  await p.locator('button', { hasText: 'One crew meal per duty day' }).click();
+  await p.fill('input[placeholder="optional"]', '90');
   await p.locator('button', { hasText: "Build this week's plan" }).click();
   await p.waitForTimeout(1500);
-  check('generate request carries diet, store and the slot contract', lastGenerate && lastGenerate.prefs.diet === 'pescatarian' && lastGenerate.prefs.store === 'walmart' && lastGenerate.prefs.avoid === 'no cilantro' && lastGenerate.days.length === 7 && lastGenerate.days[1].kind === 'report' && lastGenerate.days[1].slots[0].allow.length > 0 && typeof lastGenerate.prefs.preppedCapacity === 'number', lastGenerate && { prefs: lastGenerate.prefs, d1: lastGenerate.days[1] && lastGenerate.days[1].kind });
+  check('generate request carries diet, store and the slot contract', lastGenerate && lastGenerate.prefs.diet === 'pescatarian' && lastGenerate.prefs.store === 'walmart' && lastGenerate.prefs.avoid === 'no cilantro' && lastGenerate.prefs.restrictions.join() === 'dairy-free' && lastGenerate.prefs.companyFood === 'one' && lastGenerate.prefs.screening === 'crew' && lastGenerate.prefs.proteinPowder === true && String(lastGenerate.prefs.weeklyBudget) === '90' && lastGenerate.days.length === 7 && lastGenerate.days[1].kind === 'report' && lastGenerate.days[1].slots[0].allow.length > 0 && typeof lastGenerate.prefs.preppedCapacity === 'number', lastGenerate && { prefs: lastGenerate.prefs, d1: lastGenerate.days[1] && lastGenerate.days[1].kind });
   check('week view renders seven day rows and the summary', (await p.locator('text=Stub summary').count()) === 1 && (await p.locator('text=/report 04:20/').count()) === 1);
   await p.screenshot({ path: S + '/planner-02-week.png', fullPage: true });
   await p.locator('text=/Trip starts/').first().click(); await p.waitForTimeout(600);
@@ -79,6 +82,7 @@ let fail = 0; const check = (n, c, g) => { console.log((c ? 'PASS ' : 'FAIL ') +
   await p.locator('#modalRoot .card').first().click(); await p.waitForTimeout(600);
   check('picking an alternate replaces the meal', (await p.locator('text=Tuna packet lunch').count()) === 1 && !(await p.locator('#modalRoot .modal-sheet').count()));
   await p.evaluate(() => { ST.plannerView = 'prep'; renderPage(); }); await p.waitForTimeout(600);
+  check('food safety text follows the crew screening answer', (await p.locator('text=/crew portal/').count()) >= 1);
   check('prep sheet shows batches, shopping by section, packing and food safety', (await p.locator('text=Veggie egg muffins').count()) >= 1 && (await p.locator('text=DAIRY AND EGGS').count()) === 1 && (await p.locator('text=FOOD SAFETY ON THE ROAD').count()) === 1 && (await p.locator('text=SHOPPING LIST · WALMART').count()) === 1);
   await p.screenshot({ path: S + '/planner-05-prep.png', fullPage: true });
   await p.evaluate(() => { ST.subscription = null; renderPage(); }); await p.waitForTimeout(400);

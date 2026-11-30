@@ -21,6 +21,7 @@ export type Recipe = {
   meal: ('breakfast' | 'lunch' | 'dinner' | 'snack')[];
   diet: ('omnivore' | 'pescatarian' | 'vegetarian' | 'vegan')[]; // who can eat it
   tags: string[];            // nocook, microwave, shelf, freezer, cold, highfiber, lowsodium, quick
+  contains?: ('dairy' | 'gluten' | 'nuts' | 'powder' | 'meatdairy')[]; // for the restriction filter
   kcal: number; protein: number; carbs: number; fat: number; fiber?: number; sodiumMg?: number;
   serving: string;
   yieldServings: number;     // what one batch makes
@@ -33,7 +34,7 @@ export type Recipe = {
 
 export const LIBRARY: Recipe[] = [
   // ── Breakfast ─────────────────────────────────────────────────────────────
-  { id: 'hotel_oats_kit', name: 'Hotel oats kit (oats + protein powder jar)', meal: ['breakfast'], diet: ['omnivore','pescatarian','vegetarian'],
+  { id: 'hotel_oats_kit', contains: ['dairy', 'gluten', 'powder'], name: 'Hotel oats kit (oats + protein powder jar)', meal: ['breakfast'], diet: ['omnivore','pescatarian','vegetarian'],
     tags: ['shelf','nocook','quick','highfiber'], kcal: 340, protein: 31, carbs: 38, fat: 8, fiber: 6, sodiumMg: 160,
     serving: '1 jar (1/2 cup oats, 1 scoop whey, 1 tbsp chia)', yieldServings: 5, prepMinutes: 10,
     ingredients: [
@@ -46,7 +47,7 @@ export const LIBRARY: Recipe[] = [
     steps: ['Mix oats, protein, chia and cinnamon in each jar or bag.', 'At the hotel add about 3/4 cup hot water from the coffee maker or kettle, or cold water or milk the night before.', 'Add a banana or a handful of berries from the breakfast bar if there is one.'],
     storage: { keepCold: false, fridgeDays: 30, freezerOk: false, reheat: 'hot-water', tsa: 'solid', note: 'Dry mix, flies anywhere. Add liquid only at the hotel.' }, hotelNeeds: ['kettle'] },
 
-  { id: 'egg_muffins', name: 'Veggie egg muffins', meal: ['breakfast','snack'], diet: ['omnivore','pescatarian','vegetarian'],
+  { id: 'egg_muffins', contains: ['dairy'], name: 'Veggie egg muffins', meal: ['breakfast','snack'], diet: ['omnivore','pescatarian','vegetarian'],
     tags: ['microwave','cold','freezer','quick','lowsodium'], kcal: 170, protein: 13, carbs: 2, fat: 12, fiber: 0, sodiumMg: 260,
     serving: '3 muffins', yieldServings: 4, prepMinutes: 30,
     ingredients: [
@@ -59,7 +60,7 @@ export const LIBRARY: Recipe[] = [
     steps: ['Oven 350 F. Spray a 12-cup muffin tin.', 'Whisk eggs with a pinch of pepper. Divide spinach, pepper and cheese across the cups, pour egg over.', 'Bake 18 to 22 minutes until set. Cool fully before boxing.', 'Pack 3 per container. Eat cold or microwave 45 seconds.'],
     storage: { keepCold: true, fridgeDays: 4, freezerOk: true, reheat: 'microwave', tsa: 'solid' } },
 
-  { id: 'freezer_burrito', name: 'Freezer breakfast burrito', meal: ['breakfast','lunch'], diet: ['omnivore','pescatarian','vegetarian'],
+  { id: 'freezer_burrito', contains: ['dairy', 'gluten'], name: 'Freezer breakfast burrito', meal: ['breakfast','lunch'], diet: ['omnivore','pescatarian','vegetarian'],
     tags: ['microwave','freezer','highfiber'], kcal: 390, protein: 23, carbs: 33, fat: 17, fiber: 7, sodiumMg: 620,
     serving: '1 burrito', yieldServings: 8, prepMinutes: 40,
     ingredients: [
@@ -73,7 +74,7 @@ export const LIBRARY: Recipe[] = [
     steps: ['Scramble eggs soft (they finish in the microwave). Cool 10 minutes.', 'Fill each tortilla with eggs, 1/4 cup beans, 2 tbsp cheese, 2 tbsp salsa. Roll tight, wrap in foil, then bag.', 'Freeze. To eat: unwrap foil, wrap in a damp paper towel, microwave 2 to 2.5 minutes, flipping once.', 'A frozen burrito doubles as an ice pack in the lunch bag for the first day of a trip.'],
     storage: { keepCold: true, fridgeDays: 3, freezerOk: true, reheat: 'microwave', tsa: 'solid', note: 'Freezer 1 month for best quality.' }, hotelNeeds: ['microwave'] },
 
-  { id: 'oatmeal_packet_combo', name: 'Instant oatmeal + nut butter packet + banana', meal: ['breakfast','snack'], diet: ['omnivore','pescatarian','vegetarian','vegan'],
+  { id: 'oatmeal_packet_combo', contains: ['gluten', 'nuts'], name: 'Instant oatmeal + nut butter packet + banana', meal: ['breakfast','snack'], diet: ['omnivore','pescatarian','vegetarian','vegan'],
     tags: ['shelf','nocook','quick','highfiber'], kcal: 420, protein: 12, carbs: 61, fat: 18, fiber: 8, sodiumMg: 180,
     serving: '1 packet plain oats, 1 nut butter packet (1.15 oz), 1 banana', yieldServings: 1, prepMinutes: 2,
     ingredients: [
@@ -84,7 +85,7 @@ export const LIBRARY: Recipe[] = [
     steps: ['Hot water from the hotel coffee maker or the galley. Stir in the nut butter, slice the banana on top.', 'Add a scoop of protein powder to bring protein to about 35 g.'],
     storage: { keepCold: false, fridgeDays: 30, freezerOk: false, reheat: 'hot-water', tsa: 'solid', note: 'Nut butter packets are under the 3.4 oz TSA limit.' } },
 
-  { id: 'yogurt_parfait_kit', name: 'Greek yogurt parfait (yogurt bought past security)', meal: ['breakfast','snack'], diet: ['omnivore','pescatarian','vegetarian'],
+  { id: 'yogurt_parfait_kit', contains: ['dairy', 'gluten'], name: 'Greek yogurt parfait (yogurt bought past security)', meal: ['breakfast','snack'], diet: ['omnivore','pescatarian','vegetarian'],
     tags: ['nocook','quick','cold'], kcal: 260, protein: 18, carbs: 36, fat: 5, fiber: 3, sodiumMg: 90,
     serving: '5.3 oz plain nonfat Greek yogurt, 1/4 cup granola, 1/2 cup berries', yieldServings: 1, prepMinutes: 2,
     ingredients: [
@@ -95,7 +96,7 @@ export const LIBRARY: Recipe[] = [
     steps: ['Pack the granola bags and fruit. Yogurt over 3.4 oz does not clear a TSA checkpoint in a carry-on, so buy it after security or at a store near the hotel.'],
     storage: { keepCold: true, fridgeDays: 7, freezerOk: false, reheat: 'none', tsa: 'gel-limit' } },
 
-  { id: 'cottage_cheese_fruit', name: 'Cottage cheese + pineapple', meal: ['breakfast','snack'], diet: ['omnivore','pescatarian','vegetarian'],
+  { id: 'cottage_cheese_fruit', contains: ['dairy'], name: 'Cottage cheese + pineapple', meal: ['breakfast','snack'], diet: ['omnivore','pescatarian','vegetarian'],
     tags: ['nocook','quick','cold'], kcal: 220, protein: 24, carbs: 18, fat: 5, fiber: 1, sodiumMg: 680,
     serving: '1 cup low-fat cottage cheese, 1/2 cup pineapple', yieldServings: 1, prepMinutes: 2,
     ingredients: [
@@ -145,7 +146,7 @@ export const LIBRARY: Recipe[] = [
     steps: ['Slice chicken and vegetables. Toss with seasoning and 1 tbsp oil. Sheet pan at 425 F for 20 minutes.', 'Box with rice. Add avocado and lime the day you eat it.'],
     storage: { keepCold: true, fridgeDays: 4, freezerOk: true, reheat: 'microwave', tsa: 'solid' } },
 
-  { id: 'tuna_packet_lunch', name: 'Tuna packet, crackers, carrots and an apple', meal: ['lunch','dinner','snack'], diet: ['omnivore','pescatarian'],
+  { id: 'tuna_packet_lunch', contains: ['gluten'], name: 'Tuna packet, crackers, carrots and an apple', meal: ['lunch','dinner','snack'], diet: ['omnivore','pescatarian'],
     tags: ['shelf','nocook','quick'], kcal: 405, protein: 22, carbs: 50, fat: 10, fiber: 8, sodiumMg: 520,
     serving: '1 tuna packet (2.6 oz), 1 oz whole grain crackers, 1 cup baby carrots, 1 apple, 1 guacamole mini cup', yieldServings: 1, prepMinutes: 2,
     ingredients: [
@@ -170,7 +171,7 @@ export const LIBRARY: Recipe[] = [
     steps: ['Cook quinoa, cool. Box quinoa with vegetables. Keep the salmon pouch sealed on top and the dressing in a 2 oz cup.', 'Assemble when you eat. Eats cold.'],
     storage: { keepCold: true, fridgeDays: 4, freezerOk: false, reheat: 'none', tsa: 'solid', note: 'The sealed pouch is shelf stable; only the quinoa and vegetables need the cooler.' } },
 
-  { id: 'greek_chicken_jar_salad', name: 'Greek chicken jar salad', meal: ['lunch','dinner'], diet: ['omnivore'],
+  { id: 'greek_chicken_jar_salad', contains: ['dairy', 'meatdairy'], name: 'Greek chicken jar salad', meal: ['lunch','dinner'], diet: ['omnivore'],
     tags: ['cold','nocook','highfiber'], kcal: 440, protein: 48, carbs: 32, fat: 16, fiber: 8, sodiumMg: 610,
     serving: '1 quart jar: 4 oz chicken, 1/2 cup chickpeas, 1/4 cup feta, vegetables, 2 cups romaine', yieldServings: 4, prepMinutes: 25,
     ingredients: [
@@ -185,7 +186,7 @@ export const LIBRARY: Recipe[] = [
     steps: ['Layer from the bottom: dressing, chickpeas, cucumber and tomato, chicken, feta, romaine on top. The greens stay crisp 3 days.', 'Shake and eat from the jar, or dump in a bowl.'],
     storage: { keepCold: true, fridgeDays: 3, freezerOk: false, reheat: 'none', tsa: 'solid', note: 'Dressing stays under 3.4 oz per jar.' } },
 
-  { id: 'turkey_taco_bowl', name: 'Turkey taco bowl', meal: ['lunch','dinner'], diet: ['omnivore'],
+  { id: 'turkey_taco_bowl', contains: ['dairy', 'meatdairy'], name: 'Turkey taco bowl', meal: ['lunch','dinner'], diet: ['omnivore'],
     tags: ['microwave','freezer','highfiber'], kcal: 525, protein: 41, carbs: 55, fat: 15, fiber: 10, sodiumMg: 560,
     serving: '4 oz turkey, 3/4 cup rice, 1/2 cup black beans, salsa, 2 tbsp cheese', yieldServings: 5, prepMinutes: 30,
     ingredients: [
@@ -212,7 +213,7 @@ export const LIBRARY: Recipe[] = [
     steps: ['Roast sweet potato with oil and cumin at 425 F for 25 minutes. Simmer lentils 20 minutes.', 'Box lentils, sweet potato and raw spinach (it wilts when reheated). Tahini and lemon in a small cup.'],
     storage: { keepCold: true, fridgeDays: 4, freezerOk: true, reheat: 'microwave', tsa: 'solid' } },
 
-  { id: 'chicken_pesto_pasta_salad', name: 'Chicken pesto pasta salad', meal: ['lunch','dinner'], diet: ['omnivore'],
+  { id: 'chicken_pesto_pasta_salad', contains: ['dairy', 'gluten', 'nuts', 'meatdairy'], name: 'Chicken pesto pasta salad', meal: ['lunch','dinner'], diet: ['omnivore'],
     tags: ['cold','nocook'], kcal: 470, protein: 40, carbs: 42, fat: 18, fiber: 6, sodiumMg: 520,
     serving: '1 cup whole wheat pasta, 3 oz chicken, tomatoes, mozzarella pearls, 1 tbsp pesto', yieldServings: 4, prepMinutes: 25,
     ingredients: [
@@ -225,7 +226,7 @@ export const LIBRARY: Recipe[] = [
     steps: ['Cook pasta, rinse cold. Toss everything with pesto. Box.', 'Eats cold. No microwave needed.'],
     storage: { keepCold: true, fridgeDays: 3, freezerOk: false, reheat: 'none', tsa: 'solid' } },
 
-  { id: 'beef_broccoli_stirfry', name: 'Beef and broccoli stir-fry', meal: ['lunch','dinner'], diet: ['omnivore'],
+  { id: 'beef_broccoli_stirfry', contains: ['gluten'], name: 'Beef and broccoli stir-fry', meal: ['lunch','dinner'], diet: ['omnivore'],
     tags: ['microwave','freezer'], kcal: 485, protein: 38, carbs: 47, fat: 13, fiber: 5, sodiumMg: 580,
     serving: '4 oz sirloin, 1.5 cups broccoli, 3/4 cup rice', yieldServings: 4, prepMinutes: 30,
     ingredients: [
@@ -270,7 +271,7 @@ export const LIBRARY: Recipe[] = [
     steps: ['Boil 11 minutes, ice bath, keep in the shell (peeled eggs spoil faster). Pack 2 per bag.', 'Shell eggs keep a week in the fridge; peel at the airport.'],
     storage: { keepCold: true, fridgeDays: 7, freezerOk: false, reheat: 'none', tsa: 'solid' } },
 
-  { id: 'cheese_apple_almonds', name: 'String cheese, apple, almonds', meal: ['snack'], diet: ['omnivore','pescatarian','vegetarian'],
+  { id: 'cheese_apple_almonds', contains: ['dairy', 'nuts'], name: 'String cheese, apple, almonds', meal: ['snack'], diet: ['omnivore','pescatarian','vegetarian'],
     tags: ['nocook','quick'], kcal: 340, protein: 13, carbs: 32, fat: 20, fiber: 7, sodiumMg: 200,
     serving: '1 string cheese, 1 apple, 1 oz almonds', yieldServings: 1, prepMinutes: 1,
     ingredients: [ { item: 'String cheese', qty: '1', store: 'Costco: Frigo 48 pack', section: 'Dairy and eggs' }, { item: 'Apple', qty: '1', section: 'Produce' }, { item: 'Almonds, pre-portioned 1 oz', qty: '1 bag', store: 'Costco: Kirkland almonds, portion at home', section: 'Pantry' } ],
@@ -284,7 +285,7 @@ export const LIBRARY: Recipe[] = [
     steps: ['Lives in the flight bag. The orange covers the potassium and water the jerky lacks.'],
     storage: { keepCold: false, fridgeDays: 60, freezerOk: false, reheat: 'none', tsa: 'solid', note: 'High sodium. One a day, not three.' } },
 
-  { id: 'protein_bar', name: 'Protein bar (15 g protein or more, 10 g added sugar or less)', meal: ['snack'], diet: ['omnivore','pescatarian','vegetarian'],
+  { id: 'protein_bar', contains: ['dairy', 'nuts'], name: 'Protein bar (15 g protein or more, 10 g added sugar or less)', meal: ['snack'], diet: ['omnivore','pescatarian','vegetarian'],
     tags: ['shelf','nocook','quick'], kcal: 220, protein: 20, carbs: 22, fat: 8, fiber: 6, sodiumMg: 200,
     serving: '1 bar', yieldServings: 1, prepMinutes: 0,
     ingredients: [ { item: 'Protein bars', qty: '1 per day', store: 'Costco: Quest, Barebells, RX, Kirkland; Walmart: Pure Protein', section: 'Pantry' } ],
@@ -298,14 +299,14 @@ export const LIBRARY: Recipe[] = [
     steps: ['Single cups stay under the 3.4 oz TSA limit; a tub does not.'],
     storage: { keepCold: true, fridgeDays: 5, freezerOk: false, reheat: 'none', tsa: 'gel-limit' } },
 
-  { id: 'protein_shake', name: 'Protein shake (powder + water)', meal: ['snack'], diet: ['omnivore','pescatarian','vegetarian'],
+  { id: 'protein_shake', contains: ['dairy', 'powder'], name: 'Protein shake (powder + water)', meal: ['snack'], diet: ['omnivore','pescatarian','vegetarian'],
     tags: ['shelf','nocook','quick','lowsodium'], kcal: 120, protein: 24, carbs: 3, fat: 1, fiber: 0, sodiumMg: 130,
     serving: '1 scoop whey in 10 oz water', yieldServings: 1, prepMinutes: 1,
     ingredients: [ { item: 'Whey or plant protein powder', qty: '1 scoop per shake, pre-measured in a shaker or small bags', section: 'Pantry' }, { item: 'Shaker bottle', qty: '1', section: 'Supplies' } ],
     steps: ['Dry powder flies anywhere. Water after security. The fastest 24 g of protein in a 30-minute turn.'],
     storage: { keepCold: false, fridgeDays: 365, freezerOk: false, reheat: 'none', tsa: 'solid' } },
 
-  { id: 'trail_mix_portion', name: 'Trail mix, 1/4 cup portion', meal: ['snack'], diet: ['omnivore','pescatarian','vegetarian','vegan'],
+  { id: 'trail_mix_portion', contains: ['nuts'], name: 'Trail mix, 1/4 cup portion', meal: ['snack'], diet: ['omnivore','pescatarian','vegetarian','vegan'],
     tags: ['shelf','nocook','quick'], kcal: 170, protein: 5, carbs: 15, fat: 11, fiber: 2, sodiumMg: 60,
     serving: '1/4 cup', yieldServings: 1, prepMinutes: 1,
     ingredients: [ { item: 'Trail mix or mixed nuts', qty: '1/4 cup per bag, portioned at home', store: 'Costco: Kirkland trail mix', section: 'Pantry' } ],
@@ -319,7 +320,7 @@ export const LIBRARY: Recipe[] = [
     steps: ['Shelf stable, crunchy, 14 g protein. Good replacement for chips.'],
     storage: { keepCold: false, fridgeDays: 90, freezerOk: false, reheat: 'none', tsa: 'solid' } },
 
-  { id: 'banana_nut_butter', name: 'Banana + nut butter packet', meal: ['snack'], diet: ['omnivore','pescatarian','vegetarian','vegan'],
+  { id: 'banana_nut_butter', contains: ['nuts'], name: 'Banana + nut butter packet', meal: ['snack'], diet: ['omnivore','pescatarian','vegetarian','vegan'],
     tags: ['shelf','nocook','quick'], kcal: 295, protein: 8, carbs: 34, fat: 16, fiber: 5, sodiumMg: 70,
     serving: '1 banana, 1 packet (1.15 oz)', yieldServings: 1, prepMinutes: 0,
     ingredients: [ { item: 'Bananas', qty: '1', section: 'Produce' }, { item: 'Nut butter packets', qty: '1', section: 'Pantry' } ],
@@ -331,8 +332,19 @@ export const byId = (id: string) => LIBRARY.find(r => r.id === id) || null;
 
 // Compact listing for the prompt: enough for the model to choose, nothing it
 // has to repeat back.
-export function libraryForPrompt(diet: string) {
-  return LIBRARY.filter(r => r.diet.includes(diet as any)).map(r => ({
+// restrictions: halal, kosher, gluten-free, dairy-free, nut-free, low-sodium,
+// low-carb (from the intake). proteinPowder false drops the powder items.
+export function libraryForPrompt(diet: string, restrictions: string[] = [], proteinPowder = true) {
+  const has = (r: Recipe, k: string) => (r.contains || []).includes(k as any);
+  return LIBRARY.filter(r => r.diet.includes(diet as any))
+    .filter(r => !(restrictions.includes('gluten-free') && has(r, 'gluten')))
+    .filter(r => !(restrictions.includes('dairy-free') && has(r, 'dairy')))
+    .filter(r => !(restrictions.includes('nut-free') && has(r, 'nuts')))
+    .filter(r => !(restrictions.includes('kosher') && has(r, 'meatdairy')))
+    .filter(r => !(restrictions.includes('low-sodium') && (r.sodiumMg || 0) > 600))
+    .filter(r => !(restrictions.includes('low-carb') && r.carbs > 45))
+    .filter(r => proteinPowder || !has(r, 'powder'))
+    .map(r => ({
     id: r.id, name: r.name, meal: r.meal, tags: r.tags,
     kcal: r.kcal, protein: r.protein, carbs: r.carbs, fat: r.fat,
     keepCold: r.storage.keepCold, fridgeDays: r.storage.fridgeDays, freezerOk: r.storage.freezerOk,

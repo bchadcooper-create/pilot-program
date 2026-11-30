@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.74.1 / 20261130_03
+ * Version/build: fcf-v5.74.2 / 20261130_04
  */
 
-const FCF_VERSION = 'fcf-v5.74.1';
-const FCF_BUILD   = '20261130_03';
+const FCF_VERSION = 'fcf-v5.74.2';
+const FCF_BUILD   = '20261130_04';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -21758,7 +21758,7 @@ function mealPlannerEnabled() { return !!(ST.user && isPro() && PLANNER_OWNER_ID
 const PLANNER_DEFAULT_PREFS = {
   diet: 'omnivore', restrictions: [], avoid: '', likes: '', mealsPerDay: 4, prepStyle: 'cook', store: 'costco',
   hotelFridge: true, hotelMicrowave: true, coolerBag: true, prepHours: 2, budget: 'normal', weeklyBudget: '', bringMeals: 'auto', notes: '',
-  companyFood: 'none', companyFoodNote: '', screening: 'crew', proteinPowder: true,
+  companyFood: 'none', companyFoodNote: '', screening: 'crew', proteinPowder: true, hotelBreakfast: true,
 };
 const PLANNER_COMPANY_FOOD = { none: 'None', one: 'One crew meal per duty day', each_leg: 'A crew meal on most legs', card: 'Company card or per diem for food', perdiem: 'Per diem only' };
 function plannerPrefs() { return Object.assign({}, PLANNER_DEFAULT_PREFS, ST.mealPlanPrefs || {}); }
@@ -21908,7 +21908,10 @@ function plannerBuildDay(ctx, prefs, targets, nextCtx) {
   let bShare = shares[0], lShare = shares[1], dShare = shares[2];
   if (earlyReport) { lShare += bShare - 0.15; bShare = 0.15; }
   const breakfastMin = ctx.reportMin != null && wokeHome ? Math.min(wakeMin + 30, ctx.reportMin - 20) : wakeMin + 30;
-  add('breakfast', 'Breakfast', breakfastMin, bShare, { light: earlyReport, context: earlyReport ? 'Report before 05:30: keep this light; the first long gap carries the fuller meal.' : (ctx.duty && ctx.reportMin != null ? 'Before report at ' + pHHMM(ctx.reportMin * 60000 + plannerDayBounds(ctx.date).start) + '.' : '') });
+  const bWhere = place(Math.round(breakfastMin));
+  const bCtx = [earlyReport ? 'Report before 05:30: keep this light; the first long gap carries the fuller meal.' : (ctx.duty && ctx.reportMin != null ? 'Before report at ' + pHHMM(ctx.reportMin * 60000 + plannerDayBounds(ctx.date).start) + '.' : ''),
+    bWhere === 'hotel' ? (prefs.hotelBreakfast !== false ? (earlyReport ? 'Hotel breakfast bar usually opens 06:00 to 06:30, so this is likely before it: carry food, then the bar if there is time.' : 'Hotel breakfast bar.') : 'No hotel breakfast assumed: carry food or buy.') : ''].filter(Boolean).join(' ');
+  add('breakfast', 'Breakfast', breakfastMin, bShare, { light: earlyReport, context: bCtx });
   // Lunch: first gap of 45+ minutes after 10:30, else in flight (shelf food),
   // else at release if release is before 15:00, else 12:30 wherever they are.
   let lunchMin = 12 * 60 + 30, lunchCtx = '';
@@ -22123,7 +22126,7 @@ function plannerIntakeHtml() {
   parts.push(q('Meals a day', pick('mealsPerDay', [[3, '3'], [4, '4 (3 + snack)'], [5, '5 (3 + 2 snacks)']]) + toggle('proteinPowder', 'I travel with protein powder', 'Shakes become a fallback for any slot where food is hard to get, and the protein target per meal counts them.'), 'Protein is spread across all of them; four or more meals makes the per-meal target easier to hit.'));
   parts.push(q('How much do you want to cook?', pick('prepStyle', [['cook', 'Batch cook'], ['assemble', 'Assemble, no cooking'], ['buy', 'Mostly buy']]) + '<div style="height:10px"></div>' + pick('prepHours', [[1, 'About 1 hour a week'], [2, '2 hours'], [3, '3 hours or more']])));
   parts.push(q('Where do you shop?', pick('store', [['costco', 'Costco'], ['walmart', 'Walmart'], ['grocery', 'Any grocery store']]), 'The shopping list names items for that store where it helps.'));
-  parts.push(q('On the road', toggle('coolerBag', 'I carry an insulated lunch bag with ice packs', 'Needed for any cold prepped food on day 1 of a trip.') + toggle('hotelFridge', 'My layover hotels usually have a fridge', 'Lets cold prepped food carry into day 2.') + toggle('hotelMicrowave', 'Usually a microwave too', 'Hot meals at the hotel; otherwise everything prepped eats cold.')));
+  parts.push(q('On the road', toggle('coolerBag', 'I carry an insulated lunch bag with ice packs', 'Needed for any cold prepped food on day 1 of a trip.') + toggle('hotelFridge', 'My layover hotels usually have a fridge', 'Lets cold prepped food carry into day 2.') + toggle('hotelMicrowave', 'Usually a microwave too', 'Hot meals at the hotel; otherwise everything prepped eats cold.') + toggle('hotelBreakfast', 'Layover hotels usually have a free breakfast bar', 'The plan builds a plate from what those bars actually serve (eggs, hard-boiled eggs, bacon, Greek yogurt, oatmeal, fruit, waffles) with portions and macros, and says what to pocket for later.')));
   parts.push(q('Budget: money and time', pick('budget', [['tight', 'Tight'], ['normal', 'Normal'], ['flexible', 'Flexible']]) + '<div class="fb" style="gap:8px;margin-top:10px"><span style="font-size:0.75rem;color:var(--muted);white-space:nowrap">Groceries per week, about $</span><input type="number" inputmode="numeric" min="0" step="10" placeholder="optional" value="' + crewEsc(d.weeklyBudget) + '" oninput="ST.plannerDraft.weeklyBudget=this.value" style="max-width:120px"></div>', 'Prep time is the "how much do you want to cook" answer above. The dollar figure steers the shopping list toward bulk proteins, beans, eggs, oats and frozen vegetables when it is tight; the list shows what it assumes.'));
   parts.push(q('Anything else the planner should know?', '<input type="text" placeholder="Early reports wreck my appetite, I hate cold chicken, crew meals on some legs…" value="' + crewEsc(d.notes) + '" oninput="ST.plannerDraft.notes=this.value">'));
   parts.push('<button class="btn btn-gold" ' + (t ? '' : 'disabled') + ' onclick="savePlannerPrefs(ST.plannerDraft).then(()=>{ST.plannerDraft=null;generateMealPlan()})">Build this week\'s plan</button>');

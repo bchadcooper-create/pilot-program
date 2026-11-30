@@ -2837,6 +2837,37 @@ test('Exercise search ignores hyphens: pushups finds Push-Up first', () => {
   if (r("exerciseMatchesQuery('Push-Up', 'hu')")) throw new Error('two letters should not match through the compact check');
 });
 
+test('Duty free period from the AI sorter (typed rest) sets Commercial Gym, not Hotel Gym', () => {
+  const r = (code) => vm.runInContext(code, ctx);
+  const out = r(`(() => {
+    const realNow = Date.now; const now = Date.parse('2026-11-30T16:22:00Z'); Date.now = () => now;
+    const RealDate = Date; globalThis.Date = class extends RealDate { constructor(...a) { if (!a.length) super(now); else super(...a); } static now() { return now; } };
+    try {
+      localStorage.removeItem(ENV_PIN_KEY);
+      ST.homeBase = 'PHX'; ST.env = 'hotel';
+      const ev = normalizeCalendarEvents([
+        { title: 'Duty free period', type: 'rest', start: '2026-11-29T14:00:00Z', end: '2026-11-30T13:59:59Z' },
+        { title: 'Duty free period', type: 'rest', start: '2026-11-30T14:00:00Z', end: '2026-12-01T13:59:59Z' },
+        { title: '10027 (Historical)', type: 'trip', location: 'RDM,RDM,SLC', start: '2026-12-01T21:40:00Z', end: '2026-12-05T02:57:00Z' },
+      ]);
+      const tagged = ev.filter(e => e.type === 'dutyfree').length;
+      const layover = inferCurrentLayover(ev);
+      ST.calendarEvents = ev;
+      const realGet = getActiveSchedule; getActiveSchedule = () => ({ events: ev });
+      applyScheduleEnvironmentSuggestion();
+      getActiveSchedule = realGet;
+      const restAway = inferCurrentLayover([{ title: 'Rest', type: 'rest', location: 'SEA', start: '2026-11-30T10:00:00Z', end: '2026-11-30T20:00:00Z' }]);
+      const restHome = inferCurrentLayover([{ title: 'Rest', type: 'rest', start: '2026-11-30T10:00:00Z', end: '2026-11-30T20:00:00Z' }]);
+      return { tagged, layover, env: ST.env, note: ST.scheduleEnvNote, restAway, restHome };
+    } finally { globalThis.Date = RealDate; Date.now = realNow; }
+  })()`);
+  if (out.tagged !== 2) throw new Error('tagged ' + out.tagged);
+  if (out.layover) throw new Error('layover ' + JSON.stringify(out.layover));
+  if (out.env !== 'comm' || !/Duty-free day/.test(out.note || '')) throw new Error(JSON.stringify(out));
+  if (!out.restAway || out.restAway.airport !== 'SEA') throw new Error('rest away ' + JSON.stringify(out.restAway));
+  if (out.restHome) throw new Error('rest at home read as layover');
+});
+
 (async () => {
   for (const [name, fn] of asyncTests) {
     try { await fn(); passed++; console.log('  ✓ ' + name); }

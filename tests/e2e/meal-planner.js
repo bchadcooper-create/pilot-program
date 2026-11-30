@@ -66,7 +66,13 @@ let fail = 0; const check = (n, c, g) => { console.log((c ? 'PASS ' : 'FAIL ') +
     switchTab('nutrition');
   });
   await p.waitForTimeout(800);
-  check('Fuel page shows the planner entry card', !!(await p.locator('text=Weekly meal planner').count()));
+  check('Fuel page shows the planner card under Log a Meal', await p.evaluate(() => { const btn = [...document.querySelectorAll('button')].find(b => /Log a Meal/.test(b.textContent)); const card = [...document.querySelectorAll('.card')].find(c => /Weekly Meal Planner/.test(c.textContent)); return !!(btn && card && (btn.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING)); }));
+  await p.evaluate(() => switchTab('more')); await p.waitForTimeout(500);
+  check('Menu shows the planner card on top, outside the folded sections', !!(await p.locator('.card', { hasText: 'Weekly Meal Planner' }).count()));
+  await p.screenshot({ path: S + '/planner-00-menu.png' });
+  await p.locator('.card', { hasText: 'Weekly Meal Planner' }).first().click(); await p.waitForTimeout(500);
+  check('Back from the planner opened via Menu says Menu', !!(await p.locator('button', { hasText: '← Menu' }).count()));
+  await p.evaluate(() => switchTab('nutrition')); await p.waitForTimeout(500);
   await p.evaluate(() => switchTab('planner')); await p.waitForTimeout(800);
   check('planner opens on the intake when there are no saved answers', !!(await p.locator('text=MEAL PLANNER SETUP').count()));
   await p.screenshot({ path: S + '/planner-01-intake.png', fullPage: true });

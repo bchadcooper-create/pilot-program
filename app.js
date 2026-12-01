@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.75.1 / 20261130_11
+ * Version/build: fcf-v5.75.2 / 20261201_01
  */
 
-const FCF_VERSION = 'fcf-v5.75.1';
-const FCF_BUILD   = '20261130_11';
+const FCF_VERSION = 'fcf-v5.75.2';
+const FCF_BUILD   = '20261201_01';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -8624,8 +8624,16 @@ async function refreshOuraSteps() {
   } catch (e) { _ouraStepsFetchedAt = 0; /* offline or token issue: try again next time */ }
 }
 
+// Each Apple Health read is about 10 HealthKit queries. Reading on every
+// return to the app added up to 288 reads a day on Chad's phone and set off
+// iOS's "continue accessing your Health data?" check (Dec 1 2026), so a
+// return to the app re-reads Health at most every 5 minutes. The Refresh
+// button on Connected Devices still reads right away.
+const HEALTHKIT_REFRESH_MS = 5 * 60 * 1000;
+let _healthKitReadAt = Date.now();
 function refreshStepCounts() {
-  if (typeof FCFBridge !== 'undefined' && FCFBridge.isNative && FCFBridge.syncHealthKit) {
+  if (typeof FCFBridge !== 'undefined' && FCFBridge.isNative && FCFBridge.syncHealthKit && Date.now() - _healthKitReadAt >= HEALTHKIT_REFRESH_MS) {
+    _healthKitReadAt = Date.now();
     try { FCFBridge.syncHealthKit(); } catch (e) { /* older shell: the boot read still stands */ }
   }
   refreshOuraSteps();

@@ -19,11 +19,25 @@ echo "--- when each binary was actually built ---"
 echo "  app    $(date -r "$MAIN" '+%H:%M:%S')"
 echo "  widget $(date -r "$W" '+%H:%M:%S')"
 echo "  now    $(date '+%H:%M:%S')"
-echo "--- strings that exist only in build 12 ---"
-echo "  widget links to preflight ... $(grep -ac preflight "$W")"
-echo "  siri alternative app names .. $($PB -c 'Print :INAlternativeAppNames' "$APP/Info.plist" 2>/dev/null | grep -c 'Flight Crew Fitness')"
-echo "  app intents metadata ........ $(ls -d "$APP/Metadata.appintents" 2>/dev/null | wc -l | tr -d ' ')"
-echo "  extensions .................. $(ls "$APP/PlugIns" | tr '\n' ' ')"
+echo "--- evidence the code actually changed ---"
+# Short Swift string literals are stored inline in the instruction stream
+# rather than in the string table, so grepping for "preflight" proves
+# nothing either way. Comparing against the previous archive does: if the
+# widget binary is byte-identical to build 11's, nothing was recompiled.
+PREV="$HOME/Desktop/FCF-build-11.xcarchive/Products/Applications/FlightCrewFitness.app"
+[ -d "$PREV" ] || PREV="$HOME/Desktop/fcf-build-11.xcarchive/Products/Applications/FlightCrewFitness.app"
+PW="$PREV/PlugIns/FCFWidgets.appex/FCFWidgets"
+PM="$PREV/FlightCrewFitness"
+if [ -f "$PW" ]; then
+  echo "  widget 11 vs 12 .............. $(cmp -s "$PW" "$W" && echo 'IDENTICAL (stale!)' || echo 'differs (recompiled)')"
+  echo "  app    11 vs 12 .............. $(cmp -s "$PM" "$MAIN" && echo 'IDENTICAL (stale!)' || echo 'differs (recompiled)')"
+  echo "  widget size 11 / 12 .......... $(wc -c < "$PW" | tr -d ' ') / $(wc -c < "$W" | tr -d ' ')"
+else
+  echo "  no build 11 archive to compare against"
+fi
+echo "  siri alternative app names ... $($PB -c 'Print :INAlternativeAppNames' "$APP/Info.plist" 2>/dev/null | grep -c 'Flight Crew Fitness')"
+echo "  app intents metadata ......... $(ls -d "$APP/Metadata.appintents" 2>/dev/null | wc -l | tr -d ' ')"
+echo "  extensions ................... $(ls "$APP/PlugIns" | tr '\n' ' ')"
 fi
 echo "=== done ==="
 } > "$LOG" 2>&1

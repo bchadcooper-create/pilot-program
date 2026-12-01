@@ -2523,15 +2523,22 @@ test('arriving on the Start a workout page closes every expanded section', () =>
   S.showChangePlan = saved.a; S.planOpen = saved.b; S.showConditionDetail = saved.c; S.showCondOverride = saved.d; S.showInjuryDetail = saved.e;
 });
 
-test('Auto schedule source uses the uploaded file for a month the calendar has no flights in (review Nov 19)', () => {
+// CHANGED Dec 1 2026 (Chad's call). This test used to assert that a calendar
+// with flights this month beat the upload. A traded pairing stayed in his
+// iPhone calendar for weeks and the fuelling note was written about a trip he
+// was not on, so the rule is now the other way round: a current upload wins.
+// The last two cases are the ones that must keep holding - an old upload must
+// never take over, or a pilot who uploaded in October sees October in December.
+test('Auto schedule source prefers a current upload over the calendar (Dec 1 2026)', () => {
   const A = ctx.autoScheduleSource, now = new Date('2026-11-19T10:00:00');
   const fl = d => ({ type: 'flight', start: d }), pers = d => ({ type: 'personal', start: d }), up = d => ({ start: d });
   assertEqual(A(now, [], [up('2026-11-22T14:00:00')]), 'ics', 'no calendar: the upload');
   assertEqual(A(now, null, null), 'ics', 'nothing at all: unchanged default');
   assertEqual(A(now, [pers('2026-11-20T09:00:00')], []), 'calendar', 'no upload: the calendar, as before');
-  assertEqual(A(now, [fl('2026-11-20T09:00:00')], [up('2026-11-22T14:00:00')]), 'calendar', 'calendar has flights this month: calendar wins, as before');
+  assertEqual(A(now, [fl('2026-11-20T09:00:00')], [up('2026-11-22T14:00:00')]), 'ics', 'both have this month: the upload now wins');
   assertEqual(A(now, [pers('2026-11-20T09:00:00')], [up('2026-11-22T14:00:00')]), 'ics', 'calendar has no flights this month and the upload covers it: the upload');
   assertEqual(A(now, [fl('2026-12-02T09:00:00')], [up('2026-11-22T14:00:00')]), 'ics', 'calendar flights are next month only: the upload for this month');
+  assertEqual(A(now, [fl('2026-11-20T09:00:00')], [up('2026-10-22T14:00:00')]), 'calendar', 'a stale upload never takes over, even against a calendar with flights');
   assertEqual(A(now, [pers('2026-11-20T09:00:00')], [up('2026-10-22T14:00:00')]), 'calendar', 'a stale upload does not take over');
 });
 

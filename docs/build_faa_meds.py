@@ -5,12 +5,14 @@ P = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'a
 s = open(P).read()
 
 # Each entry: generic, brands, bucket, note, optional wait/flag/aliases.
-# Sources (checked Nov 1 2026): FAA DNI/DNF tables PDF; FAA Allergy
+# Sources (checked Dec 1 2026; antidepressant, smoking cessation and
+# colitis CACI revised Nov 18 2026): FAA DNI/DNF tables PDF; FAA Allergy
 # Antihistamine PDF; FAA Sleep Aids page; FAA ED/BPH page; FAA Antidepressant
 # Medications PDF; FAA Weight Loss pharm PDF + CACI; FAA Migraine Medication
 # PDF; FAA Acceptable Combinations of Diabetes Medications; FAA Pharm
 # Antihypertensives PDF; FAA Cholesterol Medications PDF; FAA Smoking
-# Cessation PDF; FAA Anticoagulants page; FAA Biologics PDF; FAA Controlled Substances and CBD
+# Cessation PDF; FAA Anticoagulants page; FAA Biologics PDF; FAA Antidepressant for Non-Mental Health Conditions
+# table; FAA CACI Colitis worksheet; FAA Controlled Substances and CBD
 # PDF; FAA OTC medications PDF; leftseat.com accepted-medication list (for
 # categories the FAA pages do not name drug by drug).
 OK, SI, DNI, DNF = 'ok', 'si', 'dni', 'dnf'
@@ -56,9 +58,9 @@ add('allopurinol', 'Zyloprim', OK, 'Accepted for gout.')
 add('febuxostat', 'Uloric', OK, 'Accepted for gout after evaluation.')
 add('methotrexate', 'Trexall, Rheumatrex', OK, 'Accepted for arthritis or psoriasis (not for cancer). Bring the prescribing doctor\'s status note.', flag=True)
 add('hydroxychloroquine', 'Plaquenil', OK, 'Accepted, with an eye evaluation on file (the FAA has a Plaquenil status report form).', flag=True)
-add('adalimumab', 'Humira', OK, 'Biologics for arthritis, Crohn\'s or psoriasis are considered case by case. The condition drives the paperwork, not the drug.', flag=True)
-add('etanercept', 'Enbrel', OK, 'Same as adalimumab.', flag=True)
-add('infliximab', 'Remicade', OK, 'Same as adalimumab.', flag=True)
+add('adalimumab', 'Humira, Hadlima and other biosimilars', OK, 'Biologics for arthritis, Crohn\'s or psoriasis are considered case by case. The condition drives the paperwork, not the drug. FAA biologics table: 2-week ground trial when you start, then a 4-hour no-fly time after each dose.', wait='4 hours after each dose', flag=True)
+add('etanercept', 'Enbrel', OK, 'Same as adalimumab: 2-week ground trial when you start, then a 4-hour no-fly time after each dose.', wait='4 hours after each dose', flag=True)
+add('infliximab', 'Remicade, Inflectra, Renflexis, Avsola, Zymfentra', OK, 'Biologic, considered case by case like adalimumab. FAA biologics table and colitis worksheet: 2-week ground trial when you start, then a 24-hour no-fly time after each dose.', wait='24 hours after each dose', flag=True)
 add('upadacitinib', 'Rinvoq', OK, 'Case by case, like the other biologics.', flag=True)
 add('bimekizumab', 'Bimzelx', OK, 'Biologic for psoriasis and related conditions, on the FAA biologics list. Accepted if the condition qualifies, after a 2-week ground trial, with a 4-hour no-fly time after each dose.', wait='4 hours after each dose', flag=True)
 # ── Allergy, cold, sinus
@@ -104,7 +106,7 @@ add('fluticasone inhaler', 'Flovent, Advair, Breo, Wixela, Trelegy', OK, 'Inhale
 add('budesonide inhaler', 'Pulmicort, Symbicort', OK, 'Same as fluticasone inhalers.', flag=True)
 add('tiotropium', 'Spiriva', OK, 'Accepted for COPD or asthma when the condition is stable.', flag=True)
 add('ipratropium', 'Atrovent', OK, 'Accepted.')
-add('dupilumab', 'Dupixent', OK, 'Accepted for eczema or asthma, case by case.', flag=True)
+add('dupilumab', 'Dupixent', OK, 'Accepted for eczema or asthma, case by case. FAA biologics table: 2-week ground trial when you start, then a 4-hour no-fly time after each dose.', wait='4 hours after each dose', flag=True)
 # ── Blood pressure, heart
 BP = 'Accepted for blood pressure (an FAA-approved class). Up to three such drugs; readings at or under 155/95 at the exam; a 7-day no-fly ground trial when you start or change one.'
 add('lisinopril', 'Zestril, Prinivil, Zestoretic', OK, 'ACE inhibitor. ' + BP)
@@ -256,15 +258,15 @@ add('mefloquine', 'Lariam', DNI, 'This malaria drug is not accepted. Most other 
 add('isotretinoin', 'Accutane, Absorica, Claravis', OK, 'Accepted with a "not valid for night flying" limitation while on it, because of night vision effects.', flag=True)
 add('vaccines', 'flu shot, COVID, tetanus, shingles', OK, 'Accepted. Do not fly if you have side effects; a day off after a shot is common practice.')
 # ── Mind, sleep
-SSRI = 'One of the antidepressants the FAA allows, but only as a single agent through a HIMS AME after at least 3 months stable on it. The AME cannot issue in the office. Call your AME before you start it.'
+SSRI = 'One of the antidepressants the FAA allows, as a single agent, through special issuance after at least 90 days on a stable dose with no symptoms. Your AME sends the records to the FAA; since November 2026 a HIMS AME is no longer required, but a board-certified psychiatrist evaluation and neuropsychology testing are. If it is for a non-mental-health reason (nerve pain, IBS, hot flashes, quitting smoking), a shorter FAA path applies: at least 4 weeks, then records to the FAA. Call your AME before you start it.'
 add('sertraline', 'Zoloft', SI, SSRI)
 add('fluoxetine', 'Prozac, Sarafem', SI, SSRI)
 add('citalopram', 'Celexa', SI, SSRI)
 add('escitalopram', 'Lexapro', SI, SSRI)
 add('venlafaxine', 'Effexor', SI, 'SNRI on the FAA list since 2023. Same special issuance path as sertraline.')
 add('desvenlafaxine', 'Pristiq', SI, 'SNRI on the FAA list. Same special issuance path as sertraline.')
-add('duloxetine', 'Cymbalta', SI, 'SNRI on the FAA list, even when prescribed for pain. Same special issuance path as sertraline.')
-add('bupropion (SR/XL)', 'Wellbutrin SR, Wellbutrin XL', SI, 'Added to the FAA antidepressant path in 2023 (slow-release forms only). Same HIMS AME process and 3-month stable period. As Zyban for quitting smoking: no medical during a first course, 7-day wait after the last dose.')
+add('duloxetine', 'Cymbalta', SI, 'SNRI on the FAA list. For nerve pain or another non-mental-health reason, the FAA path is at least 4 weeks on it with symptoms resolved, then records to the FAA for special issuance. For mood or anxiety, same path as sertraline.')
+add('bupropion (SR/XL)', 'Wellbutrin SR, Wellbutrin XL, Zyban', SI, 'On the FAA antidepressant list (slow-release forms only; the immediate-release form is unacceptable). Same special issuance path as sertraline. As Zyban for quitting smoking: special issuance after a 4-week ground trial, with no wait after each dose (FAA smoking cessation table, November 2026).')
 add('vilazodone', 'Viibryd', SI, 'On the FAA antidepressant list. Same special issuance path.')
 add('paroxetine', 'Paxil', DNI, 'Not on the FAA list of allowed antidepressants, so the AME cannot issue. Ask about switching to a listed one.')
 add('fluvoxamine', 'Luvox', DNI, 'Not on the FAA list of allowed antidepressants, so the AME cannot issue.')

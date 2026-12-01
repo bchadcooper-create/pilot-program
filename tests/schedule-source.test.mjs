@@ -5,6 +5,10 @@ function autoScheduleSource(now, calendarEvents, icsEvents) {
   const cal = calendarEvents || [], ics = icsEvents || [];
   if (!cal.length) return 'ics';
   if (!ics.length) return 'calendar';
+  const from = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+  const to = new Date(now.getFullYear(), now.getMonth() + 1, 1).getTime();
+  const inMonth = e => { const t = new Date(e && e.start).getTime(); return isFinite(t) && t >= from && t < to; };
+  if (ics.some(inMonth)) return 'ics';
   return 'calendar';
 }
 function getActiveScheduleInner() {
@@ -35,12 +39,29 @@ ST = { scheduleSource: 'calendar', calendarEvents: [staleTrip], flightSchedule: 
 r = getActiveSchedule();
 t("'calendar' uses the device calendar", r.source === 'calendar' && r.events[0] === staleTrip);
 
-ST = { scheduleSource: 'auto', calendarEvents: [staleTrip], flightSchedule: [icsQuietDay] };
+// Auto: a current upload beats a calendar, because a calendar goes wrong
+// while looking right. These dates are read relative to the real current
+// month, so build them from today rather than hard-coding December.
+const now = new Date();
+const thisMonth = d => new Date(now.getFullYear(), now.getMonth(), d).toISOString();
+const lastYear  = d => new Date(now.getFullYear() - 1, now.getMonth(), d).toISOString();
+const icsThisMonth = { type: 'dutyfree', start: thisMonth(2), end: thisMonth(3) };
+const icsStale     = { type: 'flight',   start: lastYear(2),  end: lastYear(3) };
+const calTrip      = { type: 'flight',   start: thisMonth(4), end: thisMonth(6) };
+
+ST = { scheduleSource: 'auto', calendarEvents: [calTrip], flightSchedule: [icsThisMonth] };
 r = getActiveSchedule();
-t("'auto' still prefers the calendar when both have data", r.events[0] === staleTrip);
+t("'auto' prefers a current upload over the calendar", r.source === 'ics' && r.events[0] === icsThisMonth);
+
+ST = { scheduleSource: 'auto', calendarEvents: [calTrip], flightSchedule: [icsStale] };
+r = getActiveSchedule();
+t("'auto' falls back to the calendar when the upload is an old one", r.source === 'calendar' && r.events[0] === calTrip);
 
 ST = { scheduleSource: 'auto', calendarEvents: [], flightSchedule: [icsQuietDay] };
 t("'auto' falls back to the file when the calendar is empty", getActiveSchedule().events[0] === icsQuietDay);
+
+ST = { scheduleSource: 'auto', calendarEvents: [calTrip], flightSchedule: [] };
+t("'auto' uses the calendar when there is no upload at all", getActiveSchedule().source === 'calendar');
 
 ST = { scheduleSource: 'ics', calendarEvents: [staleTrip], flightSchedule: [] };
 r = getActiveSchedule();

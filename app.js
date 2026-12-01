@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.79.0 / 20261201_22
+ * Version/build: fcf-v5.79.1 / 20261201_23
  */
 
-const FCF_VERSION = 'fcf-v5.79.0';
-const FCF_BUILD   = '20261201_22';
+const FCF_VERSION = 'fcf-v5.79.1';
+const FCF_BUILD   = '20261201_23';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -9406,6 +9406,40 @@ function prefillBioFromHealth() {
   const set = (id, v) => { const el = document.getElementById(id); if (el && !el.value && v) { el.value = v; el.style.borderColor = 'var(--gold)'; el.title = 'From Apple Health'; } };
   if (b.bodyMassLb && b.bodyMassDate >= today.getTime()) set('inp_wt', unitWt() === 'kg' ? (b.bodyMassLb * 0.45359237).toFixed(1) : b.bodyMassLb.toFixed(1));
   if (b.bpSystolic && b.bpDate >= today.getTime()) { set('inp_sys', b.bpSystolic); set('inp_dia', b.bpDiastolic); }
+  prefillSetupFromHealth(b);
+}
+
+// Fills the setup fields Health already knows, so a member types four things
+// fewer. Every key is optional: build 12 and earlier never send sex, age or
+// height, and an account with nothing in Health sends none of them, so each
+// one is guarded and the field simply stays empty rather than being guessed.
+// Nothing here ever overwrites a value the member has already entered.
+function prefillSetupFromHealth(b) {
+  try {
+    const mark = (el) => { el.style.borderColor = 'var(--gold)'; el.title = 'From Apple Health'; };
+    // Sex: Health reports notSet, female, male or other, and the native side
+    // forwards only female or male. Anything else arrives as nothing and the
+    // member picks for themselves (Chad's call, Dec 1 2026).
+    const sexEl = document.getElementById('bmSex');
+    if (sexEl && !sexEl.value && (b.sex === 'male' || b.sex === 'female')) { sexEl.value = b.sex; mark(sexEl); }
+
+    const ageEl = document.getElementById('bmAge');
+    if (ageEl && !ageEl.value && b.age > 0) { ageEl.value = String(b.age); mark(ageEl); }
+
+    // Height arrives in inches; the form is two selects.
+    const ftEl = document.getElementById('bmFt'), inEl = document.getElementById('bmIn');
+    if (ftEl && inEl && !ftEl.value && b.heightIn > 0) {
+      const total = Math.round(b.heightIn);
+      const ft = Math.floor(total / 12), inch = total % 12;
+      if (ft >= 4 && ft <= 7) { ftEl.value = String(ft); inEl.value = String(inch); mark(ftEl); mark(inEl); }
+    }
+
+    const wtEl = document.getElementById('bmWeight');
+    if (wtEl && !wtEl.value && b.bodyMassLb > 0) {
+      wtEl.value = unitWt() === 'kg' ? (b.bodyMassLb * 0.45359237).toFixed(1) : b.bodyMassLb.toFixed(1);
+      mark(wtEl);
+    }
+  } catch (e) { /* a missing field is never worth breaking setup over */ }
 }
 
 // ── Live Activity (rest timer and workout in progress)

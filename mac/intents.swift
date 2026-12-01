@@ -71,6 +71,9 @@ struct NextMealIntent: AppIntent {
     static var description = IntentDescription("Reads the next meal on your plan.")
     static var openAppWhenRun: Bool = false
 
+    // @MainActor because this file compiles with main-actor isolation by
+    // default under this Xcode, and the shared widget data is read from it.
+    @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let d = FCFShared.readWidgetData()
         guard let name = d.nextMealName else {

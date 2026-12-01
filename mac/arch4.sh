@@ -2,7 +2,7 @@
 # Refresh every build 11 source from the site and archive, with the build
 # number as the first argument:
 #   curl -s --location --output e.sh flightcrew.fit/mac/arch4.sh; sh e.sh 12
-# Dec 1 2026.
+# Dec 1 2026. Build 12 revision: verifies each fix arrived before archiving.
 set -u
 N="${1:-12}"
 V="${2:-1.3}"
@@ -36,7 +36,15 @@ get info.plist     "$P/FlightCrewFitness/Info.plist"                     "Flight
 get shared.swift   "$P/Shared/FCFShared.swift"                           "Shared/FCFShared.swift"
 get widgets.swift  "$P/FCFWidgets/FCFWidgets.swift"                      "FCFWidgets/FCFWidgets.swift"
 get share.swift    "$P/FCFShare/ShareViewController.swift"               "FCFShare/ShareViewController.swift"
-echo "  plistSafe present in NotificationManager: $(grep -c plistSafe "$P/FlightCrewFitness/NotificationManager.swift")"
+echo "=== build 12 fixes present? (each must be 1 or more) ==="
+# A curl that fails leaves the old file in place and the archive looks fine,
+# so every fix is checked by name before anything is built.
+echo "  crash guard  plistSafe .............. $(grep -c 'plistSafe' "$P/FlightCrewFitness/NotificationManager.swift")"
+echo "  widget text  fcfInk ................. $(grep -c 'fcfInk' "$P/FCFWidgets/FCFWidgets.swift")"
+echo "  widget link  sessionTab ............. $(grep -c 'sessionTab' "$P/FCFWidgets/FCFWidgets.swift")"
+echo "  shared flag  sessionActive .......... $(grep -c 'sessionActive' "$P/Shared/FCFShared.swift")"
+echo "  siri names   INAlternativeAppNames .. $(grep -c 'INAlternativeAppNames' "$P/FlightCrewFitness/Info.plist")"
+echo "  live activty doomed (endAll fix) .... $(grep -c 'doomed' "$P/FlightCrewFitness/Build11Features.swift")"
 echo "=== set the build number ==="
 sed -i '' "s/CURRENT_PROJECT_VERSION = [0-9]*;/CURRENT_PROJECT_VERSION = $N;/g" "$PBX"
 sed -i '' "s/MARKETING_VERSION = [0-9.]*;/MARKETING_VERSION = $V;/g" "$PBX"

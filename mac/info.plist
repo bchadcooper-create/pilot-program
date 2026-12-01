@@ -1,0 +1,223 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+  "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+
+  <!-- App display name — shortened for home screen (avoids "FlightCre..." truncation).
+       Full "Flight Crew Fitness" name stays everywhere else (App Store listing, etc). -->
+  <key>CFBundleDisplayName</key>
+  <string>Flight Fit</string>
+
+  <!-- Bundle identity -->
+  <key>CFBundleIdentifier</key>
+  <string>fit.flightcrew.app</string>
+
+  <key>CFBundleName</key>
+  <string>FlightCrewFitness</string>
+
+  <key>CFBundlePackageType</key>
+  <string>APPL</string>
+
+  <key>CFBundleVersion</key>
+  <string>1</string>
+
+  <key>CFBundleShortVersionString</key>
+  <string>1.0</string>
+
+  <key>CFBundleExecutable</key>
+  <string>$(EXECUTABLE_NAME)</string>
+
+  <key>CFBundleDevelopmentRegion</key>
+  <string>en</string>
+
+  <key>CFBundleInfoDictionaryVersion</key>
+  <string>6.0</string>
+
+  <!-- iOS minimum version -->
+  <key>MinimumOSVersion</key>
+  <string>16.0</string>
+
+  <!-- Supported devices: iPhone + iPad -->
+  <key>UIDeviceFamily</key>
+  <array>
+    <integer>1</integer>
+    <integer>2</integer>
+  </array>
+
+  <!-- Orientations -->
+  <key>UISupportedInterfaceOrientations</key>
+  <array>
+    <string>UIInterfaceOrientationPortrait</string>
+    <string>UIInterfaceOrientationLandscapeLeft</string>
+    <string>UIInterfaceOrientationLandscapeRight</string>
+  </array>
+  <key>UISupportedInterfaceOrientations~ipad</key>
+  <array>
+    <string>UIInterfaceOrientationPortrait</string>
+    <string>UIInterfaceOrientationPortraitUpsideDown</string>
+    <string>UIInterfaceOrientationLandscapeLeft</string>
+    <string>UIInterfaceOrientationLandscapeRight</string>
+  </array>
+
+  <!-- App-Bound Domains. Apple only enables service workers inside a
+       WKWebView for domains listed here, and the service worker is what
+       keeps an on-device copy of the app for offline launches (airplane
+       mode). Without this key the app could never open with no signal.
+       Pairs with limitsNavigationsToAppBoundDomains in ViewController. -->
+  <key>WKAppBoundDomains</key>
+  <array>
+    <string>flightcrew.fit</string>
+  </array>
+
+  <!-- Scene-based lifecycle -->
+  <key>UIApplicationSceneManifest</key>
+  <dict>
+    <key>UIApplicationSupportsMultipleScenes</key>
+    <false/>
+    <key>UISceneConfigurations</key>
+    <dict>
+      <key>UIWindowSceneSessionRoleApplication</key>
+      <array>
+        <dict>
+          <key>UISceneConfigurationName</key>
+          <string>Default Configuration</string>
+          <key>UISceneDelegateClassName</key>
+          <string>$(PRODUCT_MODULE_NAME).SceneDelegate</string>
+          <key>UISceneStoryboardFile</key>
+          <string>Main</string>
+        </dict>
+      </array>
+    </dict>
+  </dict>
+
+  <!-- Launch screen -->
+  <key>UILaunchStoryboardName</key>
+  <string>LaunchScreen</string>
+
+  <!-- Main storyboard -->
+  <key>UIMainStoryboardFile</key>
+  <string>Main</string>
+
+  <!-- Status bar -->
+  <key>UIStatusBarStyle</key>
+  <string>UIStatusBarStyleDefault</string>
+  <key>UIViewControllerBasedStatusBarAppearance</key>
+  <false/>
+
+  <!-- ─────────────────────────────────────────────
+       PERMISSION USAGE DESCRIPTIONS
+       All strings shown to user in iOS permission dialogs.
+       ───────────────────────────────────────────── -->
+
+  <!-- HealthKit -->
+  <key>NSHealthShareUsageDescription</key>
+  <string>Flight Crew Fitness reads your activity, sleep, and health data from Apple Health to power your daily briefing and fitness trends. If you ask it to, it also reads your hearing test to compare against the FAA hearing standard. That result stays on your iPhone.</string>
+
+  <!-- Build 11 (Dec 1 2026): the app now WRITES to Apple Health when the
+       member turns it on in Settings > Connected Devices: workouts, meals,
+       water, weight and NSDR sessions. HealthKitManager+Build11.swift asks
+       for share access only for the kinds the member chose. -->
+  <key>NSHealthUpdateUsageDescription</key>
+  <string>Flight Crew Fitness can save the workouts, meals, water, weight and recovery sessions you log here to Apple Health, so they count in your rings and trends. You choose which ones in Settings.</string>
+
+  <!-- Calendar — flight schedule and workout window detection
+       BUG FIX: only the iOS 17+ full-access key existed. CalendarManager.swift
+       falls back to the pre-iOS-17 requestAccess(to:) API on devices below
+       iOS 17 (deployment target is 16.0), which requires the classic
+       NSCalendarsUsageDescription key specifically — App Store Connect
+       validation rejected the build for its absence. Both keys are needed
+       to cover the full deployment target range; they can coexist safely. -->
+  <key>NSCalendarsUsageDescription</key>
+  <string>Flight Crew Fitness reads your calendar to detect your flight schedule, layovers, and personal commitments — so it can recommend when to train around your actual day.</string>
+
+  <key>NSCalendarsFullAccessUsageDescription</key>
+  <string>Flight Crew Fitness reads your calendar to detect your flight schedule, layovers, and personal commitments — so it can recommend when to train around your actual day.</string>
+
+  <!-- Camera — food photo recognition -->
+  <key>NSCameraUsageDescription</key>
+  <string>Flight Crew Fitness uses your camera to identify foods from photos for nutrition logging.</string>
+
+  <!-- Photo library — attach meal photos -->
+  <key>NSPhotoLibraryUsageDescription</key>
+  <string>Flight Crew Fitness accesses your photo library so you can attach meal photos for nutrition logging.</string>
+  <!-- Saving a picture to Photos (the "Save Image" option when sharing a
+       workout summary card). Saving already works in build 6 without this
+       (checked on a real iPhone 2026-10-07), so this is belt and braces:
+       Apple documents it as the text for add-only access. Added 2026-10-07
+       for the next build. -->
+  <key>NSPhotoLibraryAddUsageDescription</key>
+  <string>Flight Crew Fitness saves a workout summary picture to your photo library when you choose Save Image.</string>
+
+  <!-- Build 11: the microphone string was removed. Nothing in the app
+       records audio, and a purpose string with no feature behind it is a
+       review question waiting to happen. The camera string stays: the
+       barcode and label scanner (VisionKit) and meal photos use it. -->
+
+  <!-- Location: build 9, route maps. Only while a run or walk is being timed. -->
+  <key>NSLocationWhenInUseUsageDescription</key>
+  <string>Flight Crew Fitness uses your location only while you time a run or walk, to draw your route. Routes stay on your iPhone unless you choose to share one with your crew.</string>
+
+  <!-- Push notifications are requested at runtime; no plist key needed -->
+
+  <!-- ─────────────────────────────────────────────
+       BACKGROUND MODES
+       ───────────────────────────────────────────── -->
+  <key>UIBackgroundModes</key>
+  <array>
+    <string>remote-notification</string>   <!-- Push notifications -->
+    <string>location</string>              <!-- Build 9: keeps recording a run or walk's route with the phone locked (RouteRecorder in ViewController.swift) -->
+    <string>fetch</string>                 <!-- Build 11: BGAppRefreshTask re-reads the calendar and resets reminders (FCFBackgroundRefresh in Build11Features.swift) -->
+  </array>
+  <!-- Build 11: the one background task identifier, registered in
+       AppDelegate before launch finishes (Apple requires both). -->
+  <key>BGTaskSchedulerPermittedIdentifiers</key>
+  <array>
+    <string>fit.flightcrew.app.refresh</string>
+  </array>
+
+  <!-- Build 11: rest timer and workout on the Lock Screen / Dynamic Island
+       (FCFWidgets extension). Frequent updates are not needed. -->
+  <key>NSSupportsLiveActivities</key>
+  <true/>
+
+  <!-- Build 11: flightcrewfit://open?tab=... from widgets, Siri shortcuts
+       and the Log a Meal share extension. Handled in SceneDelegate. -->
+  <key>CFBundleURLTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleURLName</key>
+      <string>fit.flightcrew.app</string>
+      <key>CFBundleURLSchemes</key>
+      <array>
+        <string>flightcrewfit</string>
+      </array>
+    </dict>
+  </array>
+  <!-- BUG FIX: "processing" and "fetch" were previously declared here with
+       nothing behind them — no BGTaskScheduler registration exists anywhere
+       in the codebase, and no performFetchWithCompletionHandler either.
+       "processing" appears to have been added under the mistaken belief it
+       relates to the separate "Sustained Execution" entitlement, which is
+       actually just a GPU/performance-level setting (see the comment in
+       FlightCrewFitness.entitlements) and has nothing to do with background
+       execution. Declaring a background mode with no implementation behind
+       it caused an App Store Connect validation failure requiring a
+       BGTaskSchedulerPermittedIdentifiers array — the correct fix is
+       removing the unused declaration, not inventing a fake identifier to
+       satisfy the check. If background processing or fetch is genuinely
+       needed later, add it back together with the actual
+       BGTaskScheduler.shared.register(...) call it requires. -->
+
+  <!-- Note: no NSAppTransportSecurity block needed — ATS already allows
+       HTTPS by default. An exception-domain entry only matters if you
+       need to relax ATS (e.g. allow HTTP), which flightcrew.fit doesn't. -->
+
+  <!-- Export compliance: FCF only uses standard HTTPS/TLS, which is
+       exempt from export reporting. Declaring this here means App Store
+       Connect won't ask the export-compliance question on every upload. -->
+  <key>ITSAppUsesNonExemptEncryption</key>
+  <false/>
+
+</dict>
+</plist>

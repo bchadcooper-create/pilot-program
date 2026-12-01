@@ -1,0 +1,347 @@
+import HealthKit
+import Foundation
+
+// MARK: - Build 11 (Dec 1 2026): Apple Health writes, body readings, observers
+//
+// Three additions to HealthKitManager, kept in their own file:
+//
+//   1. WRITES. Workouts, nutrition (as a Food correlation), water, body
+//      weight and NSDR (mindful minutes) can be saved to Apple Health, so
+//      sessions count toward the rings and the Health app shows what was
+//      eaten. Each kind has its own on/off switch in the web app
+//      (Connected Devices > Send to Apple Health); nothing is written
+//      unless the member turned that kind on. Write access is asked for
+//      the first time a switch is turned on ("writeAuth"), never at login.
+//
+//   2. BODY READINGS. Weight, body fat and waist (smart scales), blood
+//      pressure (home cuffs such as Withings and Omron), blood glucose
+//      (meters and CGMs), VO2 max, and today's calories and protein logged
+//      by another nutrition app. Read on request ("syncBody"), not on every
+//      refresh, and replied on fcf:healthBody. Blood pressure and glucose
+//      go to the FAA Medical page and stay on the phone, as that page
+//      promises.
+//
+//   3. OBSERVERS. Instead of re-reading everything whenever the app comes
+//      back to the screen, Apple Health tells the app when steps, sleep,
+//      weight or blood pressure change (HKObserverQuery). ViewController
+//      then refreshes once, throttled. Background delivery is enabled so a
+//      change while the app is closed is known the moment it opens.
+//
+// Written without a compiler, like the rest of this folder: watch the
+// first build's errors. Everything here targets iOS 16 or later.
+
+extension HealthKitManager {
+
+    // ── Write types ────────────────────────────────────────────────────────
+
+    private static func writeTypes(for kinds: [String]) -> Set<HKSampleType> {
+        var types = Set<HKSampleType>()
+        func q(_ id: HKQuantityTypeIdentifier) { if let t = HKQuantityType.quantityType(forIdentifier: id) { types.insert(t) } }
+        for kind in kinds {
+            switch kind {
+            case "workout":
+                types.insert(HKObjectType.workoutType())
+                q(.activeEnergyBurned); q(.distanceWalkingRunning)
+            case "nutrition":
+                q(.dietaryEnergyConsumed); q(.dietaryProtein); q(.dietaryCarbohydrates); q(.dietaryFatTotal)
+            case "water":
+                q(.dietaryWater)
+            case "bodyMass":
+                q(.bodyMass)
+            case "mindful":
+                if let t = HKObjectType.categoryType(forIdentifier: .mindfulSession) { types.insert(t) }
+            default:
+                break
+            }
+        }
+        return types
+    }
+
+    /// Asks for write access to the given kinds (workout, nutrition, water,
+    /// bodyMass, mindful). iOS shows its sheet only for types not yet
+    /// decided. Reports per kind whether sharing is authorized: unlike
+    /// reads, HealthKit does say whether WRITE access was granted.
+    func requestWriteAuthorization(kinds: [String], completion: @escaping ([String: Any]) -> Void) {
+        guard HKHealthStore.isHealthDataAvailable() else {
+            completion(["success": false, "code": "unavailable"]); return
+        }
+        let types = Self.writeTypes(for: kinds)
+        guard !types.isEmpty else { completion(["success": false, "code": "invalid_payload"]); return }
+        store.requestAuthorization(toShare: types, read: nil) { [weak self] _, error in
+            guard let self = self else { return }
+            if let error = error {
+                completion(["success": false, "code": "auth_error", "message": error.localizedDescription]); return
+            }
+            completion(["success": true, "authorized": self.writeStatus(kinds: kinds)])
+        }
+    }
+
+    /// Which kinds currently have write access. Each kind is "authorized"
+    /// only when every type it writes is sharing-authorized.
+    func writeStatus(kinds: [String]) -> [String: Bool] {
+        var out: [String: Bool] = [:]
+        for kind in kinds {
+            let types = Self.writeTypes(for: [kind])
+            out[kind] = !types.isEmpty && types.allSatisfy { store.authorizationStatus(for: $0) == .sharingAuthorized }
+        }
+        return out
+    }
+
+    // ── Writes ─────────────────────────────────────────────────────────────
+
+    /// body: { kind, ... }. Replies { success, kind, code?, message? }.
+    /// Timestamps arrive as JavaScript milliseconds.
+    func write(_ body: [String: Any], completion: @escaping ([String: Any]) -> Void) {
+        guard HKHealthStore.isHealthDataAvailable(), let kind = body["kind"] as? String else {
+            completion(["success": false, "code": "invalid_payload"]); return
+        }
+        let ms = { (key: String) -> Date? in (body[key] as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue / 1000) } }
+        let num = { (key: String) -> Double? in (body[key] as? NSNumber)?.doubleValue }
+        let reply = { (ok: Bool, code: String?, message: String?) in
+            var out: [String: Any] = ["success": ok, "kind": kind]
+            if let c = code { out["code"] = c }
+            if let m = message { out["message"] = m }
+            completion(out)
+        }
+        let metadata: [String: Any] = [HKMetadataKeyWasUserEntered: true]
+
+        switch kind {
+        case "workout":
+            guard let start = ms("startMs"), let end = ms("endMs"), end > start else { reply(false, "invalid_payload", "workout needs startMs and endMs"); return }
+            let config = HKWorkoutConfiguration()
+            config.activityType = Self.activityType(for: body["activity"] as? String)
+            config.locationType = (body["outdoor"] as? Bool) == true ? .outdoor : .indoor
+            let builder = HKWorkoutBuilder(healthStore: store, configuration: config, device: .local())
+            builder.beginCollection(withStart: start) { [weak self] began, error in
+                guard let self = self, began else { reply(false, "begin_failed", error?.localizedDescription); return }
+                var samples: [HKSample] = []
+                if let kcal = num("kcal"), kcal > 0, let t = HKQuantityType.quantityType(forIdentifier: .activeEnergyBurned) {
+                    samples.append(HKQuantitySample(type: t, quantity: HKQuantity(unit: .kilocalorie(), doubleValue: kcal), start: start, end: end))
+                }
+                if let meters = num("distanceMeters"), meters > 0, let t = HKQuantityType.quantityType(forIdentifier: .distanceWalkingRunning) {
+                    samples.append(HKQuantitySample(type: t, quantity: HKQuantity(unit: .meter(), doubleValue: meters), start: start, end: end))
+                }
+                let addMeta = { (next: @escaping () -> Void) in
+                    var meta = metadata
+                    if let title = body["title"] as? String, !title.isEmpty { meta[HKMetadataKeyWorkoutBrandName] = "Flight Crew Fitness: " + title }
+                    builder.addMetadata(meta) { _, _ in next() }
+                }
+                let finish = {
+                    builder.endCollection(withEnd: end) { ended, error in
+                        guard ended else { reply(false, "end_failed", error?.localizedDescription); return }
+                        builder.finishWorkout { workout, error in
+                            if workout != nil { reply(true, nil, nil) } else { reply(false, "save_failed", error?.localizedDescription) }
+                        }
+                    }
+                }
+                addMeta {
+                    if samples.isEmpty { finish(); return }
+                    builder.add(samples) { _, error in
+                        if let error = error { self.log11("workout samples: \(error)") }
+                        finish()
+                    }
+                }
+            }
+
+        case "nutrition":
+            // One Food correlation holding calories, protein, carbs and fat,
+            // so the Health app shows a meal rather than four loose numbers.
+            guard let at = ms("atMs") else { reply(false, "invalid_payload", "nutrition needs atMs"); return }
+            var meta = metadata
+            if let name = body["name"] as? String, !name.isEmpty { meta[HKMetadataKeyFoodType] = String(name.prefix(80)) }
+            var samples = Set<HKSample>()
+            let pairs: [(String, HKQuantityTypeIdentifier, HKUnit)] = [
+                ("kcal", .dietaryEnergyConsumed, .kilocalorie()),
+                ("protein", .dietaryProtein, .gram()),
+                ("carbs", .dietaryCarbohydrates, .gram()),
+                ("fat", .dietaryFatTotal, .gram()),
+            ]
+            for (key, id, unit) in pairs {
+                guard let v = num(key), v > 0, let t = HKQuantityType.quantityType(forIdentifier: id) else { continue }
+                samples.insert(HKQuantitySample(type: t, quantity: HKQuantity(unit: unit, doubleValue: v), start: at, end: at, metadata: meta))
+            }
+            guard !samples.isEmpty, let foodType = HKCorrelationType.correlationType(forIdentifier: .food) else { reply(false, "invalid_payload", "nothing to write"); return }
+            let food = HKCorrelation(type: foodType, start: at, end: at, objects: samples, metadata: meta)
+            store.save(food) { ok, error in reply(ok, ok ? nil : "save_failed", error?.localizedDescription) }
+
+        case "water":
+            guard let at = ms("atMs"), let liters = num("liters"), liters > 0,
+                  let t = HKQuantityType.quantityType(forIdentifier: .dietaryWater) else { reply(false, "invalid_payload", "water needs atMs and liters"); return }
+            let sample = HKQuantitySample(type: t, quantity: HKQuantity(unit: .liter(), doubleValue: liters), start: at, end: at, metadata: metadata)
+            store.save(sample) { ok, error in reply(ok, ok ? nil : "save_failed", error?.localizedDescription) }
+
+        case "bodyMass":
+            guard let at = ms("atMs"), let lb = num("lb"), lb > 0,
+                  let t = HKQuantityType.quantityType(forIdentifier: .bodyMass) else { reply(false, "invalid_payload", "bodyMass needs atMs and lb"); return }
+            let sample = HKQuantitySample(type: t, quantity: HKQuantity(unit: .pound(), doubleValue: lb), start: at, end: at, metadata: metadata)
+            store.save(sample) { ok, error in reply(ok, ok ? nil : "save_failed", error?.localizedDescription) }
+
+        case "mindful":
+            guard let start = ms("startMs"), let end = ms("endMs"), end > start,
+                  let t = HKObjectType.categoryType(forIdentifier: .mindfulSession) else { reply(false, "invalid_payload", "mindful needs startMs and endMs"); return }
+            let sample = HKCategorySample(type: t, value: HKCategoryValue.notApplicable.rawValue, start: start, end: end, metadata: metadata)
+            store.save(sample) { ok, error in reply(ok, ok ? nil : "save_failed", error?.localizedDescription) }
+
+        default:
+            reply(false, "unsupported_kind", "Unrecognized write kind: \(kind)")
+        }
+    }
+
+    private static func activityType(for name: String?) -> HKWorkoutActivityType {
+        switch (name ?? "").lowercased() {
+        case "running", "run": return .running
+        case "walking", "walk": return .walking
+        case "hiking", "hike": return .hiking
+        case "cycling", "bike": return .cycling
+        case "swimming", "swim": return .swimming
+        case "rowing", "row": return .rowing
+        case "hiit", "power", "plyo", "conditioning": return .highIntensityIntervalTraining
+        case "yoga", "mobility", "stretch": return .yoga
+        case "cardio": return .mixedCardio
+        default: return .traditionalStrengthTraining
+        }
+    }
+
+    // ── Body readings ──────────────────────────────────────────────────────
+
+    private static let bodyReadTypes: Set<HKObjectType> = {
+        var types = Set<HKObjectType>()
+        let ids: [HKQuantityTypeIdentifier] = [.bodyMass, .bodyFatPercentage, .waistCircumference,
+                                               .bloodPressureSystolic, .bloodPressureDiastolic, .bloodGlucose,
+                                               .vo2Max, .dietaryEnergyConsumed, .dietaryProtein]
+        for id in ids { if let t = HKQuantityType.quantityType(forIdentifier: id) { types.insert(t) } }
+        return types
+    }()
+
+    /// Asks (once) for the body read types, then reads the latest of each.
+    /// Reply keys are only present when a value was found:
+    ///   bodyMassLb, bodyMassDate, bodyMassSource, bodyFatPct, waistIn,
+    ///   bpSystolic, bpDiastolic, bpDate, bpSource, glucoseMgDl, glucoseDate,
+    ///   glucoseSource, vo2Max, dietaryTodayKcal, dietaryTodayProtein,
+    ///   dietarySources (names of apps that wrote nutrition today, so the
+    ///   web app can leave out its own entries).
+    func syncBody(days: Int = 30, completion: @escaping ([String: Any]) -> Void) {
+        guard HKHealthStore.isHealthDataAvailable() else { completion(["success": false, "code": "unavailable"]); return }
+        store.requestAuthorization(toShare: nil, read: Self.bodyReadTypes) { [weak self] _, error in
+            guard let self = self else { return }
+            if let error = error { completion(["success": false, "code": "auth_error", "message": error.localizedDescription]); return }
+            self.readBody(days: days, completion: completion)
+        }
+    }
+
+    private func readBody(days: Int, completion: @escaping ([String: Any]) -> Void) {
+        let group = DispatchGroup()
+        var payload: [String: Any] = ["success": true]
+        let lock = NSLock()
+        func put(_ key: String, _ value: Any) { lock.lock(); payload[key] = value; lock.unlock() }
+        let now = Date()
+        let since = Calendar.current.date(byAdding: .day, value: -days, to: now) ?? now
+        let iso = ISO8601DateFormatter()
+
+        func latest(_ id: HKQuantityTypeIdentifier, unit: HKUnit, key: String, dateKey: String? = nil, sourceKey: String? = nil, scale: Double = 1) {
+            guard let type = HKQuantityType.quantityType(forIdentifier: id) else { return }
+            group.enter()
+            let predicate = HKQuery.predicateForSamples(withStart: since, end: now)
+            let sort = NSSortDescriptor(key: HKSampleSortIdentifierEndDate, ascending: false)
+            let query = HKSampleQuery(sampleType: type, predicate: predicate, limit: 1, sortDescriptors: [sort]) { _, samples, _ in
+                if let s = samples?.first as? HKQuantitySample {
+                    put(key, (s.quantity.doubleValue(for: unit) * scale * 10).rounded() / 10)
+                    if let dk = dateKey { put(dk, iso.string(from: s.endDate)) }
+                    if let sk = sourceKey { put(sk, s.sourceRevision.source.name) }
+                }
+                group.leave()
+            }
+            store.execute(query)
+        }
+        latest(.bodyMass, unit: .pound(), key: "bodyMassLb", dateKey: "bodyMassDate", sourceKey: "bodyMassSource")
+        latest(.bodyFatPercentage, unit: .percent(), key: "bodyFatPct", scale: 100)
+        latest(.waistCircumference, unit: .inch(), key: "waistIn", dateKey: "waistDate")
+        latest(.bloodGlucose, unit: HKUnit(from: "mg/dL"), key: "glucoseMgDl", dateKey: "glucoseDate", sourceKey: "glucoseSource")
+        latest(.vo2Max, unit: HKUnit(from: "ml/kg*min"), key: "vo2Max", dateKey: "vo2MaxDate")
+
+        // Blood pressure comes as a correlation holding the systolic and
+        // diastolic samples of one reading, so the pair is never mixed up.
+        if let bpType = HKCorrelationType.correlationType(forIdentifier: .bloodPressure),
+           let sysType = HKQuantityType.quantityType(forIdentifier: .bloodPressureSystolic),
+           let diaType = HKQuantityType.quantityType(forIdentifier: .bloodPressureDiastolic) {
+            group.enter()
+            let predicate = HKQuery.predicateForSamples(withStart: since, end: now)
+            let sort = NSSortDescriptor(key: HKSampleSortIdentifierEndDate, ascending: false)
+            let query = HKSampleQuery(sampleType: bpType, predicate: predicate, limit: 1, sortDescriptors: [sort]) { _, samples, _ in
+                if let c = samples?.first as? HKCorrelation {
+                    let mmHg = HKUnit.millimeterOfMercury()
+                    if let sys = (c.objects(for: sysType).first as? HKQuantitySample)?.quantity.doubleValue(for: mmHg),
+                       let dia = (c.objects(for: diaType).first as? HKQuantitySample)?.quantity.doubleValue(for: mmHg) {
+                        put("bpSystolic", Int(sys.rounded())); put("bpDiastolic", Int(dia.rounded()))
+                        put("bpDate", iso.string(from: c.endDate)); put("bpSource", c.sourceRevision.source.name)
+                    }
+                }
+                group.leave()
+            }
+            store.execute(query)
+        }
+
+        // Nutrition logged today by other apps (MyFitnessPal, Cronometer...).
+        let startOfDay = Calendar.current.startOfDay(for: now)
+        let ownBundle = Bundle.main.bundleIdentifier ?? ""
+        for (id, unit, key) in [(HKQuantityTypeIdentifier.dietaryEnergyConsumed, HKUnit.kilocalorie(), "dietaryTodayKcal"),
+                                (HKQuantityTypeIdentifier.dietaryProtein, HKUnit.gram(), "dietaryTodayProtein")] {
+            guard let type = HKQuantityType.quantityType(forIdentifier: id) else { continue }
+            group.enter()
+            let predicate = HKQuery.predicateForSamples(withStart: startOfDay, end: now)
+            let query = HKSampleQuery(sampleType: type, predicate: predicate, limit: HKObjectQueryNoLimit, sortDescriptors: nil) { _, samples, _ in
+                var total = 0.0
+                var sources = Set<String>()
+                for s in (samples as? [HKQuantitySample]) ?? [] where s.sourceRevision.source.bundleIdentifier != ownBundle {
+                    total += s.quantity.doubleValue(for: unit)
+                    sources.insert(s.sourceRevision.source.name)
+                }
+                if total > 0 { put(key, Int(total.rounded())); put("dietarySources", Array(sources).sorted()) }
+                group.leave()
+            }
+            store.execute(query)
+        }
+
+        group.notify(queue: .main) { completion(payload) }
+    }
+
+    // ── Observers ──────────────────────────────────────────────────────────
+
+    /// Watches the types the Today screen shows and tells the app when
+    /// Apple Health gets new data. Safe to call more than once per launch;
+    /// only the first call starts the queries.
+    func startObservers() {
+        guard HKHealthStore.isHealthDataAvailable(), !HealthKitManager.observersStarted else { return }
+        HealthKitManager.observersStarted = true
+        var types: [HKSampleType] = []
+        for id in [HKQuantityTypeIdentifier.stepCount, .bodyMass, .bloodPressureSystolic, .restingHeartRate] {
+            if let t = HKQuantityType.quantityType(forIdentifier: id) { types.append(t) }
+        }
+        if let sleep = HKObjectType.categoryType(forIdentifier: .sleepAnalysis) { types.append(sleep) }
+        for type in types {
+            let query = HKObserverQuery(sampleType: type, predicate: nil) { [weak self] _, completionHandler, error in
+                if let error = error { self?.log11("observer \(type.identifier): \(error)") }
+                else {
+                    NotificationCenter.default.post(name: .fcfHealthChanged, object: nil, userInfo: ["type": type.identifier])
+                }
+                // Must be called, or iOS stops delivering background updates.
+                completionHandler()
+            }
+            store.execute(query)
+            store.enableBackgroundDelivery(for: type, frequency: .hourly) { [weak self] ok, error in
+                if !ok { self?.log11("background delivery \(type.identifier): \(error?.localizedDescription ?? "refused")") }
+            }
+        }
+    }
+    private static var observersStarted = false
+
+    private func log11(_ message: String) {
+        #if DEBUG
+        print("FCF Health11:", message)
+        #endif
+    }
+}
+
+extension Notification.Name {
+    static let fcfHealthChanged = Notification.Name("fcfHealthChanged")
+}

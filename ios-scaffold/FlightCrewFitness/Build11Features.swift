@@ -2,6 +2,10 @@ import UIKit
 import WidgetKit
 import ActivityKit
 import VisionKit
+// Vision, explicitly: the barcode symbologies (.ean13 and friends) and the
+// observation.symbology property live there, and VisionKit stopped
+// re-exporting them.
+import Vision
 import ContactsUI
 import MessageUI
 import BackgroundTasks

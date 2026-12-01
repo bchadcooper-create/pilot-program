@@ -208,10 +208,47 @@ extension HealthKitManager {
         var types = Set<HKObjectType>()
         let ids: [HKQuantityTypeIdentifier] = [.bodyMass, .bodyFatPercentage, .waistCircumference,
                                                .bloodPressureSystolic, .bloodPressureDiastolic, .bloodGlucose,
-                                               .vo2Max, .dietaryEnergyConsumed, .dietaryProtein]
+                                               .vo2Max, .dietaryEnergyConsumed, .dietaryProtein,
+                                               // Build 13: height, for the setup prefill below.
+                                               .height]
         for id in ids { if let t = HKQuantityType.quantityType(forIdentifier: id) { types.insert(t) } }
+        // Build 13: sex and date of birth, so setup can fill itself in rather
+        // than asking a member to type what Health already knows. These are
+        // characteristics, not samples: read straight off the store, no query.
+        // Date of birth beats a typed age because it never goes stale.
+        //
+        // The note in HealthKitManager.swift warns against requesting types
+        // speculatively, and it is right. These are not speculative: each one
+        // is read by readBio() below and shown in the setup card. Added only
+        // once there was a use for them, which is the rule that note sets.
+        for id in [HKCharacteristicTypeIdentifier.biologicalSex, .dateOfBirth] {
+            if let t = HKCharacteristicType.characteristicType(forIdentifier: id) { types.insert(t) }
+        }
         return types
     }()
+
+    /// Sex, age and height, for prefilling setup. Every key is optional and
+    /// only present when Health actually holds it: a member who has never
+    /// entered a birthday gets no `age`, and the field stays empty rather
+    /// than being guessed at.
+    ///
+    /// Biological sex is reported by Health as notSet, female, male or other.
+    /// Only female and male map to anything this app can use, so the other
+    /// two are left out entirely and the member picks for themselves.
+    private func readBio(into put: (String, Any) -> Void) {
+        if let sex = try? store.biologicalSex().biologicalSex {
+            switch sex {
+            case .female: put("sex", "female")
+            case .male:   put("sex", "male")
+            default:      break   // notSet or other: leave it to the member
+            }
+        }
+        if let dob = try? store.dateOfBirthComponents(),
+           let born = Calendar.current.date(from: dob) {
+            let years = Calendar.current.dateComponents([.year], from: born, to: Date()).year
+            if let y = years, y > 0, y < 120 { put("age", y) }
+        }
+    }
 
     /// Asks (once) for the body read types, then reads the latest of each.
     /// Reply keys are only present when a value was found:
@@ -238,6 +275,21 @@ extension HealthKitManager {
         let since = Calendar.current.date(byAdding: .day, value: -days, to: now) ?? now
         let iso = ISO8601DateFormatter()
 
+        /// Like latest(), with no date window. For values that are entered
+        /// once and then sit there for years, such as height.
+        func latestEver(_ id: HKQuantityTypeIdentifier, unit: HKUnit, key: String) {
+            guard let type = HKQuantityType.quantityType(forIdentifier: id) else { return }
+            group.enter()
+            let sort = NSSortDescriptor(key: HKSampleSortIdentifierEndDate, ascending: false)
+            let query = HKSampleQuery(sampleType: type, predicate: nil, limit: 1, sortDescriptors: [sort]) { _, samples, _ in
+                if let s = samples?.first as? HKQuantitySample {
+                    put(key, (s.quantity.doubleValue(for: unit) * 10).rounded() / 10)
+                }
+                group.leave()
+            }
+            store.execute(query)
+        }
+
         func latest(_ id: HKQuantityTypeIdentifier, unit: HKUnit, key: String, dateKey: String? = nil, sourceKey: String? = nil, scale: Double = 1) {
             guard let type = HKQuantityType.quantityType(forIdentifier: id) else { return }
             group.enter()
@@ -258,6 +310,10 @@ extension HealthKitManager {
         latest(.waistCircumference, unit: .inch(), key: "waistIn", dateKey: "waistDate")
         latest(.bloodGlucose, unit: HKUnit(from: "mg/dL"), key: "glucoseMgDl", dateKey: "glucoseDate", sourceKey: "glucoseSource")
         latest(.vo2Max, unit: HKUnit(from: "ml/kg*min"), key: "vo2Max", dateKey: "vo2MaxDate")
+        // Height barely changes, so a 30-day window would miss it on most
+        // accounts: it is read over everything Health holds.
+        latestEver(.height, unit: .inch(), key: "heightIn")
+        readBio(into: put)
 
         // Blood pressure comes as a correlation holding the systolic and
         // diastolic samples of one reading, so the pair is never mixed up.

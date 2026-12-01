@@ -87,16 +87,33 @@ struct NextMealIntent: AppIntent {
     }
 }
 
+// Every phrase has to contain \(.applicationName); Siri will not match one
+// without it. That name is CFBundleDisplayName, "Flight Fit", so the aliases
+// in Info.plist (INAlternativeAppNames) are what make "in Flight Crew Fitness"
+// and "in FCF" work as well. More wordings are listed here than feels
+// necessary on purpose: a phrase that does not match is indistinguishable to
+// the member from the feature being broken, which is how this was found.
 struct FCFShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: LogWaterIntent(),
-                    phrases: ["Log water in \(.applicationName)", "Add water in \(.applicationName)", "I drank water in \(.applicationName)"],
+                    phrases: ["Log water in \(.applicationName)",
+                              "Add water in \(.applicationName)",
+                              "I drank water in \(.applicationName)",
+                              "Log a glass of water in \(.applicationName)",
+                              "Water in \(.applicationName)"],
                     shortTitle: "Log water", systemImageName: "drop.fill")
         AppShortcut(intent: StartWorkoutIntent(),
-                    phrases: ["Start my workout in \(.applicationName)", "Start today's session in \(.applicationName)"],
+                    phrases: ["Start my workout in \(.applicationName)",
+                              "Start today's session in \(.applicationName)",
+                              "Start a workout in \(.applicationName)",
+                              "Begin my workout in \(.applicationName)",
+                              "Work out in \(.applicationName)"],
                     shortTitle: "Start workout", systemImageName: "figure.strengthtraining.traditional")
         AppShortcut(intent: NextMealIntent(),
-                    phrases: ["What's my next meal in \(.applicationName)", "Next meal in \(.applicationName)"],
+                    phrases: ["What's my next meal in \(.applicationName)",
+                              "Next meal in \(.applicationName)",
+                              "What should I eat in \(.applicationName)",
+                              "What am I eating next in \(.applicationName)"],
                     shortTitle: "Next meal", systemImageName: "fork.knife")
     }
 }

@@ -8,6 +8,28 @@
        Full "Flight Crew Fitness" name stays everywhere else (App Store listing, etc). -->
   <key>CFBundleDisplayName</key>
   <string>Flight Fit</string>
+  <!-- Siri App Shortcut phrases must contain the app name, and the name Siri
+       accepts is CFBundleDisplayName, i.e. "Flight Fit". Tested Dec 1 2026:
+       "start my workout" alone got "I don't see an app for that", because
+       Siri had no idea which app was meant. These aliases let the names a
+       member would actually reach for work too, so they are not forced to
+       remember the Home Screen label. INAlternativeAppNames takes effect on
+       the next install or launch, and the phrases themselves are unchanged. -->
+  <key>INAlternativeAppNames</key>
+  <array>
+    <dict>
+      <key>INAlternativeAppName</key>
+      <string>Flight Crew Fitness</string>
+    </dict>
+    <dict>
+      <key>INAlternativeAppName</key>
+      <string>FCF</string>
+    </dict>
+    <dict>
+      <key>INAlternativeAppName</key>
+      <string>Flight Crew</string>
+    </dict>
+  </array>
 
   <!-- Bundle identity -->
   <key>CFBundleIdentifier</key>

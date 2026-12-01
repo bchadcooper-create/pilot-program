@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.76.0 / 20261201_04
+ * Version/build: fcf-v5.76.1 / 20261201_05
  */
 
-const FCF_VERSION = 'fcf-v5.76.0';
-const FCF_BUILD   = '20261201_04';
+const FCF_VERSION = 'fcf-v5.76.1';
+const FCF_BUILD   = '20261201_05';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -9360,6 +9360,22 @@ function pushPrefsCardHtml() {
     '<button class="btn-ghost mt8" style="font-size:0.75rem" onclick="sendTestPush(this)">Send a test notification</button></div>';
 }
 
+// Drops null and undefined, right through nested objects and arrays, so
+// nothing crossing the native bridge can become an NSNull. See the crash
+// note at the postMessage call below.
+function stripNulls(value) {
+  if (Array.isArray(value)) return value.map(stripNulls).filter(v => v !== undefined);
+  if (value && typeof value === 'object') {
+    const out = {};
+    Object.keys(value).forEach(k => {
+      const v = stripNulls(value[k]);
+      if (v !== undefined) out[k] = v;
+    });
+    return out;
+  }
+  return value === null ? undefined : value;
+}
+
 // Called after login, after calendar sync, and after prefs change.
 async function scheduleNotifications(justTrainedNow) {
   if (typeof FCFBridge === 'undefined' || !FCFBridge.isNative) return;
@@ -9475,7 +9491,15 @@ async function scheduleNotifications(justTrainedNow) {
     // (medicationsDated); build 6 gets the repeating list (medications).
     ...(medDatedSupported() ? (() => { const plan = medDatedReminderPlan(); _medPlanDay = plan.day; return { medicationsDated: plan.dated }; })() : { medications: medicationNotificationPrefs() }),
   };
-  window.webkit?.messageHandlers?.notifications?.postMessage(prefs);
+  // CRASH FIX (build 11 aborted on launch for every member, TestFlight crash
+  // 7408AC4A, Dec 1 2026). The iOS side stores these prefs so the background
+  // refresh task can re-run them, and a JavaScript null crosses the bridge as
+  // NSNull. NSNull is valid JSON but is not a valid property-list value, so
+  // iOS threw an uncatchable exception writing it. layoverReminder is null
+  // whenever there is no layover window, so this fired on nearly every launch.
+  // The app build is fixed too, but this keeps already-installed builds alive,
+  // since the app loads this page from the web.
+  window.webkit?.messageHandlers?.notifications?.postMessage(stripNulls(prefs));
 }
 
 // Called immediately after a workout is logged. Re-runs the full

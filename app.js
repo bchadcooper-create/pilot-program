@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.76.1 / 20261201_05
+ * Version/build: fcf-v5.76.2 / 20261201_06
  */
 
-const FCF_VERSION = 'fcf-v5.76.1';
-const FCF_BUILD   = '20261201_05';
+const FCF_VERSION = 'fcf-v5.76.2';
+const FCF_BUILD   = '20261201_06';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -9088,7 +9088,14 @@ function openNativeTab(tab, d) {
     return;
   }
   if (tab === 'logmeal') { switchTab('fuel'); setTimeout(() => { try { if (!ST.mealBuilder) openMealBuilder(); } catch (e) {} }, 300); return; }
-  if (tab === 'flight') { switchTab('flight'); return; }
+  // Build 11: the Today's session widget and the Siri "start a workout"
+  // intent both point at tab=flight, but the Flight tab only has anything to
+  // show once a session has been configured and engaged. With no active
+  // workout it renders "No active flight plan. Configure and engage from
+  // Preflight", which is a dead end to arrive at from a widget tap. Preflight
+  // is where a muscle group is actually chosen, and it is where every in-app
+  // "start a workout" button already goes. Send them there instead.
+  if (tab === 'flight') { switchTab(ST.workout ? 'flight' : 'preflight'); return; }
   if (tab === 'crew') { switchTab('crew'); return; }
   if (tab) { try { switchTab(tab); } catch (e) { switchTab('today'); } }
 }
@@ -9252,7 +9259,7 @@ function pushWidgetData() {
     if (ST.workout) {
       data.sessionTitle = String(ST.muscleGroup || 'Session');
       data.sessionDetail = (ST.flightHrs ? ST.flightHrs + ' h · ' : '') + (ST.env ? String(ST.env).replace(/_/g, ' ') : '');
-    } else { data.sessionTitle = doneToday ? 'Session logged' : 'Plan today\'s session'; data.sessionDetail = doneToday ? '' : 'Pick a muscle group in Flight'; }
+    } else { data.sessionTitle = doneToday ? 'Session logged' : 'Plan today\'s session'; data.sessionDetail = doneToday ? '' : 'Tap to pick a muscle group'; }
     data.sessionDone = doneToday;
   } catch (e) {}
   // Water.

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A planned trip day | Flight Crew Fitness</title>
+<meta name="description" content="Eat right on the road without thinking about it. A sample trip day from the Flight Crew Fitness Weekly Meal Planner: every meal placed before report, between legs and at the hotel.">
+<link rel="canonical" href="https://flightcrew.fit/planner/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Eat right on the road without thinking about it">
+<meta property="og:description" content="A planned trip day from Flight Crew Fitness: every meal placed where you can actually eat it.">
+<meta property="og:url" content="https://flightcrew.fit/planner/">
+<meta property="og:image" content="https://flightcrew.fit/og-image.png">
+<meta property="og:site_name" content="Flight Crew Fitness">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/icon-192.png">
+<style>
+:root{--bg:#080d17;--panel:#141e30;--border:#1e2d45;--text:#e8ecf3;--muted:#9aa8bf;--gold:#c9a84c;--gold2:#e8c46a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",sans-serif;line-height:1.55}
+.wrap{max-width:560px;margin:0 auto;padding:28px 20px 48px}
+.brand{font-family:ui-monospace,Menlo,monospace;letter-spacing:.2em;font-size:12px;color:var(--gold);font-weight:700;text-decoration:none}
+h1{font-size:30px;line-height:1.15;margin:22px 0 12px;letter-spacing:-.01em}
+.lede{font-size:17px;color:var(--text);margin:0 0 20px}
+.lede b{color:var(--gold2)}
+.shot{margin:26px auto 8px;max-width:390px;border:3px solid var(--gold);border-radius:28px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.55)}
+.shot img{display:block;width:100%;height:auto}
+.cap{font-size:13px;color:var(--muted);text-align:center;margin:0 0 26px}
+ul{padding:0;margin:0 0 26px;list-style:none}
+li{padding:10px 0 10px 28px;border-bottom:1px solid var(--border);position:relative;font-size:15px}
+li:before{content:"";position:absolute;left:4px;top:18px;width:10px;height:10px;border-radius:50%;background:var(--gold)}
+.btn{display:block;text-align:center;padding:16px;border-radius:14px;font-weight:700;font-size:16px;text-decoration:none;margin:0 0 12px}
+.gold{background:linear-gradient(135deg,#b8922e 0%,#e8c46a 50%,#c9a84c 100%);color:#0f1626}
+.ghost{border:1.5px solid var(--gold);color:var(--gold2)}
+.price{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:16px;margin:6px 0 22px;font-size:15px}
+.price b{color:var(--gold2)}
+.small{font-size:13px;color:var(--muted)}
+.small a{color:var(--gold2)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="brand" href="/">✈ FLIGHT CREW FITNESS</a>
+  <h1>Eat right on the road without thinking about it.</h1>
+  <p class="lede">You want to feel strong, look better and keep the weight off. On a trip, eating right is the hard part. <b>This is what a planned trip day looks like</b>, built from a real crew schedule: every meal placed where you can actually eat it.</p>
+
+  <div class="shot"><img src="/planner/sample-trip-day.jpg" width="900" height="2226" alt="Sample trip day in the Flight Crew Fitness meal planner: report 05:40, DFW to ORD to DCA. Breakfast at home before report, a snack on the aircraft, a prepped lunch in the ORD sit, dinner near the DCA hotel. Day total 2,150 calories and 174 g protein."></div>
+  <p class="cap">Sample day, 3-day trip. Your plan is built from your own schedule, goal and food rules.</p>
+
+  <ul>
+    <li>Breakfast before report, lunch in the sit between legs, dinner near the hotel.</li>
+    <li>Knows what stays safe in a lunch box on day 1, and what does not by day 3.</li>
+    <li>Hotel breakfast bar plates, and the crew meal if your airline feeds you.</li>
+    <li>One prep day and one shopping list for the week. Costco, Walmart or grocery.</li>
+    <li>Fits your calorie and protein targets, your diet, and your budget.</li>
+  </ul>
+
+  <div class="price">The Weekly Meal Planner is part of <b>Pro</b>. Founding Crew price for the first 100 members: <b>$59.99 a year</b>, about a dollar a week, locked in as long as you stay. The base app stays free.</div>
+
+  <a class="btn gold" id="app" href="https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=planner&amp;mt=8">Get the iPhone app</a>
+  <a class="btn ghost" id="web" href="/?signup=1&amp;ref=planner">Start free in your browser</a>
+  <p class="small">Already a member? In the app, open the Menu: the Weekly Meal Planner is the top card. Or <a id="open" href="/?open=planner">open it here</a>.</p>
+  <p class="small">Built by a line captain. Planning numbers, not medical advice.</p>
+</div>
+<script>
+// Carry the email or post tag (?ref=) through to sign-up and the App Store link.
+(function () {
+  try {
+    var r = (new URLSearchParams(location.search).get('ref') || '').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 40);
+    if (!r) return;
+    if (!localStorage.getItem('fcf_ref')) localStorage.setItem('fcf_ref', r);
+    document.getElementById('web').href = '/?signup=1&ref=' + r;
+    document.getElementById('open').href = '/?open=planner&ref=' + r;
+    document.getElementById('app').href = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&ct=' + r + '&mt=8';
+  } catch (e) {}
+})();
+</script>
+</body>
+</html>

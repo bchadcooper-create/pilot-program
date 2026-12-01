@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.77.3 / 20261201_17
+ * Version/build: fcf-v5.77.4 / 20261201_18
  */
 
-const FCF_VERSION = 'fcf-v5.77.3';
-const FCF_BUILD   = '20261201_17';
+const FCF_VERSION = 'fcf-v5.77.4';
+const FCF_BUILD   = '20261201_18';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -6606,12 +6606,37 @@ async function dismissTrackingNudge(type) {
   } catch(e) { /* best-effort — worst case it re-shows once more than intended */ }
 }
 
+// The AI coach notes are cached on the server under a key built from the
+// date, the meals logged and the prompt version - not the schedule. That was
+// fine while the schedule could not change underneath them, which turned out
+// not to be true: switching source or uploading a new file leaves the old
+// note in place, and no amount of reopening the app dislodges it.
+// Found Dec 1 2026, when the fuelling note described a trip Chad was not on,
+// taken from a stale pairing in his device calendar while his own uploaded
+// schedule showed the day clear. Clearing the keys here makes the next call
+// miss the cache and write a new note from the schedule that is now active.
+// The server is the better place for this; it needs the schedule in its own
+// key. This covers it until then.
+async function invalidateScheduleCoachCache() {
+  try {
+    const profile = (await dbGetProfile()) || {};
+    if (!profile.fuelLogisticsCacheKey && !profile.tripPlanCacheKey) return;
+    delete profile.fuelLogisticsCacheKey;
+    delete profile.tripPlanCacheKey;
+    await dbSetProfile(profile);
+  } catch (e) { /* best effort: the note stays stale until the next day rolls over */ }
+}
+
 async function setScheduleSource(value) {
   ST.scheduleSource = value;
   renderPage();
   try {
     const profile = (await dbGetProfile()) || {};
     profile.scheduleSource = value;
+    // Changing source changes what today looks like, so the cached notes
+    // about today are no longer about this schedule.
+    delete profile.fuelLogisticsCacheKey;
+    delete profile.tripPlanCacheKey;
     await dbSetProfile(profile);
   } catch(e) { showBigToast('Saved on this device, but could not sync.', 'warn'); }
 }
@@ -10027,9 +10052,19 @@ async function loadFuelLogistics() {
     const todayStart = new Date(now); todayStart.setHours(0,0,0,0);
     const todayEnd   = new Date(now); todayEnd.setHours(23,59,59,999);
 
-    // Today's schedule events — from Apple Calendar (classified) or ICS upload.
+    // Today's schedule events. getActiveSchedule() decides the source, and
+    // must be the only thing that does.
+    // BUG FIX (Dec 1 2026, reported: the fuelling note described a trip Chad
+    // was not on). This picked the device calendar whenever it held any
+    // events at all, ignoring the member's own Schedule source setting. Chad
+    // is on 'ics', his uploaded file correctly showed no trip today, and his
+    // Apple Calendar still held a stale "10027 (Historical)" pairing from an
+    // earlier import - so the note was written about a trip his own schedule
+    // said was not happening. getActiveSchedule() exists to stop exactly
+    // this, and says so in its comment; these two coaches never got moved
+    // over to it.
     // All times converted to LOCAL before they reach the model (see fmtLocalForAI).
-    const events = (ST.calendarEvents?.length ? ST.calendarEvents : ST.flightSchedule || [])
+    const events = (getActiveSchedule().events || [])
       .filter(e => {
         const s = new Date(e.start), en = new Date(e.end);
         return s <= todayEnd && en >= todayStart;
@@ -10269,7 +10304,8 @@ async function loadTripPlan() {
     // anyone who uploads a file never got a trip plan at all, while the
     // fuel card right next to it (loadFuelLogistics) already fell back to
     // the upload. Same fallback here.
-    const schedule = ST.calendarEvents?.length ? ST.calendarEvents : (ST.flightSchedule || []);
+    // Same source rule as the fuelling card; see the note there.
+    const schedule = getActiveSchedule().events || [];
     if (!schedule.length) { if (card) card.style.display = 'none'; console.log('[tripPlan] no schedule'); return; }
     const bounds = getTripBounds(schedule, new Date());
     if (!bounds || bounds.totalDays < 2) { if (card) card.style.display = 'none'; console.log('[tripPlan] no multi-day trip found', {bounds}); return; }
@@ -24307,6 +24343,10 @@ async function handleICSUpload(file) {
     const profile = (await dbGetProfile()) || {};
     profile.flightSchedule = events;
     profile.flightScheduleRaw = text;
+    // A new file is a new schedule, so the cached coach notes about today
+    // were written about the old one.
+    delete profile.fuelLogisticsCacheKey;
+    delete profile.tripPlanCacheKey;
     await dbSetProfile(profile);
     showBigToast('✓ Schedule loaded: ' + events.length + ' events.', 'ok');
     try { localStorage.removeItem(SCHED_PROMPT_SNOOZE_KEY); } catch (e) { /* fine */ }

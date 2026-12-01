@@ -74,6 +74,11 @@ class NotificationManager {
     // rescheduling runs inside the same callback so removal always finishes
     // before anything is added back.
     func scheduleAll(prefs: [String: Any]) {
+        // Build 11: the background refresh task re-runs the last set with
+        // fresh flights. Only plist-safe values are kept.
+        if JSONSerialization.isValidJSONObject(prefs) {
+            UserDefaults.standard.set(prefs, forKey: FCFBackgroundRefresh.lastPrefsKey)
+        }
         let center = UNUserNotificationCenter.current()
         center.getPendingNotificationRequests { [weak self] pending in
             let stale = pending.map { $0.identifier }.filter { !$0.hasPrefix(NotificationManager.timerPrefix) }

@@ -36,17 +36,17 @@
     <string>Default</string>
   </array>
 
-  <!-- 6. Sustained Execution
-       Note: despite the name, this is NOT about running in the background.
-       It tells the system to hold your app at a consistent GPU/performance
-       level rather than boosting and throttling — mainly relevant for
-       games or heavy graphics work. It's a plain boolean; no other code
-       is needed for it. If FCF doesn't do sustained graphics-heavy work,
-       it's harmless to leave enabled but doesn't do anything for you either.
-       Actual background execution (push, background refresh) is handled
-       by UIBackgroundModes in Info.plist, not by this key. -->
-  <key>com.apple.developer.sustained-execution</key>
-  <true/>
+  <!-- 6. Sustained Execution: removed in build 11 (Dec 1 2026). It was a
+       GPU performance-level hint with nothing in the app using it. -->
+
+  <!-- 9. App Groups (build 11): shared storage between the app, the
+       FCFWidgets widget extension and the FCFShare share extension
+       (widget data, the Live Activity, a shared meal photo). The same
+       group must be on all three targets. -->
+  <key>com.apple.security.application-groups</key>
+  <array>
+    <string>group.fit.flightcrew.app</string>
+  </array>
 
   <!-- 8. Associated Domains (build 10): crew invite links
        flightcrew.fit/go/crew/ open the app. The site serves

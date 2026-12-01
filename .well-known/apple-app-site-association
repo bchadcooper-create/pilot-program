@@ -6,10 +6,13 @@
         "appIDs": ["3772GZ4MD5.fit.flightcrew.app"],
         "components": [
           { "/": "/go/crew/*", "comment": "Crew invite links open the app on the inviter's profile" },
-          { "/": "/go/crew", "comment": "Same, without the trailing slash" }
+          { "/": "/go/crew", "comment": "Same, without the trailing slash" },
+          { "/": "/go/*", "comment": "Build 11: /go/<tab> opens that tab in the app" },
+          { "/": "/planner/*", "comment": "Build 11: the meal planner page opens the planner in the app" },
+          { "/": "/planner", "comment": "Same, without the trailing slash" }
         ],
         "appID": "3772GZ4MD5.fit.flightcrew.app",
-        "paths": ["/go/crew/*", "/go/crew"]
+        "paths": ["/go/crew/*", "/go/crew", "/go/*", "/planner/*", "/planner"]
       }
     ]
   }

@@ -14,6 +14,11 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         if let link = connectionOptions.userActivities.first(where: { $0.activityType == NSUserActivityTypeBrowsingWeb })?.webpageURL {
             ViewController.pendingLaunchLink = link
         }
+        // Build 11: flightcrewfit://open?tab=... from a widget, Siri or the
+        // share extension, when the app was not running.
+        if let url = connectionOptions.urlContexts.first?.url {
+            ViewController.pendingLaunchLink = url
+        }
         window = UIWindow(windowScene: windowScene)
         window?.rootViewController = ViewController()
         window?.makeKeyAndVisible()
@@ -36,6 +41,18 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
                 userInfo: response.notification.request.content.userInfo
             )
         }
+    }
+
+    // Build 11: custom scheme while the app is already running.
+    func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
+        guard let url = URLContexts.first?.url else { return }
+        (window?.rootViewController as? ViewController)?.openSchemeURL(url)
+    }
+
+    // Build 11: schedule the next background refresh whenever the app
+    // goes to the background (iOS only runs it from there).
+    func sceneDidEnterBackground(_ scene: UIScene) {
+        FCFBackgroundRefresh.schedule()
     }
 
     // A crew invite link tapped while the app is already running.

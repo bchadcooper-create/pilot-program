@@ -25,7 +25,9 @@ class HealthKitManager {
     // shared static instance works identically here since nothing about
     // this formatting is per-instance state.
     private static let iso8601Formatter = ISO8601DateFormatter()
-    private let store = HKHealthStore()
+    // Build 11: the store is shared with HealthKitManager+Build11.swift
+    // (writes, extra reads, observers), so no longer private.
+    let store = HKHealthStore()
     private init() {}
 
     // ── Types we read ────────────────────────────────────────────────────────
@@ -185,7 +187,7 @@ class HealthKitManager {
     // contend on each other's lock unnecessarily — each call protects
     // only its own payload.
 
-    func syncAll(completion: @escaping ([String: Any]) -> Void) {
+    func syncAll(forceDevices: Bool = false, completion: @escaping ([String: Any]) -> Void) {
         let group = DispatchGroup()
         var payload: [String: Any] = ["available": true, "granted": true]
         let payloadLock = NSLock()
@@ -251,7 +253,7 @@ class HealthKitManager {
 
         // Detect connected devices from recent samples
         group.enter()
-        detectDevices { devices in
+        detectDevices(force: forceDevices) { devices in
             setPayload("detectedDevices", devices)
             group.leave()
         }
@@ -630,7 +632,24 @@ class HealthKitManager {
     // if the user has the Oura app installed and has granted it HealthKit access.
     // Whoop, Garmin, etc. follow the same pattern.
 
-    private func detectDevices(completion: @escaping ([[String: String]]) -> Void) {
+    // Build 11: the device list is three of the ten queries in every
+    // refresh and changes about never, so it is kept for a day
+    // (UserDefaults). The Refresh button on Connected Devices passes
+    // force to look again.
+    static let devicesCacheKey = "fcfDevicesCache"
+    func detectDevices(force: Bool = false, completion: @escaping ([[String: String]]) -> Void) {
+        if !force, let cached = UserDefaults.standard.dictionary(forKey: Self.devicesCacheKey),
+           let at = cached["at"] as? Double, Date().timeIntervalSince1970 - at < 24 * 3600,
+           let devices = cached["devices"] as? [[String: String]] {
+            completion(devices); return
+        }
+        detectDevicesNow { devices in
+            UserDefaults.standard.set(["at": Date().timeIntervalSince1970, "devices": devices], forKey: Self.devicesCacheKey)
+            completion(devices)
+        }
+    }
+
+    private func detectDevicesNow(completion: @escaping ([[String: String]]) -> Void) {
         guard let hrvType = HKQuantityType.quantityType(forIdentifier: .heartRateVariabilitySDNN),
               let sleepType = HKObjectType.categoryType(forIdentifier: .sleepAnalysis) else {
             completion([]); return

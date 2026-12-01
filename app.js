@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.76.5 / 20261201_09
+ * Version/build: fcf-v5.76.6 / 20261201_10
  */
 
-const FCF_VERSION = 'fcf-v5.76.5';
-const FCF_BUILD   = '20261201_09';
+const FCF_VERSION = 'fcf-v5.76.6';
+const FCF_BUILD   = '20261201_10';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -7918,6 +7918,7 @@ function _appConfirmAnswer(yes) {
 // ─── PERSISTENCE: in-progress workout survives app close/reload ─────────────
 const WORKOUT_STATE_KEY = 'fcf_inprogress_workout';
 const TIMER_STATE_KEY   = 'fcf_inprogress_timers';
+const MEAL_BUILDER_KEY  = 'fcf_inprogress_meal';
 
 // Has anything actually been entered yet?
 function hasAnyLoggedSet(sets) {
@@ -7983,6 +7984,57 @@ function clearWorkoutState() {
   localStorage.removeItem(WORKOUT_STATE_KEY);
   localStorage.removeItem('fcf_route_drafts'); // a discarded workout takes its route with it
   try { routeRecorderSend('stop', '', true); } catch (e) { /* no recorder */ }
+}
+
+// An in-progress meal was the one thing being typed that was never saved.
+// The workout and its timers survive a reload; a half-entered meal did not,
+// so leaving the app to look something up and coming back lost everything
+// typed so far (reported by Paul Bascom, Dec 1 2026: switching apps to
+// convert grams dropped the entry). iOS reclaims a backgrounded web view's
+// memory whenever it likes, so this is not rare, and nothing warned the
+// member it was about to happen.
+// frequentFoods is deliberately not saved: it is a fetched list, re-read on
+// restore, and would only go stale in storage.
+function persistMealBuilder() {
+  try {
+    const mb = ST.mealBuilder;
+    if (!mb || !(mb.items || []).length) { localStorage.removeItem(MEAL_BUILDER_KEY); return; }
+    localStorage.setItem(MEAL_BUILDER_KEY, JSON.stringify({
+      mealType: mb.mealType,
+      items: mb.items,
+      editingId: mb.editingId,
+      editingLoggedAt: mb.editingLoggedAt,
+      savedAt: Date.now(),
+    }));
+  } catch (e) { console.warn('Saving the in-progress meal locally failed:', e); }
+}
+
+/// Returns true when a meal was put back, so the caller can show it.
+function restoreMealBuilder() {
+  try {
+    const raw = localStorage.getItem(MEAL_BUILDER_KEY);
+    if (!raw) return false;
+    const saved = JSON.parse(raw);
+    // Six hours. Long enough to cover a flight or a night's sleep between
+    // starting a meal and coming back, short enough that yesterday's
+    // abandoned entry never reappears attached to today's date.
+    if (!saved || !(saved.items || []).length || Date.now() - saved.savedAt > 6 * 60 * 60 * 1000) {
+      localStorage.removeItem(MEAL_BUILDER_KEY);
+      return false;
+    }
+    ST.mealBuilder = {
+      mealType: saved.mealType || autoMealTypeForTime(new Date()),
+      items: saved.items,
+      frequentFoods: null,
+      editingId: saved.editingId || null,
+      editingLoggedAt: saved.editingLoggedAt || null,
+    };
+    return true;
+  } catch (e) { return false; }
+}
+
+function clearMealBuilderState() {
+  try { localStorage.removeItem(MEAL_BUILDER_KEY); } catch (e) {}
 }
 
 function persistTimerState() {
@@ -8366,6 +8418,25 @@ async function initAppInner() {
       restoreTimerState();
       switchTab('flight');
       showToast('Restored your in-progress workout.');
+    } else if (restoreMealBuilder()) {
+      // Only when no workout is being restored, so two restores never fight
+      // over which tab to land on. The meal keeps for six hours, so it is
+      // still there on the next launch if a workout wins this one.
+      switchTab('fuel');
+      // renderPage() is async, so mealBuilderRoot does not exist yet; the
+      // same wait the logmeal deep link uses.
+      setTimeout(() => {
+        try {
+          if (!ST.mealBuilder) return;
+          renderMealBuilder();
+          getFrequentFoodsForMealBuilder().then(foods => {
+            if (!ST.mealBuilder) return;
+            ST.mealBuilder.frequentFoods = foods;
+            renderMealBuilder();
+          });
+          showToast('Picked your meal back up where you left off.');
+        } catch (e) {}
+      }, 300);
     }
   } else {
     renderRoot();
@@ -23090,6 +23161,7 @@ function editMealLog(id) {
 }
 
 function closeMealBuilder() {
+  clearMealBuilderState();
   ST.mealBuilder = null;
   ST.foodPhotoAnalyzing = false;
   window._foodRecReviewIndex = null;
@@ -23103,6 +23175,10 @@ function renderMealBuilder() {
   const box = document.getElementById('mealBuilderRoot');
   if (!box || !ST.mealBuilder) return;
   const mb = ST.mealBuilder;
+  // Every add, edit and removal re-renders, so this is the one place that
+  // reliably sees the current contents, the same reasoning as
+  // persistWorkoutState being called from every set input.
+  persistMealBuilder();
   const parts = [];
   parts.push('<div class="card mb12">');
   parts.push('<div class="section-label" style="margin-top:0">'+(mb.editingId ? 'EDIT MEAL' : 'LOG A MEAL')+'</div>');
@@ -23229,6 +23305,7 @@ async function finishMealBuilder() {
       await saveMealLog(mb.mealType, mb.items);
     }
   });
+  clearMealBuilderState(); // saved for real now, so the draft goes
   ST.mealBuilder = null;
   renderPage();
 }

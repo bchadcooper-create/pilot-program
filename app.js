@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.76.3 / 20261201_07
+ * Version/build: fcf-v5.76.4 / 20261201_08
  */
 
-const FCF_VERSION = 'fcf-v5.76.3';
-const FCF_BUILD   = '20261201_07';
+const FCF_VERSION = 'fcf-v5.76.4';
+const FCF_BUILD   = '20261201_08';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -9031,6 +9031,8 @@ let _apnsToken = null, _apnsSentFor = null;
 function requestPushToken() {
   try { window.webkit?.messageHandlers?.pushToken?.postMessage({}); } catch (e) { /* not in the iPhone app */ }
   if (_apnsToken) registerPushToken(_apnsToken);
+  // Runs on both paths that ask for the token, i.e. once per signed-in load.
+  try { fcfDiagCapabilities(); } catch (e) {}
 }
 window.addEventListener('fcf:apnsToken', (e) => {
   const token = e.detail?.token;
@@ -9062,6 +9064,40 @@ async function registerPushToken(token) {
 // keep working exactly as before.
 // ═══════════════════════════════════════════════════════════════════════════
 function nativeCap(name) { try { return !!(typeof FCFBridge !== 'undefined' && FCFBridge.isNative && FCFBridge.capabilities && FCFBridge.capabilities[name]); } catch (e) { return false; } }
+
+// ── Device diagnostics (build 11 testing) ────────────────────────────────
+// The native bridge answers most calls with a result that says why something
+// did not happen (liveActivity returns "activities_disabled", "start_failed"
+// and so on). Until now nothing listened, so every one of those reasons was
+// thrown away and a failure on the phone looked identical to a bug in the
+// code. These rows make the phone's own answer readable without Xcode, which
+// Chad does not have in front of him.
+// Native only, never on the website. Capped per page load so a loop in the
+// bridge cannot fill the table. Remove once build 12 is through testing.
+let _diagLeft = 40;
+function fcfDiag(event, detail) {
+  try {
+    if (!nativeCap('liveActivity') && !(typeof FCFBridge !== 'undefined' && FCFBridge.isNative)) return;
+    if (_diagLeft-- <= 0 || !ST.user) return;
+    SB.from('device_diag').insert({ event: String(event).slice(0, 60), detail: detail || {} }).then(() => {}, () => {});
+  } catch (e) {}
+}
+
+// What the native side said about the Lock Screen / Dynamic Island activity.
+window.addEventListener('fcf:liveActivity', (e) => { fcfDiag('liveActivity.result', e.detail || {}); });
+
+/// One snapshot of what the app thinks it can do, written at sign-in.
+function fcfDiagCapabilities() {
+  try {
+    if (typeof FCFBridge === 'undefined' || !FCFBridge.isNative) return;
+    fcfDiag('capabilities', {
+      caps: FCFBridge.capabilities || null,
+      build: typeof FCF_BUILD !== 'undefined' ? FCF_BUILD : null,
+      iosBuild: FCFBridge.build || FCFBridge.appBuild || null,
+      ua: String(navigator.userAgent || '').slice(0, 180),
+    });
+  } catch (e) {}
+}
 function nativePost(handler, body) { try { window.webkit.messageHandlers[handler].postMessage(body || {}); return true; } catch (e) { return false; } }
 
 // ── Deep links: flightcrewfit://open?tab=... (widgets, Siri, share extension)
@@ -9212,8 +9248,8 @@ function prefillBioFromHealth() {
 
 // ── Live Activity (rest timer and workout in progress)
 function liveActivity(action, extra) {
-  if (!nativeCap('liveActivity')) return;
-  const wk = ST.workout; if (!wk && action !== 'end') return;
+  if (!nativeCap('liveActivity')) { fcfDiag('liveActivity.skip', { action, why: 'no_capability' }); return; }
+  const wk = ST.workout; if (!wk && action !== 'end') { fcfDiag('liveActivity.skip', { action, why: 'no_workout' }); return; }
   const all = wk ? [...wk.taxi, ...wk.takeoff, ...wk.enroute, ...wk.landing] : [];
   const exId = extra && extra.exId;
   const ex = all.find(x => x.id === exId) || all.find(x => ST.sets[x.id] && ST.sets[x.id].some(s => s.reps || s.weight || s.seconds)) || all[0];
@@ -9231,6 +9267,7 @@ function liveActivity(action, extra) {
     setsDone: done,
     setsTotal: ex ? Math.max(ex.sets || 0, sets.length) : 0,
   };
+  fcfDiag('liveActivity.send', { action, mode: body.mode, hasRestEnd: body.restEndsAtMs != null });
   nativePost('liveActivity', body);
 }
 

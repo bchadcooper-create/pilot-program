@@ -72,13 +72,18 @@ async function apnsJwt(): Promise<string> {
 }
 
 // ── One send ─────────────────────────────────────────────────────────────
-async function sendOne(token: string, row: any): Promise<{ ok: boolean; status: number; reason?: string }> {
+async function sendOne(token: string, row: any): Promise<{ ok: boolean; status: number; reason?: string; apnsId?: string }> {
   const payload = {
     aps: {
       alert: { title: row.title, body: row.body },
       sound: 'default',
       'thread-id': row.kind,
-      'interruption-level': row.kind === 'meal_plan_ready' ? 'active' : 'active',
+      // A test push exists to prove delivery, so it must not be held back by
+      // Scheduled Summary, which silently batches 'active' notifications into
+      // a digest instead of showing a banner. That looks identical to push
+      // being broken. Real reminders stay 'active' so they respect the
+      // member's summary and Focus settings.
+      'interruption-level': row.kind === 'test' ? 'time-sensitive' : 'active',
     },
     // What the app reads on tap (AppDelegate -> .fcfPushNotificationTapped -> deepLink).
     deepLink: row.deep_link || 'today',
@@ -98,10 +103,14 @@ async function sendOne(token: string, row: any): Promise<{ ok: boolean; status: 
     },
     body: JSON.stringify(payload),
   });
-  if (res.ok) return { ok: true, status: res.status };
+  // apns-unique-id identifies this exact delivery to Apple. Without it a
+  // "sent" row is just our own claim; with it a notification that never
+  // appeared can be told apart from one that was never accepted.
+  const apnsId = res.headers.get('apns-unique-id') || res.headers.get('apns-id') || undefined;
+  if (res.ok) return { ok: true, status: res.status, apnsId };
   let reason = '';
   try { reason = (await res.json())?.reason || ''; } catch { /* no body */ }
-  return { ok: false, status: res.status, reason };
+  return { ok: false, status: res.status, reason, apnsId };
 }
 
 // ── Drain ────────────────────────────────────────────────────────────────
@@ -123,10 +132,11 @@ async function drain(limit: number) {
       await sb.from('push_outbox').update({ status: 'skipped', last_error: 'no_token' }).eq('id', row.id);
       skipped++; continue;
     }
-    let anyOk = false; let lastErr = '';
+    let anyOk = false; let lastErr = ''; let apnsId: string | undefined;
     for (const t of tokens) {
       try {
         const r = await sendOne(t.token, row);
+        if (r.apnsId) apnsId = r.apnsId;
         if (r.ok) { anyOk = true; continue; }
         lastErr = `${r.status} ${r.reason}`;
         if (r.status === 410 || r.reason === 'BadDeviceToken' || r.reason === 'Unregistered' || r.reason === 'DeviceTokenNotForTopic') {
@@ -138,7 +148,7 @@ async function drain(limit: number) {
       }
     }
     if (anyOk) {
-      await sb.from('push_outbox').update({ status: 'sent', sent_at: new Date().toISOString(), last_error: null }).eq('id', row.id);
+      await sb.from('push_outbox').update({ status: 'sent', sent_at: new Date().toISOString(), last_error: null, apns_id: apnsId || null }).eq('id', row.id);
       sent++;
     } else {
       // One retry in 10 minutes, then give up.
@@ -147,6 +157,7 @@ async function drain(limit: number) {
         status: again ? 'queued' : 'failed',
         send_after: new Date(Date.now() + 10 * 60000).toISOString(),
         last_error: lastErr.slice(0, 200),
+        apns_id: apnsId || null,
       }).eq('id', row.id);
       failed++;
     }

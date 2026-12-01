@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.77.5 / 20261201_19
+ * Version/build: fcf-v5.78.0 / 20261201_20
  */
 
-const FCF_VERSION = 'fcf-v5.77.5';
-const FCF_BUILD   = '20261201_19';
+const FCF_VERSION = 'fcf-v5.78.0';
+const FCF_BUILD   = '20261201_20';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -6731,8 +6731,25 @@ function autoScheduleSource(now, calendarEvents, icsEvents) {
   const from = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
   const to = new Date(now.getFullYear(), now.getMonth() + 1, 1).getTime();
   const inMonth = e => { const t = new Date(e && e.start).getTime(); return isFinite(t) && t >= from && t < to; };
-  if (cal.some(e => e && e.type === 'flight' && inMonth(e))) return 'calendar';
-  return ics.some(inMonth) ? 'ics' : 'calendar';
+  // CHANGED Dec 1 2026 (Chad's call, after a traded pairing stayed in his
+  // calendar for weeks and the fuelling note was written about a trip he was
+  // not on): the upload now wins when both have this month.
+  //
+  // The two sources fail in opposite directions. An upload is a deliberate
+  // act and comes straight from the crew system, so it is right when it is
+  // made and goes stale only by not being repeated. A synced calendar is
+  // maintained by a third-party tool that adds trips and does not remove the
+  // ones that get dropped, so it goes wrong while looking current. A wrong
+  // trip is worse than a missing one: it moves meals and workouts to the
+  // wrong day and nothing about it looks suspect.
+  //
+  // The upload still loses when it has nothing for this month, because that
+  // means it is an old file rather than a quiet month - the calendar is the
+  // better guess then. That is the case this rule has to keep getting right,
+  // since a pilot who uploaded in October and never again should not be
+  // shown October in December.
+  if (ics.some(inMonth)) return 'ics';
+  return 'calendar';
 }
 
 // ─── SCHEDULE UPLOAD PROMPT ─────────────────────────────────────────────────
@@ -10087,22 +10104,14 @@ async function loadFuelLogistics() {
         alreadyPast: new Date(e.end).getTime() < now.getTime(),
       }));
 
-    // BUG FIX (Dec 1 2026, same day, found because the first fix looked like
-    // it had not worked): a day with nothing scheduled used to return here
-    // silently, which was harmless while the card could only ever have been
-    // filled by today's own schedule. It is not harmless now. The card keeps
-    // its last answer across launches (see aiTextGet), so returning early
-    // left a note about yesterday's trip sitting on a day with no trip - and
-    // nothing could ever replace it, because replacing it is what this
-    // function was returning out of. Clearing it is the whole point: this
-    // card is about which gap in a duty day to eat in, and a day with no
-    // duty has no gaps to rank.
-    if (!events.length) {
-      aiTextClear('fuel');
-      const emptyCard = document.getElementById('aiFuelCard');
-      if (emptyCard) emptyCard.style.display = 'none';
-      return;
-    }
+    // A day with nothing scheduled is a day at home or on leave, which for
+    // most crew is most days. It used to return here, which was harmless
+    // until the card gained memory (see aiTextGet) and the old trip note
+    // became permanent. Rather than hide the card, the coach now writes for
+    // the day they are actually having; the interpretation below is what
+    // keeps it from inventing a departure that is not there.
+    const isHomeDay = events.length === 0;
+    if (isHomeDay) aiTextClear('fuel'); // never carry a trip note into a day off
 
     // BUG FIX (reported issue with a proposed fix reviewed and verified
     // against the real data model before applying): the context sent
@@ -10128,6 +10137,13 @@ async function loadFuelLogistics() {
       currentLocalTime: fmtLocalForAI(now),
       timezone: localTimezoneName(),
       todaysSchedule: events,
+      // Same reasoning as mealLogging.interpretation below: say what an
+      // empty list means, so the model cannot quietly fill the silence with
+      // a trip. Without this it reached for the shape it sees most often.
+      dayType: isHomeDay ? 'no_duty' : 'duty',
+      scheduleInterpretation: isHomeDay
+        ? 'Nothing is scheduled today: no flights, no duty, no layover. This is a day at home or on leave. There are no eating windows to rank, so do not name one, and do not mention a departure, a trip, a layover, getting to the airport, or anything they need to leave for. Write instead about eating well on an unhurried day: the easy win of a real meal they would not get on duty, the logging nudge if it applies, and their targets if logging supports it.'
+        : 'Today has duty on it. Rank the real eating windows as usual.',
       // Explicit semantics so the model can't quietly treat "no rows" as
       // "no food" — logging gaps are the normal case for a pilot on duty,
       // not a signal they're fasting.

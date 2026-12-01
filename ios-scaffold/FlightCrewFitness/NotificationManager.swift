@@ -73,11 +73,53 @@ class NotificationManager {
     // timer's alert. Now everything EXCEPT timer alerts is removed, and the
     // rescheduling runs inside the same callback so removal always finishes
     // before anything is added back.
+    /// Reduces a value that came from JavaScript to something UserDefaults
+    /// will accept. Drops NSNull and anything else that is not a property
+    /// list type, recursing through arrays and dictionaries. Returns nil if
+    /// nothing storable is left.
+    static func plistSafe(_ value: Any) -> Any? {
+        switch value {
+        case is NSNull:
+            return nil
+        case let s as String:
+            return s
+        case let n as NSNumber:
+            return n
+        case let d as Date:
+            return d
+        case let d as Data:
+            return d
+        case let array as [Any]:
+            return array.compactMap { plistSafe($0) }
+        case let dict as [String: Any]:
+            var out: [String: Any] = [:]
+            for (key, inner) in dict {
+                if let kept = plistSafe(inner) { out[key] = kept }
+            }
+            return out
+        default:
+            return nil
+        }
+    }
+
     func scheduleAll(prefs: [String: Any]) {
         // Build 11: the background refresh task re-runs the last set with
-        // fresh flights. Only plist-safe values are kept.
-        if JSONSerialization.isValidJSONObject(prefs) {
-            UserDefaults.standard.set(prefs, forKey: FCFBackgroundRefresh.lastPrefsKey)
+        // fresh flights, so the prefs are kept here.
+        //
+        // CRASH FIX (build 11 crashed on launch for every member, TestFlight
+        // crash 7408AC4A): this used to guard with
+        // JSONSerialization.isValidJSONObject, which is the wrong test.
+        // These prefs come straight from JavaScript, where an absent value
+        // arrives as NSNull, and app.js sends several: layoverReminder is
+        // null whenever there is no layover window, hrvBaseline and hrvToday
+        // are null without Oura data. NSNull is valid JSON but is NOT a valid
+        // property-list value, and UserDefaults throws an Objective-C
+        // exception on it, which Swift cannot catch. Result: abort on every
+        // launch, because the web app calls this seconds after sign-in.
+        // Everything is now reduced to plist-safe values first.
+        if let safe = NotificationManager.plistSafe(prefs) as? [String: Any],
+           PropertyListSerialization.propertyList(safe, isValidFor: .binary) {
+            UserDefaults.standard.set(safe, forKey: FCFBackgroundRefresh.lastPrefsKey)
         }
         let center = UNUserNotificationCenter.current()
         center.getPendingNotificationRequests { [weak self] pending in

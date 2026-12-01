@@ -143,7 +143,9 @@ struct FCFProvider: TimelineProvider {
     }
 }
 
-private func widgetURL(_ tab: String) -> URL? { URL(string: "\(FCFShared.urlScheme)://open?tab=\(tab)") }
+// Named deepLink, not widgetURL: SwiftUI already has a .widgetURL(_:) view
+// modifier, and inside a body the bare name resolves to that one instead.
+private func deepLink(_ tab: String) -> URL? { URL(string: "\(FCFShared.urlScheme)://open?tab=\(tab)") }
 
 private struct Header: View {
     let text: String
@@ -185,7 +187,7 @@ struct NextMealView: View {
             }
             Spacer(minLength: 0)
         }
-        .widgetURL(widgetURL("planner"))
+        .widgetURL(deepLink("planner"))
     }
 }
 
@@ -208,7 +210,7 @@ struct SessionView: View {
     var body: some View {
         if family == .accessoryInline {
             Text(d.sessionDone ? "✓ \(d.sessionTitle ?? "Session") done" : (d.sessionTitle ?? "No session planned"))
-                .widgetURL(widgetURL("flight"))
+                .widgetURL(deepLink("flight"))
         } else {
             VStack(alignment: .leading, spacing: 4) {
                 Header(text: "TODAY'S SESSION")
@@ -221,7 +223,7 @@ struct SessionView: View {
                     Text("START").font(.system(size: 10, weight: .bold)).tracking(1.5).foregroundColor(fcfGold)
                 }
             }
-            .widgetURL(widgetURL("flight"))
+            .widgetURL(deepLink("flight"))
         }
     }
 }
@@ -259,7 +261,7 @@ struct WaterView: View {
                     .font(.system(size: 13, weight: .bold))
             }
             .gaugeStyle(.accessoryCircular)
-            .widgetURL(widgetURL("today"))
+            .widgetURL(deepLink("today"))
         } else {
             VStack(alignment: .leading, spacing: 4) {
                 Header(text: "WATER")
@@ -268,7 +270,7 @@ struct WaterView: View {
                 Spacer(minLength: 0)
                 Text("Tap to log").font(.system(size: 10)).foregroundColor(.secondary)
             }
-            .widgetURL(widgetURL("water"))
+            .widgetURL(deepLink("water"))
         }
     }
 }

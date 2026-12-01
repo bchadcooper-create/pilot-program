@@ -21,6 +21,15 @@ import ActivityKit
 
 private let fcfGold = Color(red: 0xe9 / 255, green: 0xc4 / 255, blue: 0x6a / 255)
 private let fcfNavy = Color(red: 0x0b / 255, green: 0x12 / 255, blue: 0x20 / 255)
+// Build 12: explicit text colors for the Home Screen widgets.
+// SwiftUI's .primary and .secondary follow the phone's light/dark setting,
+// not whatever the view is actually drawn on. Because these widgets paint
+// their own navy card, in light mode .primary resolved to black on navy:
+// measured at 1.2:1 against a 4.5:1 floor, effectively invisible. These two
+// are fixed, so the card reads the same in either mode. On navy they measure
+// 18.7:1 and 9.9:1.
+private let fcfInk = Color.white
+private let fcfInkDim = Color.white.opacity(0.72)
 
 @main
 struct FCFWidgetsBundle: WidgetBundle {
@@ -175,7 +184,7 @@ struct NextMealView: View {
             Header(text: family == .accessoryRectangular ? "NEXT MEAL" : "FLIGHT CREW FITNESS · NEXT MEAL")
             if let name = d.nextMealName {
                 Text([d.nextMealTime, d.nextMealWhere].compactMap { $0 }.joined(separator: " · "))
-                    .font(.system(size: 12, weight: .semibold)).foregroundColor(.secondary).lineLimit(1)
+                    .font(.system(size: 12, weight: .semibold)).foregroundColor(fcfDim(family)).lineLimit(1)
                 Text(name).font(.system(size: family == .systemSmall ? 14 : 16, weight: .semibold)).lineLimit(family == .systemSmall ? 3 : 2)
                 if family == .systemMedium, let src = d.nextMealSource {
                     Spacer(minLength: 0)
@@ -183,7 +192,7 @@ struct NextMealView: View {
                 }
             } else {
                 Text("No week planned").font(.system(size: 15, weight: .semibold))
-                Text("Open the Weekly Meal Planner").font(.system(size: 11)).foregroundColor(.secondary)
+                Text("Open the Weekly Meal Planner").font(.system(size: 11)).foregroundColor(fcfDim(family))
             }
             Spacer(minLength: 0)
         }
@@ -210,12 +219,12 @@ struct SessionView: View {
     var body: some View {
         if family == .accessoryInline {
             Text(d.sessionDone ? "✓ \(d.sessionTitle ?? "Session") done" : (d.sessionTitle ?? "No session planned"))
-                .widgetURL(deepLink("flight"))
+                .widgetURL(deepLink(sessionTab))
         } else {
             VStack(alignment: .leading, spacing: 4) {
                 Header(text: "TODAY'S SESSION")
                 Text(d.sessionTitle ?? "Rest day").font(.system(size: 15, weight: .semibold)).lineLimit(2)
-                if let detail = d.sessionDetail { Text(detail).font(.system(size: 11)).foregroundColor(.secondary).lineLimit(2) }
+                if let detail = d.sessionDetail { Text(detail).font(.system(size: 11)).foregroundColor(fcfDim(family)).lineLimit(2) }
                 Spacer(minLength: 0)
                 if d.sessionDone {
                     Label("Logged", systemImage: "checkmark.circle.fill").font(.system(size: 11, weight: .semibold)).foregroundColor(fcfGold)
@@ -223,9 +232,16 @@ struct SessionView: View {
                     Text("START").font(.system(size: 10, weight: .bold)).tracking(1.5).foregroundColor(fcfGold)
                 }
             }
-            .widgetURL(deepLink("flight"))
+            .widgetURL(deepLink(sessionTab))
         }
     }
+
+    /// Flight only renders a session once one has been configured and engaged;
+    /// with nothing active it shows "No active flight plan", which is a dead
+    /// end to arrive at from a widget tap. Preflight is where the muscle group
+    /// is chosen, and where every in-app start button goes. The web app routes
+    /// tab=flight the same way, so build 11 widgets behave too.
+    private var sessionTab: String { (d.sessionActive ?? false) ? "flight" : "preflight" }
 }
 
 // MARK: - Water
@@ -268,22 +284,48 @@ struct WaterView: View {
                 Text(leftText).font(.system(size: 15, weight: .semibold))
                 Gauge(value: fraction) { EmptyView() }.gaugeStyle(.accessoryLinear).tint(fcfGold)
                 Spacer(minLength: 0)
-                Text("Tap to log").font(.system(size: 10)).foregroundColor(.secondary)
+                Text("Tap to log").font(.system(size: 10)).foregroundColor(fcfDim(family))
             }
             .widgetURL(deepLink("water"))
         }
     }
 }
 
-// MARK: - Background helper (iOS 17 containerBackground, older padding)
+// MARK: - Widget chrome: our card, and text that can be read on it
 
-extension View {
+/// True for the Home Screen families, which get our navy card. The Lock
+/// Screen (accessory*) families are drawn by the system with its own
+/// vibrancy treatment and ignore a container background, so they are left
+/// alone and keep using .primary / .secondary as Apple intends.
+private func isHomeScreen(_ family: WidgetFamily) -> Bool {
+    switch family {
+    case .systemSmall, .systemMedium, .systemLarge: return true
+    default: return false
+    }
+}
+
+/// Dim text: explicit on our own card, the system's secondary on the Lock
+/// Screen. Never plain .secondary on navy. See the note by fcfInk.
+private func fcfDim(_ family: WidgetFamily) -> Color {
+    isHomeScreen(family) ? fcfInkDim : .secondary
+}
+
+private struct FCFWidgetChrome: ViewModifier {
+    @Environment(\.widgetFamily) private var family
     @ViewBuilder
-    func widgetBackground() -> some View {
-        if #available(iOS 17.0, *) {
-            self.containerBackground(for: .widget) { fcfNavy }
+    func body(content: Content) -> some View {
+        if isHomeScreen(family) {
+            if #available(iOS 17.0, *) {
+                content.foregroundStyle(fcfInk).containerBackground(for: .widget) { fcfNavy }
+            } else {
+                content.foregroundStyle(fcfInk).padding().background(fcfNavy)
+            }
         } else {
-            self.padding().background(fcfNavy)
+            content
         }
     }
+}
+
+extension View {
+    func widgetBackground() -> some View { modifier(FCFWidgetChrome()) }
 }

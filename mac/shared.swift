@@ -36,6 +36,12 @@ enum FCFShared {
         var sessionTitle: String? = nil      // "Upper Push · Hotel"
         var sessionDetail: String? = nil     // "45 min · 6 exercises"
         var sessionDone: Bool = false
+        /// True only while a workout is configured and engaged, i.e. while the
+        /// Flight tab actually has a session to show. The session widget links
+        /// to Preflight rather than Flight when this is false, because Flight
+        /// renders an empty "no active flight plan" state otherwise. Optional
+        /// with a default so data written by an older build still decodes.
+        var sessionActive: Bool? = nil
         var waterLeftL: Double? = nil        // liters still to drink today
         var waterGoalL: Double? = nil
         var waterUnit: String? = nil         // "L" or "oz"

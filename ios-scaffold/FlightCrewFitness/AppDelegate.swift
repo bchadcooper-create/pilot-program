@@ -11,6 +11,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     ) -> Bool {
         configureAudioSession()
         registerForPushNotifications()
+        // Build 11: must be registered before the app finishes launching.
+        FCFBackgroundRefresh.register()
         // BUG FIX (independent review finding): previously started from
         // ViewController's viewDidLoad, which fixed the earlier "defined
         // but never called" bug but left the wrong lifecycle owner —

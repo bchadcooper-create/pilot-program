@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.75.4 / 20261201_03
+ * Version/build: fcf-v5.76.0 / 20261201_04
  */
 
-const FCF_VERSION = 'fcf-v5.75.4';
-const FCF_BUILD   = '20261201_03';
+const FCF_VERSION = 'fcf-v5.76.0';
+const FCF_BUILD   = '20261201_04';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -2934,6 +2934,7 @@ document.addEventListener('visibilitychange', () => {
 });
 function switchTab(tab) {
   haptic('light');
+  scheduleWidgetPush(); // build 11: widgets follow the latest state
   const prevTab = ST.tab;
   if (tab === 'preflight' && prevTab !== 'preflight') collapsePreflight();
   if (ST.tab === 'fuelplan' && tab !== 'fuelplan') { ST.fuelPlanDraftSynced = false; ST.manualTargetsOpen = false; ST.manualTargetsWarning = null; }
@@ -3230,11 +3231,15 @@ function openPendingFollow() {
 // (the sample week for free members) once signed in. Used once.
 const PENDING_OPEN_KEY = 'fcf_pending_open';
 (function capturePendingOpen() {
-  try { const o = new URLSearchParams(location.search).get('open'); if (o === 'planner') localStorage.setItem(PENDING_OPEN_KEY, o); } catch (e) {}
+  try { const o = new URLSearchParams(location.search).get('open'); if (o && /^[a-z0-9_-]{1,32}$/.test(o)) localStorage.setItem(PENDING_OPEN_KEY, o); } catch (e) {}
 })();
 function openPendingTab() {
   let o = null; try { o = localStorage.getItem(PENDING_OPEN_KEY); localStorage.removeItem(PENDING_OPEN_KEY); } catch (e) {}
-  if (o === 'planner' && ST.user) { ST.plannerFrom = 'more'; switchTab('planner'); }
+  if (!o || !ST.user) return;
+  if (o === 'planner') { ST.plannerFrom = 'more'; switchTab('planner'); return; }
+  // Build 11: widgets, Siri and /go/<tab> links land on other tabs too.
+  let extra = {}; try { const q = new URLSearchParams(location.search); q.forEach((v, k) => { extra[k] = v; }); } catch (e) {}
+  openNativeTab(o, extra);
 }
 // The choices offered. The key is what is stored; keep keys stable.
 // Crew position (Chad, Nov 28 2026: "flight attendants and other crew do
@@ -4403,7 +4408,21 @@ function crewInviteUrl() {
   const cs = (ST.crew.profile && ST.crew.profile.callsign) || '';
   return INVITE_BASE + '?u=' + encodeURIComponent(ST.user.id) + '&n=' + encodeURIComponent(cs);
 }
-function crewInvite() { shareCrewLink(crewInviteUrl()); }
+function crewInvite() {
+  if (!nativeCap('invite')) { shareCrewLink(crewInviteUrl()); return; }
+  // Build 11 (Chad, Dec 1 2026: make it easy to pass on without handing over
+  // the whole address book). The iPhone shows its own contact picker, hands
+  // back the one person tapped, and opens a prefilled text.
+  const root = document.getElementById('modalRoot');
+  if (!root) { inviteByText(crewInviteUrl()); return; }
+  const cs = (ST.crew.profile && ST.crew.profile.callsign) || '';
+  root.innerHTML = '<div class="modal-bg" onclick="if(event.target===this)closeModal()"><div class="modal-sheet" style="text-align:center"><div class="modal-handle"></div>' +
+    '<div class="modal-title">Invite a crew member</div>' +
+    '<div class="modal-body" style="margin-bottom:14px">They get a text with your link and your call sign' + (cs ? ' (' + crewEsc(cs) + ')' : '') + '. You pick one contact; the app never sees the rest.</div>' +
+    '<button class="btn btn-gold" onclick="closeModal();inviteByText(crewInviteUrl(), \'I use Flight Crew Fitness for workouts and meals on trips. Follow me on it' + (cs ? ', call sign ' + crewEsc(cs).replace(/'/g, '') : '') + '.\')">💬 Text a crew member</button>' +
+    '<button class="btn btn-outline mt8" onclick="closeModal();shareCrewLink(crewInviteUrl())">📡 AirDrop or share another way</button>' +
+    '<button class="btn-ghost mt8" onclick="closeModal()">Cancel</button></div></div>';
+}
 function crewPersonRow(r) {
   const f = ST.crew.followingSet && ST.crew.followingSet.has(r.user_id);
   const pend = ST.crew.pendingSet && ST.crew.pendingSet.has(r.user_id);
@@ -5667,6 +5686,7 @@ async function bootAppInner() {
   ST.muscleGroup = getRecommendedNext();
   renderRoot();
   _bootRenderDone = true;
+  scheduleWidgetPush();
   loadCrewProfile().catch(() => {});
 
   // Apply a notification-tap tab request that arrived before boot/auth was
@@ -6045,8 +6065,11 @@ function shareApp() {
     '<div class="modal-handle"></div>' +
     '<div class="modal-title">Share with your crew</div>' +
     '<div class="modal-body" style="margin-bottom:14px">No signal needed. AirDrop goes phone to phone, and the code scans offline.</div>' +
+    (nativeCap('invite')
+      ? '<button class="btn btn-gold" onclick="closeModal();inviteByText(\'https://flightcrew.fit/?ref=invite\')">💬 Text a crew member</button>'
+      : '') +
     (canShareSheet
-      ? '<button class="btn btn-gold" onclick="haptic(\'light\');openNativeShare()">📡 AirDrop or Share</button>'
+      ? '<button class="btn ' + (nativeCap('invite') ? 'btn-outline mt8' : 'btn-gold') + '" onclick="haptic(\'light\');openNativeShare()">📡 AirDrop or Share</button>'
       : '') +
     '<div style="background:#fff;border-radius:12px;padding:12px;width:220px;height:220px;margin:16px auto 10px" ' +
       'role="img" aria-label="QR code for the Flight Crew Fitness app">' + SHARE_QR_SVG + '</div>' +
@@ -8585,7 +8608,7 @@ function refreshHealthKitNow(btn) {
     const onData = () => finish(true);
     window.addEventListener('fcf:healthkit', onData);
     setTimeout(() => finish(!!ST.healthkit), 8000);
-    try { FCFBridge.syncHealthKit(); } catch (e) { finish(false); }
+    try { window.webkit.messageHandlers.healthkit.postMessage({ action: 'sync', forceDevices: true }); requestHealthBody(true); } catch (e) { finish(false); }
   }).then(ok => { if (ok && ST.tab !== 'today') setTimeout(renderPage, 1900); return ok; }), 'Apple Health updated');
 }
 function syncOuraNow(btn) {
@@ -9030,6 +9053,313 @@ async function registerPushToken(token) {
 }
 
 // Schedule all enabled notifications via the native bridge.
+
+// ═══════════════════════════════════════════════════════════════════════════
+// iOS BUILD 11 (Dec 1 2026): Health writes and body readings, Live Activity,
+// widgets, camera scanner, crew invite by text, StoreKit sheets, shared
+// photo pickup, deep links from widgets and Siri, server push preferences.
+// Every piece checks a capability flag first, so the website and build 10
+// keep working exactly as before.
+// ═══════════════════════════════════════════════════════════════════════════
+function nativeCap(name) { try { return !!(typeof FCFBridge !== 'undefined' && FCFBridge.isNative && FCFBridge.capabilities && FCFBridge.capabilities[name]); } catch (e) { return false; } }
+function nativePost(handler, body) { try { window.webkit.messageHandlers[handler].postMessage(body || {}); return true; } catch (e) { return false; } }
+
+// ── Deep links: flightcrewfit://open?tab=... (widgets, Siri, share extension)
+window.addEventListener('fcf:openTab', (e) => {
+  const d = e.detail || {};
+  const tab = String(d.open || d.tab || '');
+  if (!ST.user) { try { localStorage.setItem(PENDING_OPEN_KEY, tab); } catch (err) {} return; }
+  openNativeTab(tab, d);
+});
+function openNativeTab(tab, d) {
+  d = d || {};
+  if (tab === 'planner') { ST.plannerFrom = 'more'; switchTab('planner'); return; }
+  if (tab === 'water') {
+    switchTab('today');
+    if (d.log === '1') {
+      // Siri "log water": one glass unless an amount was said.
+      let liters = 0.25;
+      const amt = parseFloat(d.amount);
+      if (isFinite(amt) && amt > 0) liters = d.unit === 'ml' ? amt / 1000 : d.unit === 'oz' ? amt / 33.814 : amt * 0.25;
+      applyWaterChange((ST.waterIn || 0) + liters);
+      showBigToast('Logged ' + waterStr(liters) + ' of water.', 'success');
+      renderPage();
+    } else { setTimeout(() => { try { openWaterGoalSheet(); } catch (e) {} }, 300); }
+    return;
+  }
+  if (tab === 'logmeal') { switchTab('fuel'); setTimeout(() => { try { if (!ST.mealBuilder) openMealBuilder(); } catch (e) {} }, 300); return; }
+  if (tab === 'flight') { switchTab('flight'); return; }
+  if (tab === 'crew') { switchTab('crew'); return; }
+  if (tab) { try { switchTab(tab); } catch (e) { switchTab('today'); } }
+}
+
+// ── Shared photo from the Photos share sheet (FCFShare extension)
+window.addEventListener('fcf:sharedMeal', async (e) => {
+  const dataUrl = e.detail && e.detail.dataUrl;
+  if (!dataUrl || !ST.user) return;
+  nativePost('widgets', { action: 'sharedMealDone' });
+  switchTab('fuel');
+  if (!ST.mealBuilder) {
+    ST.mealBuilder = { mealType: autoMealTypeForTime(new Date()), items: [], frequentFoods: null, editingId: null, editingLoggedAt: null };
+    getFrequentFoodsForMealBuilder().then(foods => { if (ST.mealBuilder) { ST.mealBuilder.frequentFoods = foods; renderMealBuilder(); } });
+  }
+  ST.foodPhotoAnalyzing = true;
+  renderMealBuilder();
+  try {
+    window._foodRecPendingImageUrl = dataUrl;
+    const result = await callFoodRecognitionEdge({ action: 'photo', image: dataUrl.split(',')[1], mediaType: 'image/jpeg' });
+    ST.foodPhotoAnalyzing = false;
+    handleFoodRecognitionResult(result);
+  } catch (err) {
+    ST.foodPhotoAnalyzing = false;
+    renderMealBuilder();
+  }
+});
+
+// ── Apple Health: write what is logged here
+const HEALTH_WRITE_KEY = 'fcf_health_write';
+const HEALTH_WRITE_KINDS = [['workout', 'Workouts', 'Each session you log, with its length and calories.'], ['nutrition', 'Meals', 'Calories, protein, carbs and fat for every meal logged in Fuel.'], ['water', 'Water', 'Each glass you log.'], ['bodyMass', 'Weight', 'Weigh-ins from Biometrics.'], ['mindful', 'NSDR sessions', 'Counted as Mindful Minutes.']];
+function healthWritePrefs() { try { return JSON.parse(localStorage.getItem(HEALTH_WRITE_KEY) || '{}') || {}; } catch (e) { return {}; } }
+function healthWriteOn(kind) { return nativeCap('healthWrite') && !!healthWritePrefs()[kind]; }
+function toggleHealthWrite(kind, on) {
+  const p = healthWritePrefs(); p[kind] = !!on;
+  try { localStorage.setItem(HEALTH_WRITE_KEY, JSON.stringify(p)); } catch (e) {}
+  haptic('light');
+  if (on) nativePost('healthkit', { action: 'writeAuth', kinds: [kind] });
+  renderPage();
+}
+function healthWrite(kind, body) {
+  if (!healthWriteOn(kind)) return;
+  nativePost('healthkit', Object.assign({ action: 'write', kind, ref: kind + ':' + Date.now() }, body));
+}
+window.addEventListener('fcf:healthWrite', (e) => {
+  const d = e.detail || {};
+  if (d.action === 'writeStatus' && d.status) ST.healthWriteStatus = d.status;
+  if (d.action === 'writeAuth') { ST.healthWriteStatus = Object.assign({}, ST.healthWriteStatus || {}, d.status || {}); nativePost('healthkit', { action: 'writeStatus' }); }
+  if (d.action === 'write' && d.success === false && d.code === 'not_authorized') {
+    // The member said yes here but no in the Health sheet: turn the toggle back off.
+    const p = healthWritePrefs(); if (d.kind) { p[d.kind] = false; try { localStorage.setItem(HEALTH_WRITE_KEY, JSON.stringify(p)); } catch (err) {} }
+  }
+});
+// Water: Health gets the difference since the last write, never the total.
+function healthWriteWaterDelta(newTotalL) {
+  if (!healthWriteOn('water')) return;
+  const day = localDateStr(new Date());
+  let last = { day: '', total: 0 };
+  try { last = JSON.parse(localStorage.getItem('fcf_health_water_last') || '{}') || last; } catch (e) {}
+  const prev = last.day === day ? (last.total || 0) : 0;
+  const delta = Math.round((newTotalL - prev) * 1000) / 1000;
+  if (delta > 0.01) healthWrite('water', { liters: delta, atMs: Date.now() });
+  try { localStorage.setItem('fcf_health_water_last', JSON.stringify({ day, total: Math.max(prev, newTotalL) })); } catch (e) {}
+}
+
+// ── Apple Health: body readings (weight, BP, glucose, waist, VO2 max, nutrition)
+let _healthBodyAskedAt = 0;
+function requestHealthBody(force) {
+  if (!nativeCap('healthBody') || !ST.healthkit || !ST.healthkit.granted) return;
+  if (!force && Date.now() - _healthBodyAskedAt < 10 * 60000) return;
+  _healthBodyAskedAt = Date.now();
+  nativePost('healthkit', { action: 'syncBody', days: 30 });
+}
+window.addEventListener('fcf:healthBody', (e) => {
+  ST.healthBody = e.detail || null;
+  if (ST.tab === 'devices' || ST.tab === 'biometrics' || ST.tab === 'medical') requestNativeRepaint();
+});
+window.addEventListener('fcf:healthkit', () => { requestHealthBody(false); });
+// Observers: Health changed while we were not looking. One refresh, throttled natively to 60 s.
+window.addEventListener('fcf:healthChanged', () => {
+  if (document.visibilityState !== 'visible') return;
+  try { if (typeof FCFBridge !== 'undefined' && FCFBridge.syncHealthKit) FCFBridge.syncHealthKit(); } catch (e) {}
+});
+function healthBodyCardHtml() {
+  const b = ST.healthBody; if (!b || !b.success) return '';
+  const rows = [];
+  const d = ms => ms ? new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';
+  if (b.bodyMassLb) rows.push(['Weight', wtStr(b.bodyMassLb) + (b.bodyMassSource ? ' · ' + sanitizeUserText(b.bodyMassSource) : ''), d(b.bodyMassDate)]);
+  if (b.bodyFatPct) rows.push(['Body fat', b.bodyFatPct.toFixed(1) + '%', '']);
+  if (b.waistIn) rows.push(['Waist', b.waistIn.toFixed(1) + ' in', '']);
+  if (b.bpSystolic && b.bpDiastolic) rows.push(['Blood pressure', b.bpSystolic + '/' + b.bpDiastolic + (b.bpSource ? ' · ' + sanitizeUserText(b.bpSource) : ''), d(b.bpDate)]);
+  if (b.glucoseMgDl) rows.push(['Glucose', Math.round(b.glucoseMgDl) + ' mg/dL', '']);
+  if (b.vo2Max) rows.push(['VO2 max', b.vo2Max.toFixed(1), '']);
+  if (b.dietaryTodayKcal) rows.push(['Food logged elsewhere today', Math.round(b.dietaryTodayKcal) + ' kcal' + (b.dietaryTodayProtein ? ' · ' + Math.round(b.dietaryTodayProtein) + ' g protein' : '') + (b.dietarySources && b.dietarySources.length ? ' · ' + b.dietarySources.map(sanitizeUserText).join(', ') : ''), '']);
+  if (!rows.length) return '';
+  return '<div style="font-size:0.6875rem;color:var(--muted);margin:12px 0 6px;letter-spacing:.05em">FROM APPLE HEALTH</div>' +
+    rows.map(r => '<div class="fb" style="padding:6px 0;border-bottom:1px solid var(--border);font-size:0.75rem"><span>' + r[0] + '</span><span style="text-align:right;color:var(--text)">' + r[1] + (r[2] ? '<span style="color:var(--muted)"> · ' + r[2] + '</span>' : '') + '</span></div>').join('') +
+    (b.bodyMassLb || b.bpSystolic ? '<button class="btn-ghost mt8" style="font-size:0.75rem" onclick="switchTab(\'biometrics\')">Use these in Biometrics →</button>' : '');
+}
+function healthWriteCardHtml() {
+  if (!nativeCap('healthWrite')) return '';
+  const p = healthWritePrefs();
+  return '<div style="font-size:0.6875rem;color:var(--muted);margin:14px 0 6px;letter-spacing:.05em">WRITE TO APPLE HEALTH</div>' +
+    '<div style="font-size:0.75rem;color:var(--muted);line-height:1.6;margin-bottom:6px">What you log here can count in Apple Health too. Off until you turn it on.</div>' +
+    HEALTH_WRITE_KINDS.map(([k, label, help]) => '<label class="fb" style="padding:8px 0;border-bottom:1px solid var(--border);cursor:pointer"><div><div style="font-size:0.8125rem">' + label + '</div><div style="font-size:0.6875rem;color:var(--muted)">' + help + '</div></div><input type="checkbox" ' + (p[k] ? 'checked' : '') + ' onchange="toggleHealthWrite(\'' + k + '\', this.checked)" style="width:20px;height:20px;accent-color:var(--gold)"></label>').join('');
+}
+// Biometrics: fill empty boxes from Health (the member can still type over them).
+function prefillBioFromHealth() {
+  const b = ST.healthBody; if (!b || !b.success) return;
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const set = (id, v) => { const el = document.getElementById(id); if (el && !el.value && v) { el.value = v; el.style.borderColor = 'var(--gold)'; el.title = 'From Apple Health'; } };
+  if (b.bodyMassLb && b.bodyMassDate >= today.getTime()) set('inp_wt', unitWt() === 'kg' ? (b.bodyMassLb * 0.45359237).toFixed(1) : b.bodyMassLb.toFixed(1));
+  if (b.bpSystolic && b.bpDate >= today.getTime()) { set('inp_sys', b.bpSystolic); set('inp_dia', b.bpDiastolic); }
+}
+
+// ── Live Activity (rest timer and workout in progress)
+function liveActivity(action, extra) {
+  if (!nativeCap('liveActivity')) return;
+  const wk = ST.workout; if (!wk && action !== 'end') return;
+  const all = wk ? [...wk.taxi, ...wk.takeoff, ...wk.enroute, ...wk.landing] : [];
+  const exId = extra && extra.exId;
+  const ex = all.find(x => x.id === exId) || all.find(x => ST.sets[x.id] && ST.sets[x.id].some(s => s.reps || s.weight || s.seconds)) || all[0];
+  const sets = ex ? (ST.sets[ex.id] || []) : [];
+  const done = sets.filter(s => s.reps || s.weight || s.seconds || s.distance).length;
+  const last = sets.filter(s => s.reps || s.weight).slice(-1)[0];
+  const body = {
+    action,
+    workoutTitle: String(ST.muscleGroup || 'Workout'),
+    startedAtMs: ST.workoutStartedAt || Date.now(),
+    mode: extra && extra.mode || 'workout',
+    restEndsAtMs: extra && extra.restEndsAtMs || null,
+    exercise: ex ? ex.name : 'Workout',
+    setLine: last ? ('Last set: ' + (last.weight ? last.weight + ' ' + unitWt() + ' × ' : '') + (last.reps || '') + (last.reps ? ' reps' : '')) : (ex && ex.sets ? ex.sets + ' sets planned' : ''),
+    setsDone: done,
+    setsTotal: ex ? Math.max(ex.sets || 0, sets.length) : 0,
+  };
+  nativePost('liveActivity', body);
+}
+
+// ── Widgets: next meal, today's session, water
+let _widgetsLastJson = '';
+function pushWidgetData() {
+  if (!nativeCap('widgets') || !ST.user) return;
+  const data = {};
+  // Next meal from the plan for today.
+  try {
+    const todayStr = localDateStr(new Date());
+    const day = ST.mealPlan && (ST.mealPlan.days || []).find(d => d.date === todayStr);
+    const now = new Date(); const hhmm = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+    const slot = day && (day.slots || []).filter(s => s.meal && s.meal.source !== 'skip' && !s.logged).find(s => (s.time || '00:00') >= hhmm) || (day && (day.slots || []).filter(s => s.meal && !s.logged).slice(-1)[0]);
+    if (slot && slot.meal) {
+      const t = (slot.time || '').split(':'); const h = parseInt(t[0]); const m = t[1] || '00';
+      data.nextMealTime = isFinite(h) ? ((h % 12) || 12) + ':' + m + (h < 12 ? ' AM' : ' PM') : null;
+      data.nextMealName = slot.meal.name; data.nextMealWhere = slot.where || null;
+      data.nextMealSource = (PLANNER_SOURCE_LABEL[slot.meal.source] || '').split(' · ')[0] || null;
+    } else { data.nextMealTime = null; data.nextMealName = null; data.nextMealWhere = null; data.nextMealSource = null; }
+  } catch (e) {}
+  // Today's session.
+  try {
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const doneToday = (ST.sessionCache || []).some(s => (s.date || '').slice(0, 10) === todayStr);
+    if (ST.workout) {
+      data.sessionTitle = String(ST.muscleGroup || 'Session');
+      data.sessionDetail = (ST.flightHrs ? ST.flightHrs + ' h · ' : '') + (ST.env ? String(ST.env).replace(/_/g, ' ') : '');
+    } else { data.sessionTitle = doneToday ? 'Session logged' : 'Plan today\'s session'; data.sessionDetail = doneToday ? '' : 'Pick a muscle group in Flight'; }
+    data.sessionDone = doneToday;
+  } catch (e) {}
+  // Water.
+  try {
+    const goal = ST.trackHydration ? hydroTarget() : null;
+    data.waterGoalL = goal; data.waterLeftL = goal ? Math.max(0, Math.round((goal - (ST.waterIn || 0)) * 100) / 100) : null; data.waterUnit = unitWater();
+  } catch (e) {}
+  try { data.stepsToday = ST.healthkit && ST.healthkit.stepsToday || null; } catch (e) {}
+  const j = JSON.stringify(data);
+  if (j === _widgetsLastJson) return;
+  _widgetsLastJson = j;
+  nativePost('widgets', data);
+}
+let _widgetsTimer = null;
+function scheduleWidgetPush() { if (!nativeCap('widgets')) return; clearTimeout(_widgetsTimer); _widgetsTimer = setTimeout(pushWidgetData, 1500); }
+
+// ── Camera scanner (VisionKit): barcode, or a nutrition label as text
+window.addEventListener('fcf:scan', (e) => {
+  const d = e.detail || {};
+  if (!d.success) { if (d.code && d.code !== 'cancelled') showBigToast('The scanner is not available on this iPhone. Use the in-app barcode scanner instead.', 'warn'); return; }
+  if (d.mode === 'barcode' && d.barcode) { if (!ST.mealBuilder) openMealBuilder(); handleFoodBarcodeDecoded(String(d.barcode).replace(/\D/g, '').slice(0, 20)); return; }
+  if (d.mode === 'text' && d.text) { if (!ST.mealBuilder) openMealBuilder(); applyLabelText(d.text); }
+});
+// Pull calories and macros out of a Nutrition Facts panel. Serving-level
+// numbers only; the member checks them before saving.
+function applyLabelText(text) {
+  const t = String(text).replace(/\s+/g, ' ');
+  const num = re => { const m = t.match(re); return m ? parseFloat(m[1]) : ''; };
+  const cal = num(/calories\s*:?\s*(\d{2,4})/i);
+  const protein = num(/protein\s*:?\s*(\d+(?:\.\d+)?)\s*g/i);
+  const carbs = num(/total\s*carb(?:ohydrate)?s?\s*:?\s*(\d+(?:\.\d+)?)\s*g/i);
+  const fat = num(/total\s*fat\s*:?\s*(\d+(?:\.\d+)?)\s*g/i);
+  showManualFoodEntry();
+  setTimeout(() => {
+    const set = (id, v) => { const el = document.getElementById(id); if (el && v !== '') el.value = v; };
+    set('manualCal', cal); set('manualProtein', protein); set('manualCarbs', carbs); set('manualFat', fat);
+    const name = document.getElementById('manualFoodName'); if (name && !name.value) name.value = 'Scanned label';
+    showBigToast(cal ? 'Read the label. Check the numbers, name it, then add.' : 'Could not find calories on that label. Fill it in by hand.', cal ? 'success' : 'warn');
+  }, 50);
+}
+function scanNutritionLabel() { if (!nativeCap('scanner')) return; haptic('light'); nativePost('scanner', { mode: 'text' }); }
+
+// ── Invite a crew member by text (contact picker, no Contacts permission)
+function inviteByText(url, text) {
+  if (!nativeCap('invite')) { shareCrewLink(url); return; }
+  haptic('light');
+  awardLiveBadge('recruiter').catch(() => {});
+  nativePost('invite', { url, text: text || 'I use Flight Crew Fitness for workouts and meals on trips. Thought you would like it.' });
+}
+window.addEventListener('fcf:invite', (e) => {
+  const d = e.detail || {};
+  if (d.success && d.status === 'sent') showBigToast('Invite sent.', 'success');
+  else if (!d.success && d.code === 'no_number') showBigToast('That contact has no phone number.', 'warn');
+});
+
+// ── StoreKit sheets
+function storeKitExtra(action) { if (!nativeCap('storeKitExtras')) return; haptic('light'); nativePost('storeKit', { action }); }
+window.addEventListener('fcf:storeKitExtra', (e) => {
+  const d = e.detail || {};
+  if (d.action === 'refund' && d.success) showBigToast(d.status === 'submitted' ? 'Refund request sent to Apple. They decide and will email you.' : 'No refund requested.', 'info');
+  if (d.action === 'redeemCode' && d.success) setTimeout(() => { try { if (typeof FCFBridge !== 'undefined' && FCFBridge.reconcileEntitlements) FCFBridge.reconcileEntitlements(); } catch (err) {} }, 1500);
+  if (d.success === false && d.code === 'no_transaction') showBigToast('No App Store purchase found on this Apple ID.', 'warn');
+});
+function storeKitExtrasHtml() {
+  if (!nativeCap('storeKitExtras')) return '';
+  const pro = isPro() && ST.subscription && ST.subscription.platform !== 'promo' && ST.subscription.platform !== 'stripe';
+  return '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px">' +
+    (pro ? '<button class="btn btn-outline" style="font-size:0.75rem" onclick="storeKitExtra(\'manageSubscriptions\')">Manage subscription</button>' : '') +
+    '<button class="btn btn-outline" style="font-size:0.75rem" onclick="storeKitExtra(\'redeemCode\')">Redeem a code</button>' +
+    (pro ? '<button class="btn-ghost" style="font-size:0.6875rem;grid-column:1 / -1" onclick="storeKitExtra(\'refund\')">Request a refund from Apple</button>' : '') +
+    '</div>';
+}
+
+// ── Server push preferences (kudos, comments, planner ready) + test
+const PUSH_EDGE_FN = 'https://dnxkydxbyihgsictbzjz.supabase.co/functions/v1/fcf-push';
+async function loadPushPrefs() {
+  if (!ST.user || ST.pushPrefs) return;
+  try { const { data } = await withTimeout(SB.from('push_prefs').select('crew,planner').eq('user_id', ST.user.id).maybeSingle(), 6000); ST.pushPrefs = data || { crew: true, planner: true }; } catch (e) { ST.pushPrefs = { crew: true, planner: true }; }
+}
+async function setPushPref(key, on) {
+  haptic('light');
+  ST.pushPrefs = Object.assign({ crew: true, planner: true }, ST.pushPrefs || {}, { [key]: !!on });
+  try { await SB.from('push_prefs').upsert({ user_id: ST.user.id, crew: ST.pushPrefs.crew, planner: ST.pushPrefs.planner, updated_at: new Date().toISOString() }); } catch (e) { showToast('Could not save that. Try again.'); }
+}
+async function sendTestPush(btn) {
+  if (btn) { btn.disabled = true; btn.textContent = 'Sending…'; }
+  try {
+    const { data: { session } } = await SB.auth.getSession();
+    const res = await fetch(PUSH_EDGE_FN, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + session.access_token }, body: JSON.stringify({ action: 'test' }) });
+    const d = await res.json();
+    if (d.ok) showBigToast('Sent. It should arrive in a few seconds.', 'success');
+    else showBigToast(d.message || (d.error === 'apns_not_configured' ? 'The server is not set up for push yet.' : 'Could not send a test.'), 'warn');
+  } catch (e) { showBigToast('Could not reach the server.', 'warn'); }
+  if (btn) { btn.disabled = false; btn.textContent = 'Send a test notification'; }
+}
+function pushPrefsCardHtml() {
+  if (!(typeof FCFBridge !== 'undefined' && FCFBridge.isNative)) return '';
+  const p = Object.assign({ crew: true, planner: true }, ST.pushPrefs || {});
+  loadPushPrefs().then(() => {}, () => {});
+  const row = (key, label, help) => '<label class="fb" style="padding:8px 0;border-bottom:1px solid var(--border);cursor:pointer"><div><div style="font-size:0.8125rem">' + label + '</div><div style="font-size:0.6875rem;color:var(--muted)">' + help + '</div></div><input type="checkbox" ' + (p[key] ? 'checked' : '') + ' onchange="setPushPref(\'' + key + '\', this.checked)" style="width:20px;height:20px;accent-color:var(--gold)"></label>';
+  return '<div class="card mb12"><div class="section-label" style="margin-top:0">NOTIFICATIONS FROM THE SERVER</div>' +
+    '<div style="font-size:0.75rem;color:var(--muted);line-height:1.6;margin-bottom:6px">Reminders are set on this iPhone. These few come from the server when something happens while the app is closed.</div>' +
+    row('crew', 'Crew kudos and comments', 'When someone reacts to a workout you shared.') +
+    row('planner', 'Meal plan ready', 'When a week you asked for has finished building.') +
+    '<button class="btn-ghost mt8" style="font-size:0.75rem" onclick="sendTestPush(this)">Send a test notification</button></div>';
+}
+
 // Called after login, after calendar sync, and after prefs change.
 async function scheduleNotifications(justTrainedNow) {
   if (typeof FCFBridge === 'undefined' || !FCFBridge.isNative) return;
@@ -12559,6 +12889,8 @@ function engageWorkout() {
   ST.workoutFirstLoggedAt = null;
   persistWorkoutState();
   switchTab('flight');
+  liveActivity('start'); // build 11: Lock Screen / Dynamic Island
+  scheduleWidgetPush();
 }
 
 // ─── PROGRESSIVE OVERLOAD HELPERS ────────────────────────────────────────────
@@ -14466,6 +14798,7 @@ function startRestTimer(exId, seconds) {
   renderFlight(document.getElementById('mainPage'));
   ST.restTimer.interval = setInterval(() => tickRestTimer(exId), 1000);
   scheduleTimerAlert('rest', seconds, 'Rest complete', 'Time for your next set.');
+  liveActivity('update', { exId, mode: 'rest', restEndsAtMs: ST.restTimer.endTs });
 }
 function tickRestTimer(exId) {
   if (!ST.restTimer.active || ST.restTimer.exId !== exId) return;
@@ -14483,6 +14816,7 @@ function tickRestTimer(exId) {
     timerFinishedAlert('rest', ST.restTimer.endTs);
     showToast('⏱ Rest complete. Next set.');
     renderFlight(document.getElementById('mainPage'));
+    liveActivity('update', { exId, mode: 'workout' });
   }
 }
 function addLiveSet(exId) {
@@ -14522,9 +14856,11 @@ function removeLiveSet(exId) {
 function stopRestTimer() {
   if (ST.restTimer.interval) clearInterval(ST.restTimer.interval);
   cancelTimerAlert('rest');
+  const exId = ST.restTimer.exId;
   ST.restTimer.active = false;
   persistTimerState();
   renderFlight(document.getElementById('mainPage'));
+  liveActivity('update', { exId, mode: 'workout' });
 }
 
 // ─── STOPWATCH (auto-fills timed exercise seconds) ───────────────────────────
@@ -15079,6 +15415,7 @@ function stopNSDR(exId) {
   persistWorkoutState();
   showToast('NSDR session recorded: '+formatStopwatch(total));
   renderFlight(document.getElementById('mainPage'));
+  if (total >= 60) healthWrite('mindful', { startMs: Date.now() - total * 1000, endMs: Date.now() });
 }
 
 // ─── AUDIO CHIME (Web Audio API — no file needed) ────────────────────────────
@@ -15726,9 +16063,18 @@ async function setTheChocks() {
     if (error) throw error;
     showToast('✅ Chocks set. Data synced.');
     savedToServer = true;
+    // Build 11: Apple Health gets the session if the member turned that on.
+    try {
+      const endMs = Date.now(); const startMs = endMs - Math.max(1, durationMinutes) * 60000;
+      const act = /run/i.test(ST.muscleGroup) ? 'running' : /walk/i.test(ST.muscleGroup) ? 'walking' : /cardio/i.test(ST.muscleGroup) ? 'cardio' : /stretch|longevity/i.test(ST.muscleGroup) ? 'flexibility' : 'strength';
+      const eff = computeSessionEffort(wk, ST.sets, ST.lastWeight);
+      healthWrite('workout', { startMs, endMs, activity: act, kcal: eff && eff.calories ? Math.round(eff.calories) : null, distanceMeters: savedRoute && savedRoute.miles ? Math.round(savedRoute.miles * 1609.344) : null, title: String(ST.muscleGroup || 'Workout') });
+    } catch (e) {}
     maybeAskForRating().catch(() => {});
     crewPostSession(session, savedKey).then(row => { if (row && savedRoute && savedRoute.share) return crewShareRoute(savedKey, savedRoute.pts); }).catch(() => {});
     cancelWorkoutReminderNative(); // suppress 3-day reminder — user just trained
+    liveActivity('end');
+    scheduleWidgetPush();
   } catch(e) {
     showToast('⚠️ Saved locally. Will sync when online.');
     localStorage.setItem('fcf_session_' + Date.now(), JSON.stringify(session));
@@ -16187,6 +16533,7 @@ async function renderTrends(p) {
   if (html === _lastTrendsHtml && p.querySelector('#trendsShown')) return;
   _lastTrendsHtml = html;
   p.innerHTML = html.replace('@@FCF_PHOTOS@@', () => buildPhotoTimelineHTML());
+  try { prefillBioFromHealth(); requestHealthBody(false); } catch (e) {}
   scrollCalendarToToday();
   scrollMedStripToToday();
   setTimeout(() => loadAndDrawCharts(), 50);
@@ -16242,11 +16589,13 @@ async function saveBio() {
         const { error } = await SB.from('weight_log').update(merged).eq('id', existing[0].id);
         if (error) throw error;
         showBigToast("Today's record updated.",'ok');
+        if (wt) healthWrite('bodyMass', { lb: wt, atMs: Date.now() });
       } else {
         const row = { user_id: ST.user.id, weight_lb:wt, waist_in:waist, systolic_bp:sys, diastolic_bp:dia, fasting_glucose:gluc, logged_at: new Date().toISOString() };
         const { error } = await SB.from('weight_log').insert([row]);
         if (error) throw error;
         showBigToast('Biometrics logged.','ok');
+        if (wt) healthWrite('bodyMass', { lb: wt, atMs: Date.now() });
       }
     } else {
       const local = JSON.parse(localStorage.getItem('fcf_bio')||'[]');
@@ -19163,6 +19512,7 @@ function renderMore(p) {
     // link that doesn't exist (also false) are both wrong — support is the
     // only honest option today.
     parts.push('<div style="font-size:0.6875rem;color:var(--muted);margin-top:8px">'+proStatusCopy(ST.subscription, inIOSApp()).manage+'</div>');
+    parts.push(storeKitExtrasHtml());
   } else {
     const rows = [
       ['Workout logging',             '✓',       '✓'],
@@ -19205,10 +19555,12 @@ function renderMore(p) {
     parts.push('<div style="font-size:0.625rem;color:var(--muted);text-align:center;margin-bottom:8px">Annual saves ~37%</div>');
     parts.push(proDisclosureHTML());
     parts.push('<button class="btn-ghost" style="display:block;width:100%;text-align:center" onclick="restoreProPurchases()">Restore purchases</button>');
+    parts.push(storeKitExtrasHtml());
   }
   parts.push('</div>');
   parts.push('</div>');
   } // end of the Subscription section
+  parts.push(pushPrefsCardHtml());
 
   // Promo/comp code card. Web only: empty inside the iOS app (see
   // promoCodeCardHTML for why). It stays outside the sections so the
@@ -19289,6 +19641,8 @@ function renderDevices(p) {
     }
 
     parts.push('<button class="btn btn-outline" onclick="refreshHealthKitNow(this)">↻ Refresh</button>');
+    parts.push(healthBodyCardHtml());
+    parts.push(healthWriteCardHtml());
 
     // If Oura is detected via HealthKit, note that direct Oura OAuth gives richer data
     if (ouraHK) {
@@ -19950,6 +20304,8 @@ async function saveMealLog(mealType, items, loggedAt) {
     const saved = data?.[0] || { ...row, id: 'local_'+Date.now() };
     ST.todaysMeals = ST.todaysMeals || [];
     ST.todaysMeals.push(saved);
+    try { const t = mealData.totals || {}; healthWrite('nutrition', { kcal: t.calories || 0, protein: t.protein || 0, carbs: t.carbs || 0, fat: t.fat || 0, atMs: new Date(row.logged_at).getTime(), name: (items[0] && items[0].description) || mealType }); } catch (e) {}
+    scheduleWidgetPush();
     return saved;
   } catch(e) {
     return null;
@@ -22059,6 +22415,7 @@ async function loadMealPlan(weekStart) {
     const hit = weekStart ? ready.find(r => r.week_start === weekStart) : ready[0];
     ST.mealPlan = hit ? hit.plan : null;
     ST.mealPlanWeek = hit ? hit.week_start : null;
+    scheduleWidgetPush();
     // A build still running (the member left the screen and came back):
     // pick the progress back up instead of showing an empty planner.
     const live = rows.find(r => r.status === 'building' && Date.now() - new Date(r.updated_at).getTime() < 3 * 60000);
@@ -22599,6 +22956,8 @@ function applyWaterChange(newTotal) {
   ST.waterInRaw = String(clamped);
   persistDailyInputs();
   setTimeout(crewCheckGoalShares, 800);
+  healthWriteWaterDelta(clamped);
+  scheduleWidgetPush();
 }
 
 const MEAL_TYPES = ['breakfast','lunch','dinner','snack'];
@@ -22748,6 +23107,7 @@ function renderMealBuilder() {
   parts.push('<button class="btn btn-outline" style="flex:1;min-width:0;padding-left:4px;padding-right:4px;margin-right:8px" onclick="analyzeFoodPhotoFromLibrary()">🖼 Library</button>');
   parts.push('<button class="btn btn-outline" style="flex:1;min-width:0;padding-left:4px;padding-right:4px" onclick="scanFoodBarcode()">🔢 Barcode</button>');
   parts.push('</div>');
+  if (nativeCap('scanner')) parts.push('<button class="btn-ghost mt8" style="font-size:0.75rem" onclick="scanNutritionLabel()">Scan a nutrition label instead</button>');
   parts.push('<button class="btn-ghost mt8" onclick="showManualFoodEntry()">Can\'t find it? Enter manually</button>');
   parts.push('<div id="manualFoodEntryRoot"></div>');
 
@@ -23468,6 +23828,8 @@ function logMealFromReview() {
 // itself never touches the photo quota or costs an API call.
 function scanFoodBarcode() {
   if (!ST.user) { showBigToast('Sign in to scan barcodes.', 'warn'); return; }
+  // Build 11: the iPhone's own scanner (VisionKit) reads faster and in worse light.
+  if (nativeCap('scanner')) { haptic('light'); nativePost('scanner', { mode: 'barcode' }); return; }
   if (typeof Html5Qrcode === 'undefined') { showBigToast('Barcode scanner failed to load. Check your connection and reload.', 'warn'); return; }
   const root = document.getElementById('modalRoot');
   if (!root) return;

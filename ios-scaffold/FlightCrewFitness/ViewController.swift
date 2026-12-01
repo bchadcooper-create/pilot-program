@@ -90,6 +90,10 @@ class ViewController: UIViewController {
         observePushTaps()
         observeAPNsToken()
         observeTransactionUpdates()
+        observeHealthChanges()
+        NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.appWillEnterForeground()
+        }
     }
 
     // MARK: - WebView Setup
@@ -169,6 +173,27 @@ class ViewController: UIViewController {
               routeRecorder:   !!(window.webkit?.messageHandlers?.location),
               // Build 9. Apple's "rate this app" popup (review "request").
               review:          !!(window.webkit?.messageHandlers?.review),
+              // Build 11 (Dec 1 2026).
+              // Write workouts, meals, water, weight and NSDR to Apple Health
+              // (healthkit "writeAuth" / "write" / "writeStatus", reply fcf:healthWrite).
+              healthWrite:     !!(window.webkit?.messageHandlers?.healthkit),
+              // Read weight, body fat, waist, glucose, VO2 max, blood pressure
+              // and today's nutrition from Health (healthkit "syncBody", reply fcf:healthBody).
+              healthBody:      !!(window.webkit?.messageHandlers?.healthkit),
+              // Health changes arrive on fcf:healthChanged without polling.
+              healthObservers: !!(window.webkit?.messageHandlers?.healthkit),
+              // Rest timer / workout on the Lock Screen and Dynamic Island.
+              liveActivity:    !!(window.webkit?.messageHandlers?.liveActivity),
+              // Home and Lock Screen widgets (next meal, session, water).
+              widgets:         !!(window.webkit?.messageHandlers?.widgets),
+              // Barcode and nutrition-label camera scanner (reply fcf:scan).
+              scanner:         !!(window.webkit?.messageHandlers?.scanner),
+              // Manage subscription, redeem offer code, request refund.
+              storeKitExtras:  !!(window.webkit?.messageHandlers?.storeKit),
+              // Invite one crew member: contact picker + iMessage, no Contacts permission.
+              invite:          !!(window.webkit?.messageHandlers?.invite),
+              // Shared-photo "Log a Meal" arrives on fcf:sharedMeal.
+              sharedMeal:      !!(window.webkit?.messageHandlers?.widgets),
             },
             getProducts:      () => send('storeKit',      { action: 'getProducts' }),
             purchase:         (o) => send('storeKit',      { action: 'purchase', productId: o.productId, appAccountToken: o.appAccountToken }),
@@ -201,6 +226,11 @@ class ViewController: UIViewController {
         contentController.add(weakDelegate, name: "location")
         // Build 9: asks iOS for its star-rating popup (iOS decides if it shows).
         contentController.add(weakDelegate, name: "review")
+        // Build 11: Live Activity, widget data, camera scanner, crew invite.
+        contentController.add(weakDelegate, name: "liveActivity")
+        contentController.add(weakDelegate, name: "widgets")
+        contentController.add(weakDelegate, name: "scanner")
+        contentController.add(weakDelegate, name: "invite")
         // Used only by the native offline page's Retry button (see
         // showOfflinePage) — not part of the FCFBridge surface the real
         // web app uses, so it's intentionally left out of bridgeJS above.
@@ -228,13 +258,40 @@ class ViewController: UIViewController {
         // A crew invite link that launched the app (SceneDelegate sets this
         // before this screen exists) opens the inviter's profile instead of
         // the plain start page.
-        if let link = ViewController.pendingLaunchLink, let url = ViewController.webURL(forUniversalLink: link) {
+        if let link = ViewController.pendingLaunchLink,
+           let url = ViewController.webURL(forUniversalLink: link) ?? ViewController.webURL(forScheme: link) {
             ViewController.pendingLaunchLink = nil
             loadURL(url)
             return
         }
         ViewController.pendingLaunchLink = nil
         loadURL(targetURL)
+    }
+
+    // Build 11: true once the page has finished a load, so a widget tap or
+    // a shared photo can be handed to the running page instead of reloading it.
+    private(set) var pageIsReady = false
+
+    // Build 11: Health changes (steps, weight, blood pressure, sleep)
+    // arrive from HKObserverQuery. Coalesced to one fcf:healthChanged
+    // per 60 s so the page refreshes once, not once per sample.
+    private var lastHealthChangedAt: Date?
+    func observeHealthChanges() {
+        NotificationCenter.default.addObserver(forName: .fcfHealthChanged, object: nil, queue: .main) { [weak self] note in
+            guard let self = self, self.pageIsReady else { return }
+            let now = Date()
+            if let last = self.lastHealthChangedAt, now.timeIntervalSince(last) < 60 { return }
+            self.lastHealthChangedAt = now
+            self.postToWeb("fcf:healthChanged", data: ["type": (note.userInfo?["type"] as? String) ?? ""])
+        }
+        HealthKitManager.shared.startObservers()
+    }
+
+    // Build 11: on every return to the foreground, look for a photo the
+    // share extension left and end any Live Activity whose workout the
+    // page no longer has (the page re-starts one if it is still running).
+    func appWillEnterForeground() {
+        checkSharedMeal()
     }
 
     // MARK: - Universal links (build 10, Nov 27 2026)
@@ -248,15 +305,73 @@ class ViewController: UIViewController {
     static var pendingLaunchLink: URL?
 
     static func webURL(forUniversalLink link: URL) -> URL? {
-        guard let host = link.host?.lowercased(), host == "flightcrew.fit" || host == "www.flightcrew.fit",
-              link.path.hasPrefix("/go/crew") else { return nil }
-        let u = URLComponents(url: link, resolvingAgainstBaseURL: false)?
-            .queryItems?.first(where: { $0.name == "u" })?.value?.lowercased() ?? ""
-        var items = [URLQueryItem(name: "ref", value: "invite")]
-        if UUID(uuidString: u) != nil { items.append(URLQueryItem(name: "follow", value: u)) }
+        guard let host = link.host?.lowercased(), host == "flightcrew.fit" || host == "www.flightcrew.fit" else { return nil }
+        let path = link.path.lowercased()
+        let query = URLComponents(url: link, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        let ref = query.first(where: { $0.name == "ref" })?.value
         var comps = URLComponents(string: "https://flightcrew.fit/")!
+        if path.hasPrefix("/go/crew") {
+            let u = query.first(where: { $0.name == "u" })?.value?.lowercased() ?? ""
+            var items = [URLQueryItem(name: "ref", value: ref ?? "invite")]
+            if UUID(uuidString: u) != nil { items.append(URLQueryItem(name: "follow", value: u)) }
+            comps.queryItems = items
+            return comps.url
+        }
+        // Build 11: the campaign's /planner/ page and any future /go/<tab>
+        // link open inside the app (the page handles ?open=<tab>).
+        if path.hasPrefix("/planner") {
+            comps.queryItems = [URLQueryItem(name: "open", value: "planner"), URLQueryItem(name: "ref", value: ref ?? "planner-link")]
+            return comps.url
+        }
+        if path.hasPrefix("/go/") {
+            let tab = String(path.dropFirst(4)).split(separator: "/").first.map(String.init) ?? ""
+            guard !tab.isEmpty, tab.range(of: "^[a-z0-9_-]{1,32}$", options: .regularExpression) != nil else { return nil }
+            var items = [URLQueryItem(name: "open", value: tab)]
+            if let ref = ref { items.append(URLQueryItem(name: "ref", value: ref)) }
+            comps.queryItems = items
+            return comps.url
+        }
+        return nil
+    }
+
+    // Build 11: flightcrewfit://open?tab=<tab> from widgets, Siri and the
+    // share extension. With the page loaded this switches tabs in place
+    // (fcf:openTab); before that it becomes the first page load.
+    static func webURL(forScheme url: URL) -> URL? {
+        guard url.scheme?.lowercased() == FCFShared.urlScheme else { return nil }
+        let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        let tab = query.first(where: { $0.name == "tab" })?.value ?? "today"
+        guard tab.range(of: "^[a-z0-9_-]{1,32}$", options: .regularExpression) != nil else { return nil }
+        var comps = URLComponents(string: "https://flightcrew.fit/")!
+        var items = [URLQueryItem(name: "open", value: tab), URLQueryItem(name: "ref", value: "ios-\(url.host ?? "scheme")")]
+        for q in query where q.name != "tab" && q.name.range(of: "^[a-z]{1,16}$", options: .regularExpression) != nil {
+            items.append(URLQueryItem(name: q.name, value: String((q.value ?? "").prefix(64))))
+        }
         comps.queryItems = items
         return comps.url
+    }
+
+    func openSchemeURL(_ url: URL) {
+        guard let target = ViewController.webURL(forScheme: url) else { return }
+        let q = URLComponents(url: target, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        var data: [String: Any] = [:]
+        for item in q { data[item.name] = item.value ?? "" }
+        if pageIsReady {
+            postToWeb("fcf:openTab", data: data)
+            if data["shared"] as? String == "1" { checkSharedMeal() }
+        } else {
+            loadURL(target)
+        }
+    }
+
+    // Build 11: a photo saved by the FCFShare extension. Read it, hand it
+    // to the page as a data URL (JPEG, long side 1600 px), and the page
+    // opens Log a Meal with it. The page replies widgets "sharedMealDone".
+    func checkSharedMeal() {
+        guard let defaults = FCFShared.defaults, defaults.object(forKey: FCFShared.sharedMealPendingKey) != nil,
+              let url = FCFShared.sharedMealImageURL, let data = try? Data(contentsOf: url), !data.isEmpty else { return }
+        guard pageIsReady else { return }
+        postToWeb("fcf:sharedMeal", data: ["dataUrl": "data:image/jpeg;base64," + data.base64EncodedString(), "bytes": data.count])
     }
 
     // App already running: open the invite in the page that is showing.
@@ -489,6 +604,32 @@ extension ViewController: WKScriptMessageHandler {
             if let scene = view.window?.windowScene {
                 SKStoreReviewController.requestReview(in: scene)
             }
+        case "liveActivity":
+            postToWeb("fcf:liveActivity", data: FCFLiveActivity.shared.handle(body))
+        case "widgets":
+            if (body["action"] as? String) == "clear" {
+                FCFWidgetsWriter.clear()
+                postToWeb("fcf:widgets", data: ["success": true])
+            } else if (body["action"] as? String) == "sharedMealDone" {
+                // Web app has taken the shared photo: remove it.
+                if let url = FCFShared.sharedMealImageURL { try? FileManager.default.removeItem(at: url) }
+                FCFShared.defaults?.removeObject(forKey: FCFShared.sharedMealPendingKey)
+            } else if (body["action"] as? String) == "checkSharedMeal" {
+                checkSharedMeal()
+            } else {
+                postToWeb("fcf:widgets", data: FCFWidgetsWriter.update(body))
+            }
+        case "scanner":
+            let mode = body["mode"] as? String ?? "barcode"
+            FCFScanner.shared.present(from: self, mode: mode) { [weak self] result in
+                self?.postToWeb("fcf:scan", data: result)
+            }
+        case "invite":
+            let text = (body["text"] as? String ?? "Join me on Flight Crew Fitness.")
+            let url = body["url"] as? String ?? "https://flightcrew.fit/?ref=invite"
+            FCFInvite.shared.start(from: self, text: text, url: url) { [weak self] result in
+                self?.postToWeb("fcf:invite", data: result)
+            }
         case "pushToken":
             // BUG FIX (independent review finding): this handler was
             // registered but did nothing, and separately, the token was
@@ -579,7 +720,10 @@ extension ViewController: WKNavigationDelegate {
     // nothing is held, which is almost always.
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         isOfflineRetry = false
+        pageIsReady = (webView.url?.host ?? "").hasSuffix("flightcrew.fit")
         deliverPendingPushTap()
+        // Build 11: a shared photo waiting from before launch.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.checkSharedMeal() }
     }
 
     // BUG FIX (reported Nov 23 2026: "Tried to open in airplane mode. Just
@@ -787,6 +931,46 @@ extension ViewController {
             PurchaseManager.shared.fetchProducts { [weak self] result in
                 self?.postToWeb("fcf:products", data: result)
             }
+        case "manageSubscriptions":
+            // Build 11: Apple's own Manage Subscriptions sheet (cancel,
+            // change plan) inside the app instead of a trip to Settings.
+            if let scene = view.window?.windowScene {
+                Task { @MainActor in
+                    do { try await AppStore.showManageSubscriptions(in: scene); self.postToWeb("fcf:storeKitExtra", data: ["success": true, "action": action]) }
+                    catch { self.postToWeb("fcf:storeKitExtra", data: ["success": false, "action": action, "message": error.localizedDescription]) }
+                }
+            }
+        case "redeemCode":
+            // Build 11: offer-code sheet (Founding Crew codes, ambassador codes).
+            if let scene = view.window?.windowScene {
+                Task { @MainActor in
+                    if #available(iOS 16.0, *) {
+                        do { try await AppStore.presentOfferCodeRedeemSheet(in: scene); self.postToWeb("fcf:storeKitExtra", data: ["success": true, "action": action]) }
+                        catch { self.postToWeb("fcf:storeKitExtra", data: ["success": false, "action": action, "message": error.localizedDescription]) }
+                    } else {
+                        SKPaymentQueue.default().presentCodeRedemptionSheet()
+                        self.postToWeb("fcf:storeKitExtra", data: ["success": true, "action": action])
+                    }
+                }
+            }
+        case "refund":
+            // Build 11: Apple's refund request sheet for the latest Pro
+            // transaction. Apple decides; the sheet tells the member.
+            if let scene = view.window?.windowScene {
+                Task { @MainActor in
+                    var latest: Transaction?
+                    for await result in Transaction.currentEntitlements {
+                        if case .verified(let t) = result { if latest == nil || t.purchaseDate > latest!.purchaseDate { latest = t } }
+                    }
+                    guard let t = latest else { self.postToWeb("fcf:storeKitExtra", data: ["success": false, "action": action, "code": "no_transaction"]); return }
+                    do {
+                        let status = try await t.beginRefundRequest(in: scene)
+                        self.postToWeb("fcf:storeKitExtra", data: ["success": true, "action": action, "status": status == .success ? "submitted" : "cancelled"])
+                    } catch {
+                        self.postToWeb("fcf:storeKitExtra", data: ["success": false, "action": action, "message": error.localizedDescription])
+                    }
+                }
+            }
         case "reconcileEntitlements":
             // Lets the web app explicitly ask "what's actually active
             // right now" independent of any single purchase/restore
@@ -904,8 +1088,38 @@ extension ViewController {
         case "sync":
             // Called by the web app to refresh data (e.g. when user opens
             // Connected Devices page). Skips the permission sheet — just reads.
-            HealthKitManager.shared.syncAll { [weak self] payload in
+            // Build 11: the device list is cached for 24 h; the Connected
+            // Devices Refresh button passes forceDevices: true.
+            let force = (body["forceDevices"] as? Bool) ?? false
+            HealthKitManager.shared.syncAll(forceDevices: force) { [weak self] payload in
                 self?.postToWeb("fcf:healthkit", data: payload)
+            }
+        case "writeAuth":
+            // Build 11: ask to WRITE the listed kinds (workout, nutrition,
+            // water, bodyMass, mindful). Reply on fcf:healthWrite.
+            let kinds = body["kinds"] as? [String] ?? ["workout", "nutrition", "water", "bodyMass", "mindful"]
+            HealthKitManager.shared.requestWriteAuthorization(kinds: kinds) { [weak self] payload in
+                self?.postToWeb("fcf:healthWrite", data: payload)
+            }
+        case "writeStatus":
+            let kinds = body["kinds"] as? [String] ?? ["workout", "nutrition", "water", "bodyMass", "mindful"]
+            postToWeb("fcf:healthWrite", data: ["success": true, "action": "writeStatus", "status": HealthKitManager.shared.writeStatus(kinds: kinds)])
+        case "write":
+            // Build 11: save one sample. Reply on fcf:healthWrite with the
+            // caller's "ref" echoed so the page can mark the row as synced.
+            let ref = body["ref"] as? String ?? ""
+            HealthKitManager.shared.write(body) { [weak self] payload in
+                var out = payload
+                out["ref"] = ref
+                out["action"] = "write"
+                self?.postToWeb("fcf:healthWrite", data: out)
+            }
+        case "syncBody":
+            // Build 11: weight, body fat, waist, glucose, VO2 max, blood
+            // pressure, today's nutrition. Reply on fcf:healthBody.
+            let days = (body["days"] as? NSNumber)?.intValue ?? 30
+            HealthKitManager.shared.syncBody(days: days) { [weak self] payload in
+                self?.postToWeb("fcf:healthBody", data: payload)
             }
         case "distance":
             // Distance covered between two moments. startMs and endMs are
@@ -971,6 +1185,8 @@ extension ViewController {
         // for that case, so pass whatever was sent through as-is rather
         // than trying to interpret "auto" as an IANA identifier here.
         let baseTimezone = body["baseTimezone"] as? String
+        // Build 11: the background refresh task reuses the last base timezone.
+        if let tz = baseTimezone { UserDefaults.standard.set(tz, forKey: "fcfBaseTimezone") }
         switch action {
         case "requestPermission":
             CalendarManager.shared.requestPermissionAndSync(baseTimezoneIdentifier: baseTimezone) { [weak self] payload in

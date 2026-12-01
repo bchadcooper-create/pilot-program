@@ -55,7 +55,8 @@ final class FCFLiveActivity {
         let action = body["action"] as? String ?? ""
         switch action {
         case "start":
-            // One at a time: end anything left from an earlier workout.
+            // One at a time: end anything left from an earlier workout. This
+            // must snapshot before the request below, not after - see endAll().
             endAll()
             let startedAt = (body["startedAtMs"] as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue / 1000) } ?? Date()
             let attrs = FCFActivityAttributes(workoutTitle: String((body["workoutTitle"] as? String ?? "Workout").prefix(30)), startedAt: startedAt)
@@ -89,18 +90,33 @@ final class FCFLiveActivity {
         }
     }
 
+    /// Ends the activities that exist *right now*.
+    ///
+    /// BUG FIX (Dec 1 2026, found on Chad's phone): the list used to be read
+    /// inside the Task, which runs after this method returns. "start" calls
+    /// endAll() and then immediately requests a new activity, so by the time
+    /// the Task looked, Activity.activities also contained the activity that
+    /// had just been created - and ended it. The symptom was maddening
+    /// because nothing reported an error: Activity.request had succeeded, so
+    /// `activity` stayed non-nil and every later update answered "updated",
+    /// while iOS had already dismissed the Lock Screen card. The device log
+    /// showed start success, update success, and an empty Lock Screen.
+    ///
+    /// Snapshotting synchronously fixes it: `Activity.activities` is a plain
+    /// property, so the list is taken before the caller creates anything, and
+    /// the Task can only end what was already there.
     func endAll() {
-        let current = activity
         activity = nil
+        let doomed = Activity<FCFActivityAttributes>.activities
+        guard !doomed.isEmpty else { return }
         Task {
-            for act in Activity<FCFActivityAttributes>.activities {
+            for act in doomed {
                 if #available(iOS 16.2, *) {
                     await act.end(nil, dismissalPolicy: .immediate)
                 } else {
                     await act.end(using: nil, dismissalPolicy: .immediate)
                 }
             }
-            _ = current
         }
     }
 }

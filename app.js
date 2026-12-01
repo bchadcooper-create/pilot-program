@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.76.2 / 20261201_06
+ * Version/build: fcf-v5.76.3 / 20261201_07
  */
 
-const FCF_VERSION = 'fcf-v5.76.2';
-const FCF_BUILD   = '20261201_06';
+const FCF_VERSION = 'fcf-v5.76.3';
+const FCF_BUILD   = '20261201_07';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -9260,6 +9260,8 @@ function pushWidgetData() {
       data.sessionTitle = String(ST.muscleGroup || 'Session');
       data.sessionDetail = (ST.flightHrs ? ST.flightHrs + ' h · ' : '') + (ST.env ? String(ST.env).replace(/_/g, ' ') : '');
     } else { data.sessionTitle = doneToday ? 'Session logged' : 'Plan today\'s session'; data.sessionDetail = doneToday ? '' : 'Tap to pick a muscle group'; }
+    // Lets the widget link to Flight only when Flight has a session to show.
+    data.sessionActive = !!ST.workout;
     data.sessionDone = doneToday;
   } catch (e) {}
   // Water.

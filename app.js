@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.77.1 / 20261201_15
+ * Version/build: fcf-v5.77.2 / 20261201_16
  */
 
-const FCF_VERSION = 'fcf-v5.77.1';
-const FCF_BUILD   = '20261201_15';
+const FCF_VERSION = 'fcf-v5.77.2';
+const FCF_BUILD   = '20261201_16';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -5803,6 +5803,37 @@ function glowTile(label, value, colorKey, valueColor, sub) {
 // unmistakably marked as AI-generated rather than blending into rule-based
 // copy. `id` is the container's DOM id; `textId` is the inner text node's
 // id that the loader function fills in once the response arrives.
+// ── Last AI coach answers, kept across launches ──────────────────────────
+// Every coach card is already cached for 24 hours on the server, so a
+// relaunch costs nothing in AI calls. The round trip still does, though: the
+// card sits on "Thinking..." for a second or two and then redraws, which on
+// a force-quit and reopen looks like the page rebuilding itself (reported by
+// Chad, Dec 1 2026). Keeping the last answer here lets aiCoachCard paint it
+// in the first frame via initialText, which it already supports. The fetch
+// still runs and swaps the text if it changed, which is usually is not.
+// It also means the cards still say something with no signal at all, which
+// for this audience means in the air.
+const AI_TEXT_KEY = 'fcf_ai_last';
+function aiTextAll() {
+  try { return JSON.parse(localStorage.getItem(AI_TEXT_KEY) || '{}'); } catch (e) { return {}; }
+}
+/// The last answer for a card, or null past a day, matching the longest
+/// server-side cache. Older than that, the thinking state is more honest
+/// than advice that may be about the wrong week.
+function aiTextGet(slot) {
+  const hit = aiTextAll()[slot];
+  if (!hit || !hit.text || Date.now() - (hit.at || 0) > 24 * 60 * 60 * 1000) return null;
+  return hit.text;
+}
+function aiTextSet(slot, text) {
+  try {
+    if (!text) return;
+    const all = aiTextAll();
+    all[slot] = { text: String(text).slice(0, 4000), at: Date.now() };
+    localStorage.setItem(AI_TEXT_KEY, JSON.stringify(all));
+  } catch (e) { /* storage full or disabled: the card just thinks again */ }
+}
+
 function aiCoachCard(id, textId, title, colorKey, initialText, footerHtml) {
   const [gs, gf, accent] = GLOW_COLORS[colorKey] || GLOW_COLORS.gold;
   // A card rebuilt while its answer is already known (a repaint after the
@@ -9107,8 +9138,6 @@ let _apnsToken = null, _apnsSentFor = null;
 function requestPushToken() {
   try { window.webkit?.messageHandlers?.pushToken?.postMessage({}); } catch (e) { /* not in the iPhone app */ }
   if (_apnsToken) registerPushToken(_apnsToken);
-  // Runs on both paths that ask for the token, i.e. once per signed-in load.
-  try { fcfDiagCapabilities(); } catch (e) {}
 }
 window.addEventListener('fcf:apnsToken', (e) => {
   const token = e.detail?.token;
@@ -9141,28 +9170,9 @@ async function registerPushToken(token) {
 // ═══════════════════════════════════════════════════════════════════════════
 function nativeCap(name) { try { return !!(typeof FCFBridge !== 'undefined' && FCFBridge.isNative && FCFBridge.capabilities && FCFBridge.capabilities[name]); } catch (e) { return false; } }
 
-// ── Device diagnostics (build 11 testing) ────────────────────────────────
-// The native bridge answers most calls with a result that says why something
-// did not happen (liveActivity returns "activities_disabled", "start_failed"
-// and so on). Until now nothing listened, so every one of those reasons was
-// thrown away and a failure on the phone looked identical to a bug in the
-// code. These rows make the phone's own answer readable without Xcode, which
-// Chad does not have in front of him.
-// Native only, never on the website. Capped per page load so a loop in the
-// bridge cannot fill the table. Remove once build 12 is through testing.
-let _diagLeft = 40;
-function fcfDiag(event, detail) {
-  try {
-    if (!nativeCap('liveActivity') && !(typeof FCFBridge !== 'undefined' && FCFBridge.isNative)) return;
-    if (_diagLeft-- <= 0 || !ST.user) return;
-    SB.from('device_diag').insert({ event: String(event).slice(0, 60), detail: detail || {} }).then(() => {}, () => {});
-  } catch (e) {}
-}
-
 // What the native side said about the Lock Screen / Dynamic Island activity.
 window.addEventListener('fcf:liveActivity', (e) => {
   const d = e.detail || {};
-  fcfDiag('liveActivity.result', d);
   // BUG FIX (Dec 1 2026, found on Chad's phone with these very rows): the
   // Lock Screen activity was only ever started by ENGAGE WORKOUT, but a
   // workout outlives the page that engaged it. iOS reclaims a backgrounded
@@ -9182,18 +9192,6 @@ window.addEventListener('fcf:liveActivity', (e) => {
   }
 });
 
-/// One snapshot of what the app thinks it can do, written at sign-in.
-function fcfDiagCapabilities() {
-  try {
-    if (typeof FCFBridge === 'undefined' || !FCFBridge.isNative) return;
-    fcfDiag('capabilities', {
-      caps: FCFBridge.capabilities || null,
-      build: typeof FCF_BUILD !== 'undefined' ? FCF_BUILD : null,
-      iosBuild: FCFBridge.build || FCFBridge.appBuild || null,
-      ua: String(navigator.userAgent || '').slice(0, 180),
-    });
-  } catch (e) {}
-}
 function nativePost(handler, body) { try { window.webkit.messageHandlers[handler].postMessage(body || {}); return true; } catch (e) { return false; } }
 
 // ── Deep links: flightcrewfit://open?tab=... (widgets, Siri, share extension)
@@ -9346,8 +9344,8 @@ function prefillBioFromHealth() {
 let _laLastExtra = null;   // last start/update payload, for re-arming
 let _laReArming = false;   // one re-arm at a time, never a loop
 function liveActivity(action, extra) {
-  if (!nativeCap('liveActivity')) { fcfDiag('liveActivity.skip', { action, why: 'no_capability' }); return; }
-  const wk = ST.workout; if (!wk && action !== 'end') { fcfDiag('liveActivity.skip', { action, why: 'no_workout' }); return; }
+  if (!nativeCap('liveActivity')) return;
+  const wk = ST.workout; if (!wk && action !== 'end') return;
   if (action === 'end') _laLastExtra = null; else if (extra) _laLastExtra = extra;
   const all = wk ? [...wk.taxi, ...wk.takeoff, ...wk.enroute, ...wk.landing] : [];
   const exId = extra && extra.exId;
@@ -9366,7 +9364,6 @@ function liveActivity(action, extra) {
     setsDone: done,
     setsTotal: ex ? Math.max(ex.sets || 0, sets.length) : 0,
   };
-  fcfDiag('liveActivity.send', { action, mode: body.mode, hasRestEnd: body.restEndsAtMs != null });
   nativePost('liveActivity', body);
 }
 
@@ -10005,7 +10002,10 @@ async function loadProgressionAnalytics() {
     const card = document.getElementById('aiProgressionCard');
     const textEl = document.getElementById('aiProgressionText');
     if (!card || !textEl) return;
-    if (result.error) { card.style.display = 'none'; return; } // hide the card, don't leave it stuck on "Thinking..."
+    // A failure leaves a card that is already showing the last answer alone;
+    // only an empty one is hidden, so it never sticks on "Thinking...".
+    if (result.error) { if (!aiTextGet('weekly')) card.style.display = 'none'; return; }
+    aiTextSet('weekly', result.text);
     textEl.textContent = result.text;
     card.style.display = '';
   } catch (e) { console.warn('loadProgressionAnalytics error:', e); }
@@ -10091,7 +10091,8 @@ async function loadFuelLogistics() {
     const card = document.getElementById('aiFuelCard');
     const textEl = document.getElementById('aiFuelText');
     if (!card || !textEl) return;
-    if (result.error) { card.style.display = 'none'; return; } // hide the card, don't leave it stuck on "Thinking..."
+    if (result.error) { if (!aiTextGet('fuel')) card.style.display = 'none'; return; }
+    aiTextSet('fuel', result.text);
     textEl.textContent = result.text;
     card.style.display = '';
   } catch (e) { console.warn('loadFuelLogistics error:', e); }
@@ -10293,7 +10294,8 @@ async function loadTripPlan() {
     if (!card || !textEl) return; // user navigated away before this resolved
     if (!result.error && textEl.dataset.from === result.text && card.style.display !== 'none') return;
     if (!result.error) textEl.dataset.from = result.text;
-    if (result.error) { card.style.display = 'none'; return; } // hide the card, don't leave it stuck on "Thinking..."
+    if (result.error) { if (!aiTextGet('trip')) card.style.display = 'none'; return; }
+    aiTextSet('trip', result.text);
 
     // Split into lines and highlight today's line — the model returns one
     // "Day N:" line per day; find the one matching bounds.days[].isToday.
@@ -16581,7 +16583,7 @@ async function renderTrends(p) {
   // Chad's call was to show a teaser instead, so the feature isn't
   // invisible to people who'd never otherwise know it exists.
   if (isPro()) {
-    parts.push(aiCoachCard('aiProgressionCard', 'aiProgressionText', 'AI COACH · YOUR PATTERNS', 'gold'));
+    parts.push(aiCoachCard('aiProgressionCard', 'aiProgressionText', 'AI COACH · YOUR PATTERNS', 'gold', aiTextGet('weekly')));
   } else {
     parts.push(aiCoachTeaser('AI COACH · YOUR PATTERNS', 'gold',
       'You\'ve been consistent with your upper body work this week, and your recovery scores are trending in the right direction, but there\'s a pattern in your training around long duty days worth knowing about.'));
@@ -21899,7 +21901,7 @@ function renderToday(p) {
   // see first than a single-day scaling call. Only fires when there's an
   // actual multi-day trip on the calendar; loadTripPlan no-ops otherwise.
   if (isPro()) {
-    parts.push(aiCoachCard('aiTripPlanCard', 'aiTripPlanText', 'AI COACH · TRIP PLAN', 'blue'));
+    parts.push(aiCoachCard('aiTripPlanCard', 'aiTripPlanText', 'AI COACH · TRIP PLAN', 'blue', aiTextGet('trip')));
   }
 
   // AI Fatigue Calibration (Pro) is drawn in the top section now, in place
@@ -22280,7 +22282,7 @@ async function renderNutrition(p) {
   // an actual schedule to reason over (calendar or uploaded ICS).
   const hasScheduleForFueling = ST.flightSchedule?.length || ST.calendarEvents?.length;
   if (isPro() && hasScheduleForFueling) {
-    parts.push(aiCoachCard('aiFuelCard', 'aiFuelText', "AI COACH · TODAY'S FUELING", 'teal'));
+    parts.push(aiCoachCard('aiFuelCard', 'aiFuelText', "AI COACH · TODAY'S FUELING", 'teal', aiTextGet('fuel')));
   }
 
   // Moved up per direct feedback — this used to be the last thing on the

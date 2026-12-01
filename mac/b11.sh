@@ -118,8 +118,13 @@ echo "  wrote $t/Info.plist and $t/$t.entitlements"
 done
 
 echo "=== 5. xcodeproj gem ==="
+# Homebrew's gem directory is not writable on this Mac, so the gem goes in
+# the user's own gem path. RubyGems puts that on the load path by itself.
 if ruby -e "require 'xcodeproj'" 2>/dev/null; then echo "  already installed"
-else gem install xcodeproj --no-document 2>&1 | tail -4; fi
+else
+  gem install --user-install xcodeproj --no-document 2>&1 | tail -6
+  ruby -e "require 'xcodeproj'" 2>/dev/null && echo "  installed ok" || echo "  STILL MISSING after install"
+fi
 
 echo "=== 6. wire the targets into the project ==="
 ruby /tmp/add_build11_targets.rb "$N" "$V" 2>&1

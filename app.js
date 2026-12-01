@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.79.1 / 20261201_23
+ * Version/build: fcf-v5.80.0 / 20261201_24
  */
 
-const FCF_VERSION = 'fcf-v5.79.1';
-const FCF_BUILD   = '20261201_23';
+const FCF_VERSION = 'fcf-v5.80.0';
+const FCF_BUILD   = '20261201_24';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -9371,6 +9371,9 @@ window.addEventListener('fcf:healthBody', (e) => {
   if (ST.tab === 'devices' || ST.tab === 'biometrics' || ST.tab === 'medical') requestNativeRepaint();
 });
 window.addEventListener('fcf:healthkit', () => { requestHealthBody(false); });
+// Keeps a per-day HRV / resting-HR record so the alert above has a personal
+// baseline to compare against. No-ops until there is a changed reading.
+window.addEventListener('fcf:healthkit', () => { saveHealthSnapshot(); });
 // Observers: Health changed while we were not looking. One refresh, throttled natively to 60 s.
 window.addEventListener('fcf:healthChanged', () => {
   if (document.visibilityState !== 'visible') return;
@@ -9620,6 +9623,101 @@ function stripNulls(value) {
   return value === null ? undefined : value;
 }
 
+// ─── HRV BASELINE (shared by Oura and Apple Health) ─────────────────────────
+// Is today's reading more than 20% below this member's own trailing average?
+// A ratio against a personal baseline, so the identical function serves Apple
+// Health's SDNN in milliseconds and Oura's 0-100 hrv_balance contributor
+// without separate maths for each.
+//
+// Returns baseline null when there is not enough history to judge. Anything
+// unreadable stays quiet: a false "your nervous system is stressed" push to a
+// pilot before a trip is worse than saying nothing. Covered by
+// tests/hrv-baseline.test.mjs — keep that copy in step with this.
+function hrvLowVsBaseline(todayValue, historyValues, opts) {
+  const minDays   = (opts && opts.minDays)   || 5;
+  const threshold = (opts && opts.threshold) || 0.8;
+  const today = Number(todayValue);
+  if (todayValue == null || !isFinite(today) || today <= 0) {
+    return { isLow: false, today: null, baseline: null };
+  }
+  const vals = (historyValues || [])
+    .map(Number)
+    .filter(v => isFinite(v) && v > 0);
+  if (vals.length < minDays) return { isLow: false, today, baseline: null };
+  const baseline = Math.round(vals.reduce((s, v) => s + v, 0) / vals.length);
+  return { isLow: today < baseline * threshold, today, baseline };
+}
+
+function normHrvSource(s) { return String(s == null ? '' : s).trim().toLowerCase(); }
+
+// SDNN is not comparable between devices, so only days recorded by the SAME
+// source as today's reading may enter the baseline. Without this, a week of
+// one watch's readings would judge the first morning on a new one and alert
+// the member for changing hardware.
+function hrvHistoryFromRows(rows, todaySource) {
+  const want = normHrvSource(todaySource);
+  return (rows || [])
+    .filter(r => r && r.hrv_ms != null && normHrvSource(r.hrv_source) === want)
+    .map(r => r.hrv_ms);
+}
+
+// Yesterday-and-earlier readings for this member, newest first. Deliberately
+// EXCLUDES today: the original version of this alert compared today's value
+// against a "baseline" that was today's own reading, which can never signal
+// anything.
+async function hrvHistoryRows(beforeDateStr) {
+  if (!ST.user) return [];
+  const since = localDateStr(new Date(Date.now() - 14 * 86400000));
+  try {
+    const { data, error } = await SB.from('daily_inputs')
+      .select('hrv_ms, hrv_source').eq('user_id', ST.user.id)
+      .gte('date', since).lt('date', beforeDateStr)
+      .not('hrv_ms', 'is', null);
+    if (error) throw error;
+    return data || [];
+  } catch (e) { return []; }
+}
+
+// The app has asked Apple Health for heartRateVariabilitySDNN and
+// restingHeartRate since the first HealthKit build and never stored either,
+// so there was no history to build a baseline from and the HRV alert only
+// ever worked for Oura members. This records one snapshot per local day into
+// the row daily_inputs already keeps, which is what gives an Apple Watch (or
+// any device that writes HRV to Apple Health) a personal baseline.
+//
+// Ranges match the CHECK constraints on the table on purpose: a value the
+// database would reject is dropped here instead, because a rejected upsert
+// would lose the other column in the same write.
+let _healthSnapshotKey = null;
+async function saveHealthSnapshot() {
+  if (!ST.user) return;
+  const hk = ST.healthkit;
+  if (!hk || !hk.granted) return;
+  const hrv = Number(hk.hrv), rhr = Number(hk.restingHR);
+  const hasHrv = isFinite(hrv) && hrv > 0   && hrv < 500;
+  const hasRhr = isFinite(rhr) && rhr > 20  && rhr < 200;
+  if (!hasHrv && !hasRhr) return;
+  const date = localDateStr(new Date());
+  // fcf:healthkit fires every time the app comes back to the screen. Only an
+  // actually-changed reading is worth a write.
+  const key = [date, hasHrv ? Math.round(hrv) : '', hasRhr ? Math.round(rhr) : '', hk.hrvSource || ''].join('|');
+  if (key === _healthSnapshotKey) return;
+  _healthSnapshotKey = key;
+  const row = { user_id: ST.user.id, date, updated_at: new Date().toISOString() };
+  // A partial upsert: Supabase writes only the columns given, so this and the
+  // water/flight-hours writer can both touch today's row without clobbering
+  // each other.
+  if (hasHrv) { row.hrv_ms = Math.round(hrv); row.hrv_source = hk.hrvSource || null; }
+  if (hasRhr) { row.resting_hr = Math.round(rhr); }
+  try {
+    const { error } = await SB.from('daily_inputs').upsert(row, { onConflict: 'user_id,date' });
+    if (error) throw error;
+  } catch (e) {
+    _healthSnapshotKey = null; // let the next sync try again
+    console.warn('Saving the Apple Health snapshot failed:', e);
+  }
+}
+
 // Called after login, after calendar sync, and after prefs change.
 async function scheduleNotifications(justTrainedNow) {
   if (typeof FCFBridge === 'undefined' || !FCFBridge.isNative) return;
@@ -9644,20 +9742,38 @@ async function scheduleNotifications(justTrainedNow) {
   // rather than inventing separate baseline math from raw HealthKit
   // SDNN) and a genuine trailing 14-day personal average as the baseline,
   // the same rolling-window concept Oura itself uses.
+  //
+  // Dec 1 2026: this was Oura-only, which meant a member on an Apple Watch got
+  // no go/no-go call at all even though the app had been granted
+  // heartRateVariabilitySDNN all along and was throwing it away. Oura stays
+  // the preferred source for the reason the note above gives (its own
+  // contributor matches what the member sees in their own Oura app). Apple
+  // Health is the fallback, judged against its own separate baseline, never
+  // mixed with Oura's — different scales entirely.
+  //
+  // Nothing here needs a new app build: Apple Health already supplies these
+  // values to this page. Devices that do NOT write HRV to Apple Health
+  // (Whoop withholds it, citing SDNN vs rMSSD; Garmin does not send it)
+  // simply have no reading, so this stays quiet for them rather than
+  // inventing one.
   let hrvIsLow = false, hrvToday = null, hrvBaselineAvg = null;
   if (pro && ST.user && ST.ouraData?.hrv_balance != null) {
-    hrvToday = ST.ouraData.hrv_balance;
     try {
-      const since = new Date(Date.now() - 14 * 86400000).toISOString().slice(0, 10);
       const { data: recent } = await SB.from('oura_daily')
         .select('hrv_balance').eq('user_id', ST.user.id)
-        .gte('date', since).lt('date', ST.ouraData.date)
+        .gte('date', localDateStr(new Date(Date.now() - 14 * 86400000)))
+        .lt('date', ST.ouraData.date)
         .not('hrv_balance', 'is', null);
-      if (recent && recent.length >= 5) { // need enough history for a meaningful average
-        hrvBaselineAvg = Math.round(recent.reduce((sum, r) => sum + r.hrv_balance, 0) / recent.length);
-        hrvIsLow = hrvToday < hrvBaselineAvg * 0.8; // more than 20% below baseline
-      }
+      const r = hrvLowVsBaseline(ST.ouraData.hrv_balance, (recent || []).map(x => x.hrv_balance));
+      hrvIsLow = r.isLow; hrvToday = r.today; hrvBaselineAvg = r.baseline;
     } catch (e) { /* no history yet or query failed — don't alert on incomplete data */ }
+  } else if (pro && ST.user && ST.healthkit?.granted && ST.healthkit.hrv != null) {
+    try {
+      const today = localDateStr(new Date());
+      const rows = await hrvHistoryRows(today);
+      const r = hrvLowVsBaseline(ST.healthkit.hrv, hrvHistoryFromRows(rows, ST.healthkit.hrvSource));
+      hrvIsLow = r.isLow; hrvToday = r.today; hrvBaselineAvg = r.baseline;
+    } catch (e) { /* same rule: silence beats a guess */ }
   }
 
   // BUG FIX (reported): "You haven't trained in 3 days" was firing after

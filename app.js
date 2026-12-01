@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.75.2 / 20261201_01
+ * Version/build: fcf-v5.75.3 / 20261201_02
  */
 
-const FCF_VERSION = 'fcf-v5.75.2';
-const FCF_BUILD   = '20261201_01';
+const FCF_VERSION = 'fcf-v5.75.3';
+const FCF_BUILD   = '20261201_02';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -2809,6 +2809,7 @@ async function handleAuthSubmit() {
     await bootApp();
     if (pendingFollow()) setTimeout(() => { try { openPendingFollow(); } catch (e) {} }, 300); // came from a crew invite link
     setTimeout(() => { try { openPendingTab(); } catch (e) {} }, 350);
+    setTimeout(() => { try { requestPushToken(); } catch (e) {} }, 1500);
   } catch(e) {
     let msg = e.message || 'Authentication failed.';
     if (msg.includes('Invalid login') || msg.includes('invalid_credentials')) msg = 'Incorrect email or password.';
@@ -8298,6 +8299,7 @@ async function initApp() {
     bootStep(ST.authed ? 'shown-signed-in' : 'shown');
     if (ST.authed && pendingFollow()) setTimeout(() => { try { openPendingFollow(); } catch (e) {} }, 300);
     if (ST.authed) setTimeout(() => { try { openPendingTab(); } catch (e) {} }, 350);
+    if (ST.authed) setTimeout(() => { try { requestPushToken(); } catch (e) {} }, 1500);
     setTimeout(() => { sendBootDiag(); }, 4000);
     const loader = document.getElementById('bootLoader');
     if (loader) loader.classList.add('hidden');
@@ -8997,9 +8999,24 @@ window.addEventListener('fcf:calendar', async (e) => {
 
 // APNs token arrives from the native shell after iOS registers for push.
 // Forward it to Supabase so the server can send targeted notifications.
-window.addEventListener('fcf:apnsToken', async (e) => {
+// BUG FIX (Dec 1 2026): push_tokens was empty for every member. The shell
+// posts the token as the page loads, before the signed-in session is back,
+// so the handler below dropped it (no ST.user) and nothing asked again.
+// Now the token is kept, and after sign-in the page asks the shell for it
+// (the "pushToken" handler re-sends the saved token) and registers it.
+let _apnsToken = null, _apnsSentFor = null;
+function requestPushToken() {
+  try { window.webkit?.messageHandlers?.pushToken?.postMessage({}); } catch (e) { /* not in the iPhone app */ }
+  if (_apnsToken) registerPushToken(_apnsToken);
+}
+window.addEventListener('fcf:apnsToken', (e) => {
   const token = e.detail?.token;
-  if (!token || !ST.user) return;
+  if (!token) return;
+  _apnsToken = token;
+  registerPushToken(token);
+});
+async function registerPushToken(token) {
+  if (!token || !ST.user || _apnsSentFor === ST.user.id + ':' + token) return;
   try {
     const { data: { session } } = await SB.auth.getSession();
     if (!session) return;
@@ -9008,8 +9025,9 @@ window.addEventListener('fcf:apnsToken', async (e) => {
       headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + session.access_token },
       body: JSON.stringify({ token, platform: 'apns' })
     });
+    _apnsSentFor = ST.user.id + ':' + token;
   } catch (e) { console.warn('push token registration failed:', e); }
-});
+}
 
 // Schedule all enabled notifications via the native bridge.
 // Called after login, after calendar sync, and after prefs change.

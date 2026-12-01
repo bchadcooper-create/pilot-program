@@ -68,7 +68,9 @@ Open `Main.storyboard`:
    - Push Notifications
    - Sign In with Apple
    - Time Sensitive Notifications
-   - Sustained Execution
+   - App Groups (build 11): group.fit.flightcrew.app
+   - Background Modes (build 11): tick Background fetch, Remote notifications, Location updates
+   (Sustained Execution was removed in build 11; delete it if it is still listed)
 6. Under **Signing**, confirm Xcode auto-selects the Distribution provisioning profile you created
 
 **Important:** don't hand-edit the `aps-environment` value in the entitlements file. Xcode sets it to `development` while you're running on your cloud Mac and swaps it to `production` automatically when you archive. If you ever see a code-signing error mentioning `aps-environment`, it usually means this got hardcoded — just remove that line and let the Push Notifications capability toggle manage it.
@@ -163,5 +165,69 @@ In `AppDelegate.swift`, the `didRegisterForRemoteNotificationsWithDeviceToken` m
 | In-App Purchase | `com.apple.developer.in-app-payments` | ✅ |
 | Push Notifications | `aps-environment: production` | ✅ |
 | Sign In with Apple | `com.apple.developer.applesignin` | ✅ |
-| Sustained Execution | `com.apple.developer.sustained-execution` | ✅ |
+| App Groups (build 11) | `com.apple.security.application-groups` = group.fit.flightcrew.app | ✅ on all three targets |
+| Background Modes (build 11) | remote-notification, location, fetch | ✅ Info.plist |
 | Time Sensitive Notifications | `com.apple.developer.usernotifications.time-sensitive` | ✅ |
+
+
+---
+
+## Build 11 targets (Dec 1 2026, one-time, about 10 minutes)
+
+Build 11 adds two app extensions. Xcode has to create the targets; after
+that `sh ios-scaffold/mac/next11.sh 11 1.3` copies the code in every time.
+
+**A. New files in the main target.** File > Add Files to "FlightCrewFitness":
+`Build11Features.swift`, `FCFIntents.swift`, `HealthKitManager+Build11.swift`
+(from `~/Desktop/flightcrewfitness/FlightCrewFitness/` after the script has
+copied them) and `~/Desktop/flightcrewfitness/Shared/FCFShared.swift`.
+Tick the FlightCrewFitness target. Untick "Copy items" (they are already there).
+
+**B. Main target capabilities.** Signing & Capabilities:
++ Capability > App Groups > tick or add `group.fit.flightcrew.app`.
++ Capability > Background Modes > tick Background fetch.
+Remove Sustained Execution if listed.
+
+**C. Widget extension.** File > New > Target > iOS > Widget Extension.
+Product Name `FCFWidgets`. Tick "Include Live Activity". Untick "Include
+Configuration App Intent". Finish, Activate scheme: Cancel (keep the app scheme).
+In the new FCFWidgets group delete every generated .swift file, then
+Add Files: `FCFWidgets/FCFWidgets.swift` (script copies it to
+`~/Desktop/flightcrewfitness/FCFWidgets/`) and `Shared/FCFShared.swift`,
+ticking only the FCFWidgets target for the first and adding FCFWidgets to the
+second. FCFWidgets target > General > Minimum Deployments: iOS 16.2.
+Signing & Capabilities > + App Groups > `group.fit.flightcrew.app`.
+
+**D. Share extension.** File > New > Target > iOS > Share Extension.
+Product Name `FCFShare`. Finish, Activate scheme: Cancel.
+Delete the generated `ShareViewController.swift` and `MainInterface.storyboard`.
+Add Files: `FCFShare/ShareViewController.swift` and `Shared/FCFShared.swift`
+(FCFShare target). Open the FCFShare `Info.plist`:
+- delete `NSExtensionMainStoryboard`
+- add `NSExtensionPrincipalClass` (String) = `$(PRODUCT_MODULE_NAME).ShareViewController`
+- under `NSExtension > NSExtensionAttributes > NSExtensionActivationRule`,
+  change it from a String to a Dictionary with one key
+  `NSExtensionActivationSupportsImageWithMaxCount` (Number) = 1
+- set `CFBundleDisplayName` = `Log a Meal`
+Signing & Capabilities > + App Groups > `group.fit.flightcrew.app`.
+
+**E. Both new targets.** Signing: same Team, Automatically manage signing.
+Bundle ids come out as `fit.flightcrew.app.FCFWidgets` and
+`fit.flightcrew.app.FCFShare`; Apple's portal registers them on the first
+archive with `-allowProvisioningUpdates` (the script passes it).
+
+**F. Archive.** `git pull -q origin main; sh ios-scaffold/mac/next11.sh 11 1.3`.
+The summary at the end should show `extensions: FCFWidgets.appex FCFShare.appex`
+and `entitlements: applinks:flightcrew.fit group.fit.flightcrew.app`.
+
+**G. App Store Connect, after upload.** Nothing new to declare for widgets or
+the share sheet. App Privacy: no new data types (contacts never reach the app;
+the picker runs out of process). The Health write permission is covered by the
+existing Health & Fitness entry.
+
+**Server side for push (Chad).** Apple Developer > Keys > + > Apple Push
+Notifications service (APNs) > download the .p8 once. In Supabase > Edge
+Functions > Secrets add `APNS_KEY_ID` (the key's id), `APNS_TEAM_ID`
+(`3772GZ4MD5`), `APNS_AUTH_KEY` (paste the whole .p8 text). Then run
+`sql/push_outbox.sql` (one confirm click in the Supabase MCP prompt) and
+test with Settings > Notifications > Send a test notification in the app.

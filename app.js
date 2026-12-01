@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.77.2 / 20261201_16
+ * Version/build: fcf-v5.77.3 / 20261201_17
  */
 
-const FCF_VERSION = 'fcf-v5.77.2';
-const FCF_BUILD   = '20261201_16';
+const FCF_VERSION = 'fcf-v5.77.3';
+const FCF_BUILD   = '20261201_17';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -8454,7 +8454,15 @@ async function initAppInner() {
         liveActivity('update', { exId: ST.restTimer.exId, mode: 'rest', restEndsAtMs: ST.restTimer.endTs });
       }
       showToast('Restored your in-progress workout.');
-    } else if (restoreMealBuilder()) {
+    } else {
+      // No workout to come back to, so nothing should be on the Lock Screen.
+      // iOS keeps a Live Activity for hours on its own, well past the app
+      // that started it, so anything still running here is an orphan: a
+      // workout discarded before the fix above, or one lost some other way.
+      // endAll() is cheap and does nothing when there is nothing to end.
+      liveActivity('end');
+    }
+    if (!restored && restoreMealBuilder()) {
       // Only when no workout is being restored, so two restores never fight
       // over which tab to land on. The meal keeps for six hours, so it is
       // still there on the next launch if a workout wins this one.
@@ -16137,6 +16145,12 @@ function discardWorkout() {
   ST.workoutStartedAt = null;
   ST.workoutFirstLoggedAt = null;
   clearWorkoutState();
+  // BUG FIX (Dec 1 2026, reported on build 12): only setTheChocks() ended the
+  // Lock Screen timer, so discarding a workout left one running with nothing
+  // behind it - a dumbbell and 0/1 in the Dynamic Island for hours, until iOS
+  // expired it. 'end' is exempt from the no-workout guard in liveActivity(),
+  // so clearing ST.workout first is fine.
+  liveActivity('end');
   ST.tab = 'today';
   renderPage();
   showToast('Workout discarded.');

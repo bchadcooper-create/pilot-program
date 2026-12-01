@@ -50,6 +50,11 @@ struct FCFWorkoutLiveActivity: Widget {
             LockScreenView(context: context)
                 .activityBackgroundTint(fcfNavy)
                 .activitySystemActionForegroundColor(fcfGold)
+                // Tapping a running workout timer should land on the workout.
+                // Without this it just opens the app, which means Today -
+                // the wrong place when the thing you tapped is a rest timer
+                // (reported Dec 1 2026 on build 12).
+                .widgetURL(deepLink("flight"))
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
@@ -90,6 +95,7 @@ struct FCFWorkoutLiveActivity: Widget {
             } minimal: {
                 Image(systemName: context.state.mode == "rest" ? "timer" : "dumbbell.fill").foregroundColor(fcfGold)
             }
+            .widgetURL(deepLink("flight"))
             .keylineTint(fcfGold)
         }
     }

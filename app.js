@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.80.0 / 20261201_24
+ * Version/build: fcf-v5.80.1 / 20261201_25
  */
 
-const FCF_VERSION = 'fcf-v5.80.0';
-const FCF_BUILD   = '20261201_24';
+const FCF_VERSION = 'fcf-v5.80.1';
+const FCF_BUILD   = '20261201_25';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -2226,6 +2226,10 @@ const BIO_INFO = {
   hrv: {
     title: 'HRV Balance',
     text: 'HRV Balance is Oura\'s score (0-100) comparing your recent heart rate variability to your own 2-week baseline, not a raw HRV number, and not comparable between people. Higher means your nervous system is more recovered relative to your normal; lower means accumulated stress, poor sleep, illness, or overtraining is dragging on recovery. A single low day matters less than a multi-day downward trend, which is a real signal to back off training intensity.',
+  },
+  hrvBaseline: {
+    title: 'Your HRV Baseline',
+    text: 'Apple Health gives the app your HRV as a raw number in milliseconds (SDNN). A raw number on its own means very little: healthy crew range from the twenties to well over a hundred, so there is no good or bad value to compare yourself against. What matters is your own number against your own recent normal, which is why the app builds a personal baseline from your last two weeks and only flags a morning that is more than 20% below it.<br><br>That needs about five days of readings before it can say anything. Until then you will get no HRV alerts at all, and that is working correctly, not broken. Wear your watch to bed and it fills in on its own.<br><br>The baseline only uses days recorded by the same device. SDNN is not comparable between sensors, so if you change watches the count starts over rather than judging your first morning on the new one against the old one and telling you something is wrong. A few quiet days after a device change is expected.<br><br>If your wearable is a Whoop or a Garmin you will not see an HRV number here at all. Neither sends HRV to Apple Health: Whoop says so outright, citing that Apple records SDNN while Whoop records rMSSD, and Garmin does not include it in what it shares. Their own apps still have it. Sleep, steps and heart rate come through from both as normal.',
   },
   weight: {
     title: 'Body Weight Protocol',
@@ -9678,6 +9682,26 @@ async function hrvHistoryRows(beforeDateStr) {
   } catch (e) { return []; }
 }
 
+// How many comparable days are stored so far, for the status line on the
+// Devices page. Chad, Dec 1 2026: a member needs to see the baseline warming
+// up, otherwise five days of deliberate silence looks like a broken feature.
+// Cached on ST after the first fetch, so rendering the page cannot loop.
+async function loadHrvBaselineStatus(force) {
+  if (!ST.user) return;
+  const hk = ST.healthkit;
+  if (!hk || !hk.granted || hk.hrv == null) return;
+  if (ST._hrvStatusLoading) return;
+  if (ST.hrvBaseline && !force) return;
+  ST._hrvStatusLoading = true;
+  try {
+    const hist = hrvHistoryFromRows(await hrvHistoryRows(localDateStr(new Date())), hk.hrvSource);
+    const r = hrvLowVsBaseline(hk.hrv, hist);
+    ST.hrvBaseline = { days: hist.length, needed: 5, baseline: r.baseline };
+  } catch (e) { ST.hrvBaseline = null; }
+  ST._hrvStatusLoading = false;
+  if (ST.hrvBaseline) requestNativeRepaint();
+}
+
 // The app has asked Apple Health for heartRateVariabilitySDNN and
 // restingHeartRate since the first HealthKit build and never stored either,
 // so there was no history to build a baseline from and the HRV alert only
@@ -9712,6 +9736,7 @@ async function saveHealthSnapshot() {
   try {
     const { error } = await SB.from('daily_inputs').upsert(row, { onConflict: 'user_id,date' });
     if (error) throw error;
+    ST.hrvBaseline = null; // stored history just changed; let the status line re-read
   } catch (e) {
     _healthSnapshotKey = null; // let the next sync try again
     console.warn('Saving the Apple Health snapshot failed:', e);
@@ -20072,6 +20097,18 @@ function renderDevices(p) {
       parts.push('</div>');
     }
 
+    // HRV needs explaining, because the honest behaviour is five days of
+    // silence followed by alerts, and again after any device change.
+    if (hk.hrv != null) {
+      loadHrvBaselineStatus(false);
+      const b = ST.hrvBaseline;
+      let line;
+      if (!b) line = 'Building your personal HRV baseline…';
+      else if (b.days >= b.needed) line = 'Baseline ready: ' + b.baseline + ' ms, averaged over ' + b.days + ' matching day' + (b.days === 1 ? '' : 's') + '.';
+      else line = 'Baseline: ' + b.days + ' of ' + b.needed + ' days collected. No HRV alerts until there are ' + b.needed + '.';
+      parts.push('<div style="font-size:0.6875rem;color:var(--muted);margin-bottom:10px;line-height:1.5;cursor:pointer" onclick="showBioInfo(\'hrvBaseline\')">' +
+        line + ' <span class="info-i">i</span></div>');
+    }
     parts.push('<button class="btn btn-outline" onclick="refreshHealthKitNow(this)">↻ Refresh</button>');
     parts.push(healthBodyCardHtml());
     parts.push(healthWriteCardHtml());

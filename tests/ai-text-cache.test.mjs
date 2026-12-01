@@ -59,5 +59,27 @@ t('and recovers on the next write', aiTextGet('weekly') === 'recovered');
 
 t('oversized text is capped', (aiTextSet('weekly', 'x'.repeat(9000)), aiTextGet('weekly').length === 4000));
 
+// A card whose answer has become wrong, not merely old, must be forgettable.
+// aiTextSet refuses empty text, so aiTextClear is the only way out.
+function aiTextClear(slot) {
+  try {
+    const all = aiTextAll();
+    if (!(slot in all)) return;
+    delete all[slot];
+    localStorage.setItem(AI_TEXT_KEY, JSON.stringify(all));
+  } catch (e) {}
+}
+store[AI_TEXT_KEY] = JSON.stringify({
+  fuel:   { text: 'a note about a trip that is not happening', at: Date.now() },
+  weekly: { text: 'still perfectly good', at: Date.now() },
+});
+aiTextClear('fuel');
+t('a wrong answer can be cleared', aiTextGet('fuel') === null);
+t('clearing one leaves the others', aiTextGet('weekly') === 'still perfectly good');
+aiTextClear('fuel');
+t('clearing twice is harmless', aiTextGet('fuel') === null);
+aiTextClear('neverSeen');
+t('clearing an unknown card is harmless', aiTextGet('weekly') === 'still perfectly good');
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

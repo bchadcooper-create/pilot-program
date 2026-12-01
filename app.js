@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.76.6 / 20261201_10
+ * Version/build: fcf-v5.76.7 / 20261201_11
  */
 
-const FCF_VERSION = 'fcf-v5.76.6';
-const FCF_BUILD   = '20261201_10';
+const FCF_VERSION = 'fcf-v5.76.7';
+const FCF_BUILD   = '20261201_11';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -8417,6 +8417,11 @@ async function initAppInner() {
     if (restored) {
       restoreTimerState();
       switchTab('flight');
+      // The engaged workout survived; its Lock Screen activity did not.
+      liveActivity('start');
+      if (ST.restTimer?.active) {
+        liveActivity('update', { exId: ST.restTimer.exId, mode: 'rest', restEndsAtMs: ST.restTimer.endTs });
+      }
       showToast('Restored your in-progress workout.');
     } else if (restoreMealBuilder()) {
       // Only when no workout is being restored, so two restores never fight
@@ -9155,7 +9160,27 @@ function fcfDiag(event, detail) {
 }
 
 // What the native side said about the Lock Screen / Dynamic Island activity.
-window.addEventListener('fcf:liveActivity', (e) => { fcfDiag('liveActivity.result', e.detail || {}); });
+window.addEventListener('fcf:liveActivity', (e) => {
+  const d = e.detail || {};
+  fcfDiag('liveActivity.result', d);
+  // BUG FIX (Dec 1 2026, found on Chad's phone with these very rows): the
+  // Lock Screen activity was only ever started by ENGAGE WORKOUT, but a
+  // workout outlives the page that engaged it. iOS reclaims a backgrounded
+  // web view and the workout comes back from storage on the next launch with
+  // no activity running, so every later update answered not_started and the
+  // rest timer never appeared. Re-arming here rather than only on the restore
+  // path means any other way of losing the activity heals itself too: an
+  // activity iOS ended on its own, a crash, a manual reload.
+  if (d.code === 'not_started' && ST.workout && !_laReArming) {
+    _laReArming = true;
+    const last = _laLastExtra;              // read before start() overwrites it
+    liveActivity('start');
+    // Start carries the workout, not the rest countdown, so put the caller's
+    // own state back on top of it.
+    if (last) setTimeout(() => { try { liveActivity('update', last); } catch (err) {} }, 150);
+    setTimeout(() => { _laReArming = false; }, 5000);
+  }
+});
 
 /// One snapshot of what the app thinks it can do, written at sign-in.
 function fcfDiagCapabilities() {
@@ -9318,9 +9343,12 @@ function prefillBioFromHealth() {
 }
 
 // ── Live Activity (rest timer and workout in progress)
+let _laLastExtra = null;   // last start/update payload, for re-arming
+let _laReArming = false;   // one re-arm at a time, never a loop
 function liveActivity(action, extra) {
   if (!nativeCap('liveActivity')) { fcfDiag('liveActivity.skip', { action, why: 'no_capability' }); return; }
   const wk = ST.workout; if (!wk && action !== 'end') { fcfDiag('liveActivity.skip', { action, why: 'no_workout' }); return; }
+  if (action === 'end') _laLastExtra = null; else if (extra) _laLastExtra = extra;
   const all = wk ? [...wk.taxi, ...wk.takeoff, ...wk.enroute, ...wk.landing] : [];
   const exId = extra && extra.exId;
   const ex = all.find(x => x.id === exId) || all.find(x => ST.sets[x.id] && ST.sets[x.id].some(s => s.reps || s.weight || s.seconds)) || all[0];

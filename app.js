@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.78.1 / 20261201_21
+ * Version/build: fcf-v5.79.0 / 20261201_22
  */
 
-const FCF_VERSION = 'fcf-v5.78.1';
-const FCF_BUILD   = '20261201_21';
+const FCF_VERSION = 'fcf-v5.79.0';
+const FCF_BUILD   = '20261201_22';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -5198,6 +5198,11 @@ function applyProfileToState(profile) {
   if (profile.flightSchedule)               ST.flightSchedule = profile.flightSchedule;
   if (profile.flightScheduleRaw)            ST.flightScheduleRaw = profile.flightScheduleRaw;
   if (profile.scheduleSource)               ST.scheduleSource = profile.scheduleSource;
+  // BUG FIX (Dec 1 2026): goalPicked was set in memory by saveGoalLevel and
+  // never saved or hydrated, so step 2 of the setup card un-ticked itself on
+  // every reload. goal and level both have defaults, so nothing else can tell
+  // a deliberate pick from one nobody has touched.
+  if (profile.goalPicked)                   ST.goalPicked = true;
   if (profile.sex)                          ST.sex = profile.sex;
   // BUG FIX (reported: weight/height "not remembering" — confirmed real,
   // but not the field the report assumed. weight_lbs/height_in are dead
@@ -5677,10 +5682,13 @@ async function bootAppInner() {
   setTimeout(planScheduleUploadAlert, 4000);
   setTimeout(todayCrewRequestsBoot, 2500);
 
-  if (!ST.sex && !localStorage.getItem('fcf_profile_intro')) {
-    localStorage.setItem('fcf_profile_intro', '1');
+  // The redirect happens once, so the app never hijacks a launch twice. The
+  // card itself keeps showing while setup is unfinished, which is what makes
+  // it resumable: see setupSteps().
+  if (setupIncomplete() && !localStorage.getItem(SETUP_REDIRECTED_KEY)) {
+    try { localStorage.setItem(SETUP_REDIRECTED_KEY, '1'); } catch (e) {}
     ST.tab = 'profile';
-    ST.firstRun = true; // shows the welcome card and the Done button on Pilot Profile
+    ST.firstRun = true; // the guided pass: no back link, a Done button at the end
   }
 
   ST.muscleGroup = getRecommendedNext();
@@ -12751,9 +12759,10 @@ async function toggleInjury(region) {
 }
 
 async function saveGoalLevel() {
-  ST.goalPicked = true; // ticks step 2 on the first-run welcome card
+  ST.goalPicked = true; // ticks step 2 on the setup card
   try {
     const profile = (await dbGetProfile()) || {};
+    profile.goalPicked = true; // durable, so setup progress survives a reload
     profile.goal = ST.goal;
     profile.level = ST.level;
     profile.stepGoal = ST.stepGoal;
@@ -18523,14 +18532,25 @@ function renderProfile(p) {
   const parts = [ST.firstRun ? '' : moreBackLink()];
   // First visit after sign-up (Nov 19 2026 test run: a new member landed on
   // this long settings page with no welcome and no way to tell when they
-  // were finished).
-  if (ST.firstRun) {
+  // were finished), and every visit after that until setup is finished.
+  if (ST.firstRun || setupIncomplete()) {
+    const steps = setupSteps();
+    const left = setupRemaining();
     const done = (ok) => ok ? '<span style="color:var(--green)">✓</span>' : '<span style="color:var(--muted)">○</span>';
+    // A member coming back to an unfinished setup is not being welcomed, they
+    // are being picked back up. Saying how much is left is the whole point:
+    // the old card could not, because it never knew it was a second visit.
+    const resuming = !ST.firstRun || steps.some(x => x.done);
+    const title = resuming ? 'Pick up where you left off' : 'Welcome aboard';
+    const blurb = resuming
+      ? (left === 1 ? 'One thing left, about a minute.' : left + ' things left, about a minute each.')
+      : 'Two minutes of setup and your workouts and targets are built around you. Everything here can be changed later.';
     parts.push('<div class="card mb12" style="border-color:var(--gold);background:linear-gradient(160deg, rgba(201,168,76,0.08), var(--bg3))">' +
-      '<div style="font-size:1.0625rem;font-weight:700;margin-bottom:6px">Welcome aboard</div>' +
-      '<div style="font-size:0.8125rem;color:var(--muted);line-height:1.55;margin-bottom:10px">Two minutes of setup and your workouts and targets are built around you. Everything here can be changed later.</div>' +
-      '<div style="font-size:0.8125rem;line-height:1.9">' + done(!!ST.sex && !!ST.lastWeight) + ' 1. Body metrics: sex, height, age, weight<br>' + done(!!ST.goalPicked) + ' 2. Mission objective and fitness level<br>' + done(!!ST.nutritionGoals) + ' 3. Fuel plan (optional)</div>' +
-      '</div>');
+      '<div style="font-size:1.0625rem;font-weight:700;margin-bottom:6px">' + title + '</div>' +
+      '<div style="font-size:0.8125rem;color:var(--muted);line-height:1.55;margin-bottom:10px">' + blurb + '</div>' +
+      '<div style="font-size:0.8125rem;line-height:1.9">' +
+        steps.map((x, i) => done(x.done) + ' ' + (i + 1) + '. ' + x.label).join('<br>') +
+      '</div></div>');
   }
   parts.push('<div class="section-label" style="margin-top:0">' + profileTitle().toUpperCase() + '</div>');
 
@@ -21916,6 +21936,25 @@ function bodyClockForAI() {
 // those four automatically from real state, links each straight to where
 // it's set, and removes itself once everything's done (or on dismiss).
 const SETUP_DISMISS_KEY = 'fcf_setup_checklist_dismissed';
+// ── Setup progress ───────────────────────────────────────────────────────
+// Read from the data, never from a "have we shown this" flag. Until now the
+// first-run card was gated on localStorage and fired exactly once: anyone
+// interrupted partway - a boarding call, a phone call, the gate agent - came
+// back to Today with a half-built profile, no welcome card, no Done button
+// and nothing pointing them back in. Deriving it means setup can be picked up
+// on any launch and on any device, and finishes itself the moment the last
+// piece of data arrives.
+const SETUP_REDIRECTED_KEY = 'fcf_setup_redirected';
+function setupSteps() {
+  return [
+    { key: 'body',     label: 'Body metrics: sex, height, age, weight', done: !!(ST.sex && ST.lastWeight) },
+    { key: 'training', label: 'Mission objective and fitness level',    done: !!ST.goalPicked },
+    { key: 'schedule', label: 'Your flight schedule',                   done: !!(ST.flightSchedule?.length || ST.calendarEvents?.length) },
+  ];
+}
+function setupRemaining() { return setupSteps().filter(s => !s.done).length; }
+function setupIncomplete() { return setupRemaining() > 0; }
+
 function getSetupChecklist() {
   const isNative = typeof FCFBridge !== 'undefined' && FCFBridge.isNative;
   const hasSchedule = !!(ST.flightSchedule?.length || ST.calendarEvents?.length);

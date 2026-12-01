@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.77.4 / 20261201_18
+ * Version/build: fcf-v5.77.5 / 20261201_19
  */
 
-const FCF_VERSION = 'fcf-v5.77.4';
-const FCF_BUILD   = '20261201_18';
+const FCF_VERSION = 'fcf-v5.77.5';
+const FCF_BUILD   = '20261201_19';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -5825,6 +5825,16 @@ function aiTextGet(slot) {
   if (!hit || !hit.text || Date.now() - (hit.at || 0) > 24 * 60 * 60 * 1000) return null;
   return hit.text;
 }
+/// Forgets a card's last answer, for when it has become wrong rather than
+/// merely old. aiTextSet refuses empty text on purpose, so it cannot do this.
+function aiTextClear(slot) {
+  try {
+    const all = aiTextAll();
+    if (!(slot in all)) return;
+    delete all[slot];
+    localStorage.setItem(AI_TEXT_KEY, JSON.stringify(all));
+  } catch (e) {}
+}
 function aiTextSet(slot, text) {
   try {
     if (!text) return;
@@ -10077,7 +10087,22 @@ async function loadFuelLogistics() {
         alreadyPast: new Date(e.end).getTime() < now.getTime(),
       }));
 
-    if (!events.length) return;
+    // BUG FIX (Dec 1 2026, same day, found because the first fix looked like
+    // it had not worked): a day with nothing scheduled used to return here
+    // silently, which was harmless while the card could only ever have been
+    // filled by today's own schedule. It is not harmless now. The card keeps
+    // its last answer across launches (see aiTextGet), so returning early
+    // left a note about yesterday's trip sitting on a day with no trip - and
+    // nothing could ever replace it, because replacing it is what this
+    // function was returning out of. Clearing it is the whole point: this
+    // card is about which gap in a duty day to eat in, and a day with no
+    // duty has no gaps to rank.
+    if (!events.length) {
+      aiTextClear('fuel');
+      const emptyCard = document.getElementById('aiFuelCard');
+      if (emptyCard) emptyCard.style.display = 'none';
+      return;
+    }
 
     // BUG FIX (reported issue with a proposed fix reviewed and verified
     // against the real data model before applying): the context sent

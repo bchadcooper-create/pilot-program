@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.80.1 / 20261201_25
+ * Version/build: fcf-v5.81.0 / 20261201_26
  */
 
-const FCF_VERSION = 'fcf-v5.80.1';
-const FCF_BUILD   = '20261201_25';
+const FCF_VERSION = 'fcf-v5.81.0';
+const FCF_BUILD   = '20261201_26';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -2230,6 +2230,10 @@ const BIO_INFO = {
   hrvBaseline: {
     title: 'Your HRV Baseline',
     text: 'Apple Health gives the app your HRV as a raw number in milliseconds (SDNN). A raw number on its own means very little: healthy crew range from the twenties to well over a hundred, so there is no good or bad value to compare yourself against. What matters is your own number against your own recent normal, which is why the app builds a personal baseline from your last two weeks and only flags a morning that is more than 20% below it.<br><br>That needs about five days of readings before it can say anything. Until then you will get no HRV alerts at all, and that is working correctly, not broken. Wear your watch to bed and it fills in on its own.<br><br>The baseline only uses days recorded by the same device. SDNN is not comparable between sensors, so if you change watches the count starts over rather than judging your first morning on the new one against the old one and telling you something is wrong. A few quiet days after a device change is expected.<br><br>If your wearable is a Whoop or a Garmin you will not see an HRV number here at all. Neither sends HRV to Apple Health: Whoop says so outright, citing that Apple records SDNN while Whoop records rMSSD, and Garmin does not include it in what it shares. Their own apps still have it. Sleep, steps and heart rate come through from both as normal.',
+  },
+  healthReadiness: {
+    title: 'Readiness, from Apple Health',
+    text: 'This is the app\'s own score, built from the three signals Apple Health supplies: your HRV, your resting heart rate and how long you slept. Those are the same three that most commercial readiness scores are built on. Each one is judged against your own recent baseline, never against other people.<br><br>Sitting exactly on your own normal scores 75, which is a GO. The score drops when your HRV falls below your baseline, when your resting pulse sits above it, or when you are short on sleep, and the three tiles below it show which of those is responsible.<br><br>Worth being straight about the limits. Your HRV and resting heart rate compared with your own baseline are the parts that research supports. A single blended number like this one has not been validated against health outcomes by anyone, including the ring and strap makers who sell them, which is why the breakdown always sits beside it rather than behind a tap. Resting heart rate is the most accurately measured of the three; HRV from a wrist sensor carries real error, and a single morning is noisier than a trend across several days.<br><br>It needs about five days of readings before it will show at all. Your own GO / MARGINAL / NO-GO selection always overrides it, and sleep is counted as hours slept only, never sleep stages, because stage detection from a wrist is not reliable enough to score.',
   },
   weight: {
     title: 'Body Weight Protocol',
@@ -5644,12 +5648,20 @@ async function bootAppInner() {
   if (mostRecentOura) {
     ST.ouraScore = mostRecentOura.readiness_score ?? null;
     ST.ouraData  = mostRecentOura;
-    // Yesterday's score must not set today's condition (see ouraRowIsToday).
-    if (ST.ouraScore !== null && ouraRowIsToday()) {
-      ST.fatigue = ST.ouraScore >= 70 ? 'go' : ST.ouraScore >= 60 ? 'marginal' : 'nogo';
-    } else if (ST.readiness) {
-      ST.fatigue = ST.readiness <= 2 ? 'nogo' : ST.readiness === 3 ? 'marginal' : 'go';
-    }
+  }
+  // BUG FIX (found Dec 1 2026 while adding the Apple Health score): this whole
+  // block used to sit inside `if (mostRecentOura)`, so the self-reported
+  // fallback never ran for a member who had no Oura row at all. Someone with
+  // no ring rated their readiness 1 out of 5 and the app still pre-selected
+  // nothing. Now the ladder runs for everyone: today's Oura score, else the
+  // Apple Health score, else what the member said themselves.
+  // Yesterday's score must not set today's condition (see ouraRowIsToday).
+  if (ST.ouraScore !== null && ouraRowIsToday()) {
+    ST.fatigue = readinessCondition(ST.ouraScore);
+  } else if (ST.healthReadiness) {
+    ST.fatigue = ST.healthReadiness.condition;
+  } else if (ST.readiness) {
+    ST.fatigue = ST.readiness <= 2 ? 'nogo' : ST.readiness === 3 ? 'marginal' : 'go';
   }
   ST.lastSession = lastSession;
   if (ST.lastSession && (!ST.sessionCache || !ST.sessionCache.find(s => s.date === ST.lastSession.date))) {
@@ -8065,6 +8077,9 @@ function restoreWorkoutState() {
     ST.muscleGroup = saved.muscleGroup;
     ST.goal = saved.goal;
     ST.fatigue = saved.fatigue;
+    // The session was started under this condition; a health sync landing
+    // mid-workout must not change it underneath the member.
+    ST.fatigueTouched = true;
     ST.level = saved.level;
     ST.expanded = saved.expanded || {};
     ST.workoutStartedAt = saved.workoutStartedAt || saved.savedAt;
@@ -9377,7 +9392,12 @@ window.addEventListener('fcf:healthBody', (e) => {
 window.addEventListener('fcf:healthkit', () => { requestHealthBody(false); });
 // Keeps a per-day HRV / resting-HR record so the alert above has a personal
 // baseline to compare against. No-ops until there is a changed reading.
-window.addEventListener('fcf:healthkit', () => { saveHealthSnapshot(); });
+window.addEventListener('fcf:healthkit', () => {
+  // The write first, then re-read: saveHealthSnapshot clears the cached
+  // status when it stores a new reading, and Today needs the score even
+  // though only the Devices page shows the breakdown.
+  saveHealthSnapshot().then(() => loadHrvBaselineStatus(true)).catch(() => {});
+});
 // Observers: Health changed while we were not looking. One refresh, throttled natively to 60 s.
 window.addEventListener('fcf:healthChanged', () => {
   if (document.visibilityState !== 'visible') return;
@@ -9674,12 +9694,101 @@ async function hrvHistoryRows(beforeDateStr) {
   const since = localDateStr(new Date(Date.now() - 14 * 86400000));
   try {
     const { data, error } = await SB.from('daily_inputs')
-      .select('hrv_ms, hrv_source').eq('user_id', ST.user.id)
-      .gte('date', since).lt('date', beforeDateStr)
-      .not('hrv_ms', 'is', null);
+      .select('hrv_ms, hrv_source, resting_hr').eq('user_id', ST.user.id)
+      .gte('date', since).lt('date', beforeDateStr);
     if (error) throw error;
-    return data || [];
+    // Filtered here rather than in the query: at most 14 rows, and a wrong
+    // server-side filter would fail silently through the catch below.
+    return (data || []).filter(r => r && (r.hrv_ms != null || r.resting_hr != null));
   } catch (e) { return []; }
+}
+
+// ─── READINESS FROM APPLE HEALTH ────────────────────────────────────────────
+// A readiness score for members with no Oura ring. Built from the only three
+// signals Apple Health actually supplies for this: HRV, resting heart rate and
+// sleep duration. Those are the three that 86%, 79% and 71% of fourteen
+// commercial readiness scores use, so the shape is the industry's, not ours.
+//
+// Honest about what it is: the three components judged against the member's
+// own baseline are the part that research has at least partly validated. The
+// single blended number is not validated against health outcomes by anyone,
+// Oura and Whoop included, which is why the breakdown is always shown beside
+// it and the member's own Pilot Condition button always overrides it.
+//
+// Design decisions, all pinned in tests/health-readiness.test.mjs:
+//   * on baseline scores 75, a solid GO, so the top of the gauge is
+//     reachable. A published calculator that centres normal at 50 cannot
+//     produce a score above about 77, which makes it useless at the top.
+//   * 20% below HRV baseline puts that component at 25, exactly where the
+//     separate HRV alert fires, so the two can never contradict each other.
+//   * resting HR counts absolute beats above baseline, not a ratio, because
+//     "about 5 beats" is the documented rule of thumb and a ratio would mean
+//     different things to a 45bpm member and a 70bpm one.
+//   * sleep uses DURATION only. Stage detection from wrist sensors is
+//     unreliable, so stages are never an input here.
+//   * every component is rounded before it is weighted, so the number shown
+//     in the breakdown is the number that produced the total.
+function clampScore(n, lo, hi) { return Math.max(lo, Math.min(hi, n)); }
+
+function hrvPartScore(hrv, baseline) {
+  if (!(hrv > 0) || !(baseline > 0)) return null;
+  const ratio = hrv / baseline;
+  return Math.round(clampScore(ratio >= 1 ? 75 + (ratio - 1) * 167 : 75 - (1 - ratio) * 250, 0, 100));
+}
+
+function rhrPartScore(rhr, baseline) {
+  if (!(rhr > 0) || !(baseline > 0)) return null;
+  const delta = rhr - baseline; // positive is worse
+  return Math.round(clampScore(delta <= 0 ? 75 + (-delta) * 3 : 75 - delta * 5, 0, 100));
+}
+
+// Anchors follow the app's own existing sleep guidance (see BIO_INFO
+// sleepHours: under 6 hours marginal, under 5 no-go), so one number does not
+// contradict the other.
+const SLEEP_ANCHORS = [[3.5, 0], [4, 5], [5, 25], [6, 55], [6.5, 75], [7, 80], [7.5, 88], [8, 95], [9, 100]];
+function sleepPartScore(minutes) {
+  if (!(minutes > 0)) return null;
+  const h = minutes / 60;
+  if (h <= SLEEP_ANCHORS[0][0]) return 0;
+  const last = SLEEP_ANCHORS[SLEEP_ANCHORS.length - 1];
+  if (h >= last[0]) return last[1];
+  for (let i = 1; i < SLEEP_ANCHORS.length; i++) {
+    const [x1, y1] = SLEEP_ANCHORS[i - 1], [x2, y2] = SLEEP_ANCHORS[i];
+    if (h <= x2) return Math.round(clampScore(y1 + ((h - x1) / (x2 - x1)) * (y2 - y1), 0, 100));
+  }
+  return null;
+}
+
+// The same bands the app already maps Oura's score onto, so GO / MARGINAL /
+// NO-GO means one thing in this app regardless of which device produced it.
+function readinessCondition(score) {
+  return score >= 70 ? 'go' : score >= 60 ? 'marginal' : 'nogo';
+}
+
+function healthReadinessScore(i) {
+  const d = i || {};
+  const defs = [
+    { key: 'hrv',   label: 'HRV',        weight: 0.40, score: hrvPartScore(d.hrv, d.hrvBaseline), value: d.hrv,          baseline: d.hrvBaseline || null },
+    { key: 'rhr',   label: 'Resting HR', weight: 0.35, score: rhrPartScore(d.rhr, d.rhrBaseline), value: d.rhr,          baseline: d.rhrBaseline || null },
+    { key: 'sleep', label: 'Sleep',      weight: 0.25, score: sleepPartScore(d.sleepMinutes),     value: d.sleepMinutes, baseline: null },
+  ];
+  const parts = defs.filter(p => p.score !== null);
+  // Sleep on its own is not readiness.
+  if (!parts.some(p => p.key === 'hrv' || p.key === 'rhr')) return null;
+  const weight = parts.reduce((s, p) => s + p.weight, 0);
+  if (weight < 0.5) return null;
+  // Reweighted across whatever is present, so a missing signal lowers
+  // confidence rather than silently scoring itself zero.
+  const score = Math.round(parts.reduce((s, p) => s + p.score * p.weight, 0) / weight);
+  return { score, condition: readinessCondition(score), parts };
+}
+
+// Mean of a member's own recent values. Same five-day bar as the HRV alert:
+// fewer than that is not a baseline.
+function baselineFrom(values, minDays) {
+  const v = (values || []).map(Number).filter(n => isFinite(n) && n > 0);
+  if (v.length < (minDays || 5)) return null;
+  return Math.round(v.reduce((a, b) => a + b, 0) / v.length);
 }
 
 // How many comparable days are stored so far, for the status line on the
@@ -9689,15 +9798,36 @@ async function hrvHistoryRows(beforeDateStr) {
 async function loadHrvBaselineStatus(force) {
   if (!ST.user) return;
   const hk = ST.healthkit;
-  if (!hk || !hk.granted || hk.hrv == null) return;
+  // Not HRV-only: a Whoop or Garmin member gets no HRV through Apple Health
+  // at all, but their resting heart rate and sleep do arrive, and those two
+  // carry enough weight between them to score. Resting HR is also the signal
+  // measured most accurately across devices.
+  if (!hk || !hk.granted || (hk.hrv == null && hk.restingHR == null)) return;
   if (ST._hrvStatusLoading) return;
   if (ST.hrvBaseline && !force) return;
   ST._hrvStatusLoading = true;
   try {
-    const hist = hrvHistoryFromRows(await hrvHistoryRows(localDateStr(new Date())), hk.hrvSource);
+    const rows = await hrvHistoryRows(localDateStr(new Date()));
+    const hist = hrvHistoryFromRows(rows, hk.hrvSource);
     const r = hrvLowVsBaseline(hk.hrv, hist);
     ST.hrvBaseline = { days: hist.length, needed: 5, baseline: r.baseline };
-  } catch (e) { ST.hrvBaseline = null; }
+    // Resting heart rate needs no source filter: unlike SDNN, bpm means the
+    // same thing on every device, and it is the one signal shown to be
+    // measured accurately across them. So this baseline survives a device
+    // change that resets the HRV one.
+    const rhrBaseline = baselineFrom(rows.map(x => x.resting_hr), 5);
+    ST.healthReadiness = healthReadinessScore({
+      hrv: hk.hrv, hrvBaseline: r.baseline,
+      rhr: hk.restingHR, rhrBaseline,
+      sleepMinutes: lastSleepMinutes(hk),
+    });
+    // Pre-select the condition, but never over the top of a deliberate
+    // choice, and never over a fresh Oura score.
+    const ouraFresh = ST.ouraScore !== null && ouraRowIsToday();
+    if (ST.healthReadiness && !ST.fatigueTouched && !ouraFresh) {
+      ST.fatigue = ST.healthReadiness.condition;
+    }
+  } catch (e) { ST.hrvBaseline = null; ST.healthReadiness = null; }
   ST._hrvStatusLoading = false;
   if (ST.hrvBaseline) requestNativeRepaint();
 }
@@ -12677,9 +12807,9 @@ async function renderPreflight(p) {
 
     const condBtns =
       '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:10px">' +
-      '<div class="env-btn '+(ST.fatigue==='go'?'sel':'')+'" onclick="ST.fatigue=\'go\';renderPage()"><div class="ei">'+statusDot('go', 18)+'</div><div class="el">GO</div><div style="font-size:0.5625rem;color:var(--muted);margin-top:2px">Full protocol</div></div>' +
-      '<div class="env-btn '+(ST.fatigue==='marginal'?'sel':'')+'" onclick="ST.fatigue=\'marginal\';renderPage()"><div class="ei">'+statusDot('marginal', 18)+'</div><div class="el">MARGINAL</div><div style="font-size:0.5625rem;color:var(--muted);margin-top:2px">Light only</div></div>' +
-      '<div class="env-btn '+(ST.fatigue==='nogo'?'sel':'')+'" onclick="ST.fatigue=\'nogo\';renderPage()"><div class="ei">'+statusDot('nogo', 18)+'</div><div class="el">NO-GO</div><div style="font-size:0.5625rem;color:var(--muted);margin-top:2px">Mobility only</div></div>' +
+      '<div class="env-btn '+(ST.fatigue==='go'?'sel':'')+'" onclick="ST.fatigue=\'go\';ST.fatigueTouched=true;renderPage()"><div class="ei">'+statusDot('go', 18)+'</div><div class="el">GO</div><div style="font-size:0.5625rem;color:var(--muted);margin-top:2px">Full protocol</div></div>' +
+      '<div class="env-btn '+(ST.fatigue==='marginal'?'sel':'')+'" onclick="ST.fatigue=\'marginal\';ST.fatigueTouched=true;renderPage()"><div class="ei">'+statusDot('marginal', 18)+'</div><div class="el">MARGINAL</div><div style="font-size:0.5625rem;color:var(--muted);margin-top:2px">Light only</div></div>' +
+      '<div class="env-btn '+(ST.fatigue==='nogo'?'sel':'')+'" onclick="ST.fatigue=\'nogo\';ST.fatigueTouched=true;renderPage()"><div class="ei">'+statusDot('nogo', 18)+'</div><div class="el">NO-GO</div><div style="font-size:0.5625rem;color:var(--muted);margin-top:2px">Mobility only</div></div>' +
       '</div>';
 
     if (ST.ouraConnected && ouraRowIsToday()) {
@@ -12913,6 +13043,7 @@ function setReadiness(n) {
   // Suggests Pilot Condition — same pattern as Oura's auto-set. The GO/
   // MARGINAL/NO-GO buttons remain a manual override at all times.
   ST.fatigue = n <= 2 ? 'nogo' : n === 3 ? 'marginal' : 'go';
+  ST.fatigueTouched = true;
   renderPage();
 }
 
@@ -21304,10 +21435,17 @@ function getTodayContext() {
   // A row from an earlier day is not today's readiness (see ouraRowIsToday).
   const fresh = ouraRowIsToday();
   const sleepScore = fresh ? (ST.ouraData?.sleep_score ?? null) : null;
+  // A member with no ring still gets a go/no-go call. Oura wins when its row
+  // is today's, because its score has contributors Apple Health cannot give
+  // (body temperature, recovery index); Apple Health fills the gap otherwise.
+  const ouraReadiness   = fresh ? (ST.ouraScore ?? null) : null;
+  const healthReadiness = ST.healthReadiness?.score ?? null;
+  const readiness       = ouraReadiness !== null ? ouraReadiness : healthReadiness;
   return {
     now, hour: now.getHours(),
     sched,
-    oura: { readiness: fresh ? (ST.ouraScore ?? null) : null, sleep: sleepScore,
+    readinessSource: ouraReadiness !== null ? 'oura' : (healthReadiness !== null ? 'health' : null),
+    oura: { readiness, sleep: sleepScore,
             activity: fresh ? (ST.ouraData?.activity_score ?? null) : null,
             missingToday: ouraMissingToday(),
             // Prefer Oura's step count (consistent with readiness/sleep/
@@ -21803,6 +21941,31 @@ function buildOuraTopSectionHTML(ctx) {
       parts.push(glowTile(l,v,col,vc,sub));
     });
     parts.push('</div>');
+  } else if (ST.healthReadiness) {
+    // Chad, Dec 1 2026: show the score AND its three parts, so a pilot can
+    // see what drove a NO-GO rather than being handed a bare number. The
+    // blended number is the unvalidated part; the components against the
+    // member's own baseline are the part that holds up, so they are never
+    // hidden behind a tap.
+    const hr = ST.healthReadiness;
+    const scoreColor = hr.score >= 85 ? 'var(--green)' : hr.score >= 70 ? 'var(--text)' : hr.score >= 60 ? 'var(--amber)' : 'var(--red)';
+    parts.push('<div class="fb" style="margin-bottom:10px;cursor:pointer" onclick="showBioInfo(\'healthReadiness\')">' +
+      '<span style="font-size:0.8125rem">Readiness, from Apple Health <span class="info-i">i</span></span>' +
+      '<span style="font-family:var(--mono);font-size:1.5rem;font-weight:700;color:' + scoreColor + '">' + hr.score + '</span></div>');
+    const tileFor = {
+      hrv:   ['HRV', 'green', p => p.value + ' ms', p => p.baseline ? (p.value === p.baseline ? 'on baseline' : (p.value > p.baseline ? '+' : '\u2212') + Math.abs(p.value - p.baseline) + ' vs ' + p.baseline) : null],
+      rhr:   ['RESTING HR', 'red', p => p.value, p => p.baseline ? (p.value === p.baseline ? 'on baseline' : (p.value > p.baseline ? '+' : '\u2212') + Math.abs(p.value - p.baseline) + ' bpm') : null],
+      sleep: ['SLEEP', 'blue', p => fmtSleepHM(p.value * 60), () => null],
+    };
+    parts.push('<div style="display:grid;grid-template-columns:repeat(' + hr.parts.length + ',1fr);gap:8px;margin-bottom:16px">');
+    hr.parts.forEach(pt => {
+      const [label, col, fmtVal, fmtSub] = tileFor[pt.key];
+      // Coloured by that component's own contribution, so a weak link is
+      // visible without reading a second number.
+      const vc = pt.score >= 85 ? 'var(--green)' : pt.score >= 70 ? 'var(--text)' : pt.score >= 60 ? 'var(--amber)' : 'var(--red)';
+      parts.push(glowTile(label, fmtVal(pt), col, vc, fmtSub(pt)));
+    });
+    parts.push('</div>');
   }
 
   // One coaching card, never two (owner, Oct 8: "someone who is pro
@@ -21875,6 +22038,7 @@ function setReadinessFromToday(n) {
   ST.readiness = n;
   persistDailyInputs();
   ST.fatigue = n <= 2 ? 'nogo' : n === 3 ? 'marginal' : 'go';
+  ST.fatigueTouched = true;
   updateOuraTopSection();
   if (isPro()) loadFatigueCalibration(getTodayContext());
 }

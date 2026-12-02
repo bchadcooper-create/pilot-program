@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.85.1 / 20261202_01
+ * Version/build: fcf-v5.86.0 / 20261202_02
  */
 
-const FCF_VERSION = 'fcf-v5.85.1';
-const FCF_BUILD   = '20261202_01';
+const FCF_VERSION = 'fcf-v5.86.0';
+const FCF_BUILD   = '20261202_02';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -430,7 +430,8 @@ const ST = {
   flightHrsRaw: '',
   sex: null,
   heightIn: null,
-  age: null,
+  age: null,          // derived from dob; kept for anything that reads it
+  dob: null,          // source of truth, so a birthday is not missed
   lastWeight: null,
   injuries: [],       // persistent (profile) — active flagged body regions
   customProfiles: [],       // persistent (profile) — saved 'Build Your Own' routines
@@ -5324,7 +5325,12 @@ function applyProfileToState(profile) {
   // profile.username are set on save — this function simply never read
   // either one back into ST on boot, so every reload reverted both to
   // their defaults regardless of what was in the database.
-  if (profile.age)                          ST.age = profile.age;
+  if (profile.dob) {
+    ST.dob = profile.dob;
+    const a = ageFromDob(profile.dob, localDateStr(new Date()));
+    if (a != null) ST.age = a;                // recomputed every load
+    else if (profile.age) ST.age = profile.age;
+  } else if (profile.age)                   ST.age = profile.age;
   if (profile.username)                     ST.username = profile.username;
   if (profile.homeBase)                     ST.homeBase = cleanBase(profile.homeBase);
   ST.crewRole = cleanCrewRole(profile.crewRole);
@@ -13347,12 +13353,22 @@ async function saveBodyMetrics() {
   const ft = parseInt(ftEl?.value) || 0;
   const inches = parseFloat(inEl?.value) || 0;
   // An untouched form used to answer "Body metrics saved."
-  if (!sexEl?.value && !ft && !inches && !(ageEl?.value || '').trim() && !(document.getElementById('bmWeight')?.value || '').trim() && !(document.getElementById('bmUsername')?.value || '').trim() && !(document.getElementById('bmBase')?.value || '').trim() && !ST.sex && !ST.lastWeight) {
+  if (!sexEl?.value && !ft && !inches && !(ageEl?.value || '').trim() && !(document.getElementById('bmDob')?.value || '').trim() && !(document.getElementById('bmWeight')?.value || '').trim() && !(document.getElementById('bmUsername')?.value || '').trim() && !(document.getElementById('bmBase')?.value || '').trim() && !ST.sex && !ST.lastWeight) {
     showBigToast('Nothing to save yet. Add your sex and weight at least: they set your calorie targets and strength scoring.', 'warn'); return;
   }
   ST.sex = sexEl?.value || null;
   ST.heightIn = (ft || inches) ? ft*12 + inches : null;
-  ST.age = parseInt(ageEl?.value) || null;
+  // profile.age is still written so anything reading it keeps working, but the
+  // date is now the source of truth and the number is derived from it.
+  const dobEl = document.getElementById('bmDob');
+  const dobVal = (dobEl?.value || '').trim();
+  if (dobVal && ageFromDob(dobVal, localDateStr(new Date())) != null) {
+    ST.dob = dobVal;
+    ST.age = ageFromDob(dobVal, localDateStr(new Date()));
+  } else if (!dobVal) {
+    ST.dob = null;
+    ST.age = parseInt(ageEl?.value) || ST.age || null;
+  }
   const unameEl = document.getElementById('bmUsername');
   const rawUname = (unameEl?.value || '').trim().replace(/[^A-Za-z0-9_\- ]/g, '').slice(0, 20);
   const hadUsername = !!ST.username;
@@ -13367,6 +13383,7 @@ async function saveBodyMetrics() {
   profile.sex = ST.sex;
   profile.heightIn = ST.heightIn;
   profile.age = ST.age;
+  profile.dob = ST.dob || null;
   const newWeight = cleanBodyWeight(wtFromInput(document.getElementById('bmWeight')?.value));
   // A changed weight stays "to be logged" until the weigh-in log has it, so
   // a save that fails and is tapped again still records it.
@@ -19671,8 +19688,18 @@ function renderProfile(p) {
   parts.push('</select>');
   parts.push('</div></div>');
   parts.push('</div>');
-  parts.push('<div class="field"><label>Age <span class="info-i" onclick="showBioInfo(\'age\')">i</span></label>');
-  parts.push('<input id="bmAge" type="text" inputmode="numeric" placeholder="e.g. 42" value="'+(ST.age||'')+'"></div>');
+  // Date of birth rather than an age, so it cannot go stale. Members who only
+  // ever gave an age keep working: their number still shows until they fill
+  // this in. The age itself is derived and never typed.
+  const _derivedAge = ageToday();
+  const _shownAge = _derivedAge != null ? _derivedAge : (ST.age || null);
+  parts.push('<div class="field"><label>Date of Birth <span class="info-i" onclick="showBioInfo(\'age\')">i</span></label>');
+  parts.push('<input id="bmDob" type="date" max="'+localDateStr(new Date())+'" value="'+(ST.dob||'')+'">');
+  parts.push('<div style="font-size:0.6875rem;color:var(--muted);margin-top:4px">' +
+    (_derivedAge != null ? 'That makes you ' + _derivedAge + '.'
+      : _shownAge != null ? 'Currently recorded as ' + _shownAge + '. Add your date of birth so it stays right as you age.'
+      : 'Used for calorie targets and rest periods, both of which shift with age.') +
+    '</div></div>');
   // Weight lives here too (reported Nov 16 2026: Fuel Plan asked for weight
   // "in Pilot Profile", and the profile had no weight field).
   parts.push('<div class="field"><label>Weight ('+unitWt()+')</label>');
@@ -19812,6 +19839,27 @@ function medicalEndOfMonthPlus(dateStr, months) {
   const d = new Date(y, m - 1 + months + 1, 0); // day 0 of the following month = last day
   return localDateStr(d);
 }
+// Chad, Dec 2 2026: "I thought we went with a DoB rather than an age that will
+// be wrong as soon as their birthday?" He was right, and it had been done for
+// the Medical section but not the Pilot Profile, which still asked for a plain
+// number. That goes stale silently, and it matters: ageRestBonus() adds 15
+// seconds of rest from 45 and 30 from 60, so someone who typed 44 never
+// crossed either line, and age feeds the calorie targets too.
+//
+// Derived on every load now, so a birthday fixes itself with nobody doing
+// anything. Covered by tests/age-from-dob.test.mjs.
+function ageFromDob(dobStr, onStr) {
+  if (!dobStr || !onStr) return null;
+  const [by, bm, bd] = String(dobStr).split('-').map(Number);
+  const [y, m, d] = String(onStr).split('-').map(Number);
+  if (!by || !bm || !bd || !y || !m || !d) return null;
+  let age = y - by;
+  if (m < bm || (m === bm && d < bd)) age--;
+  if (age < 0 || age > 120) return null;
+  return age;
+}
+function ageToday() { return ageFromDob(ST.dob, localDateStr(new Date())); }
+
 function medicalAgeOn(dobStr, onStr) {
   if (!dobStr || !onStr) return null;
   const [by, bm, bd] = dobStr.split('-').map(Number), [y, m, d] = onStr.split('-').map(Number);

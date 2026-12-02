@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.95.0 / 20261202_15
+ * Version/build: fcf-v5.96.0 / 20261202_16
  */
 
-const FCF_VERSION = 'fcf-v5.95.0';
-const FCF_BUILD   = '20261202_15';
+const FCF_VERSION = 'fcf-v5.96.0';
+const FCF_BUILD   = '20261202_16';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -9640,7 +9640,18 @@ function prefillBioFromHealth() {
 // Nothing here ever overwrites a value the member has already entered.
 function prefillSetupFromHealth(b) {
   try {
-    const mark = (el) => { el.style.borderColor = 'var(--gold)'; el.title = 'From Apple Health'; };
+    // A gold border was the only sign that a field had been filled from
+    // Health rather than saved. Chad could not see it on his phone (Dec 2
+    // 2026), and a border colour is a weak way to carry the thing that
+    // actually matters: these values are a SUGGESTION. The prefill fills
+    // the form, not the stored profile, so leaving without tapping Save
+    // loses them and anything reading the profile still sees nothing.
+    let marked = 0;
+    const mark = (el) => {
+      el.style.borderColor = 'var(--gold)';
+      el.title = 'From Apple Health, not saved yet';
+      marked++;
+    };
     // Sex: Health reports notSet, female, male or other, and the native side
     // forwards only female or male. Anything else arrives as nothing and the
     // member picks for themselves (Chad's call, Dec 1 2026).
@@ -9669,6 +9680,20 @@ function prefillSetupFromHealth(b) {
     if (wtEl && !wtEl.value && b.bodyMassLb > 0) {
       wtEl.value = unitWt() === 'kg' ? (b.bodyMassLb * 0.45359237).toFixed(1) : b.bodyMassLb.toFixed(1);
       mark(wtEl);
+    }
+    // Said in words, above the Save button, where it cannot be missed.
+    // Removed and rebuilt each time so it never outlives the fill.
+    const old = document.getElementById('bmHealthHint');
+    if (old) old.remove();
+    const saveBtn = document.getElementById('bmSaveBtn');
+    if (marked && saveBtn && saveBtn.parentNode) {
+      const hint = document.createElement('div');
+      hint.id = 'bmHealthHint';
+      hint.style.cssText = 'font-size:0.6875rem;color:var(--gold);margin:10px 0 2px;line-height:1.5';
+      hint.textContent = marked === 1
+        ? 'One field was filled in from Apple Health. Tap Save to keep it.'
+        : marked + ' fields were filled in from Apple Health. Tap Save to keep them.';
+      saveBtn.parentNode.insertBefore(hint, saveBtn);
     }
   } catch (e) { /* a missing field is never worth breaking setup over */ }
 }
@@ -20394,7 +20419,7 @@ function renderProfile(p) {
   parts.push('<input id="bmBase" type="text" maxlength="4" list="bmBaseList" placeholder="e.g. PHX" autocapitalize="characters" style="text-transform:uppercase" value="'+(ST.homeBase||'')+'">');
   parts.push('<datalist id="bmBaseList">' + HOME_BASES.map(b => '<option value="' + b + '">').join('') + '</datalist>');
   parts.push('<div style="font-size:0.625rem;color:var(--muted);margin-top:4px;line-height:1.5">Airport code. Groups you with crew at your base on the crew feed. Pick from the list or type any code.</div></div>');
-  parts.push('<button class="btn btn-outline" onclick="saveBodyMetrics()">💾 Save Body Metrics</button>');
+  parts.push('<button id="bmSaveBtn" class="btn btn-outline" onclick="saveBodyMetrics()">💾 Save Body Metrics</button>');
   parts.push('</div>');
 
   // Mission objective (goal)

@@ -63,6 +63,10 @@ t('the client page does not split the roster name on a space',
     ['bmSex', 'bmFt', 'bmIn', 'bmDob'].every(id => body.indexOf('id="' + id + '"') > -1));
   t('a late Health reading refills Profile in place',
     /ST\.tab === 'profile'[\s\S]{0,200}prefillSetupFromHealth/.test(src));
+  t('the Save button the Health hint attaches to is rendered',
+    body.indexOf('id="bmSaveBtn"') > -1);
+  t('a Health prefill says so in words, not only a border colour',
+    /bmHealthHint[\s\S]{0,400}Apple Health/.test(src));
   t('no setup field is prefilled into an element that is never rendered',
     !/getElementById\('bmAge'\)[\s\S]{0,120}\.value = /.test(src));
 }

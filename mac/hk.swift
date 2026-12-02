@@ -224,11 +224,15 @@ class HealthKitManager {
             group.leave()
         }
 
-        // Latest HRV (SDNN)
+        // Latest HRV (SDNN), with the date of the sample it came from.
+        // Build 13: see latestHRVSample in HealthKitManager+Build11. Without
+        // the date, a reading up to six days old is indistinguishable from
+        // this morning's and gets recorded again as today's baseline value.
         group.enter()
-        queryLatestQuantity(.heartRateVariabilitySDNN, unit: HKUnit.secondUnit(with: .milli)) { value, source in
+        latestHRVSample { value, source, sampleDate in
             if let v = value { setPayload("hrv", Int(v)) }
             if let s = source { setPayload("hrvSource", s) }
+            if let d = sampleDate { setPayload("hrvDate", d) }
             group.leave()
         }
 

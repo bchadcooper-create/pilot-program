@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.93.0 / 20261202_12
+ * Version/build: fcf-v5.94.0 / 20261202_13
  */
 
-const FCF_VERSION = 'fcf-v5.93.0';
-const FCF_BUILD   = '20261202_12';
+const FCF_VERSION = 'fcf-v5.94.0';
+const FCF_BUILD   = '20261202_13';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -10780,12 +10780,32 @@ async function loadHrvBaselineStatus(force) {
 // database would reject is dropped here instead, because a rejected upsert
 // would lose the other column in the same write.
 let _healthSnapshotKey = null;
+// True when an HRV sample is from today, or when the build did not say.
+// Silence has to mean yes: build 12 and earlier send no hrvDate at all, and
+// treating that as "not today" would stop every existing install from ever
+// banking an HRV reading again.
+function hrvSampleIsToday(hrvDate, today) {
+  if (hrvDate === undefined || hrvDate === null || hrvDate === '') return true;
+  const t = Date.parse(hrvDate);
+  if (!isFinite(t)) return true;             // unparseable is not evidence of staleness
+  return localDateStr(new Date(t)) === (today || localDateStr(new Date()));
+}
+
 async function saveHealthSnapshot() {
   if (!ST.user) return;
   const hk = ST.healthkit;
   if (!hk || !hk.granted) return;
   const hrv = Number(hk.hrv), rhr = Number(hk.restingHR);
-  const hasHrv = isFinite(hrv) && hrv > 0   && hrv < 500;
+  // Build 13 sends the date of the HRV sample. The read is bounded to seven
+  // days, so a reading up to six days old arrives looking exactly like this
+  // morning's; recording it again as today's value makes the baseline less
+  // representative for anyone who wears a watch only on trips. A sample that
+  // is not from today is shown but not banked.
+  //
+  // Build 12 and earlier send no date. Absent means "this build cannot tell
+  // us", which must keep behaving as it always did rather than silently
+  // stopping every older install from recording HRV at all.
+  const hasHrv = isFinite(hrv) && hrv > 0 && hrv < 500 && hrvSampleIsToday(hk.hrvDate);
   const hasRhr = isFinite(rhr) && rhr > 20  && rhr < 200;
   if (!hasHrv && !hasRhr) return;
   const date = localDateStr(new Date());

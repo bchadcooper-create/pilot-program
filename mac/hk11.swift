@@ -391,6 +391,42 @@ extension HealthKitManager {
     }
     private static var observersStarted = false
 
+    /// The latest HRV reading **with the date of the sample it came from**.
+    ///
+    /// `queryLatestQuantity` is bounded to the last seven days, so a device
+    /// nobody has worn in months correctly returns nothing. But a reading up
+    /// to six days old still comes back looking exactly like this morning's,
+    /// and `saveHealthSnapshot()` records it again as today's value. The
+    /// effect is benign rather than wrong (duplicates flatten the baseline,
+    /// so it goes quiet instead of firing), but it makes the baseline less
+    /// representative for anyone who wears a watch intermittently, which is
+    /// most pilots on a trip.
+    ///
+    /// Its own function rather than another parameter on
+    /// `queryLatestQuantity`, which has several callers and no reason to
+    /// change. The seven-day window and the sort are deliberately identical
+    /// to that one, so this reports the same sample it would have, plus the
+    /// one fact that was missing.
+    func latestHRVSample(completion: @escaping (Double?, String?, String?) -> Void) {
+        guard let type = HKQuantityType.quantityType(forIdentifier: .heartRateVariabilitySDNN) else {
+            completion(nil, nil, nil); return
+        }
+        let cutoff = Calendar.current.date(byAdding: .day, value: -7, to: Date()) ?? Date.distantPast
+        let predicate = HKQuery.predicateForSamples(withStart: cutoff, end: Date())
+        let sort = NSSortDescriptor(key: HKSampleSortIdentifierEndDate, ascending: false)
+        let query = HKSampleQuery(sampleType: type, predicate: predicate,
+                                  limit: 1, sortDescriptors: [sort]) { _, samples, _ in
+            guard let sample = samples?.first as? HKQuantitySample else {
+                completion(nil, nil, nil); return
+            }
+            let iso = ISO8601DateFormatter()
+            completion(sample.quantity.doubleValue(for: HKUnit.secondUnit(with: .milli)),
+                       sample.sourceRevision.source.name,
+                       iso.string(from: sample.endDate))
+        }
+        store.execute(query)
+    }
+
     private func log11(_ message: String) {
         #if DEBUG
         print("FCF Health11:", message)

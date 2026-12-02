@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.91.1 / 20261202_10
+ * Version/build: fcf-v5.92.0 / 20261202_11
  */
 
-const FCF_VERSION = 'fcf-v5.91.1';
-const FCF_BUILD   = '20261202_10';
+const FCF_VERSION = 'fcf-v5.92.0';
+const FCF_BUILD   = '20261202_11';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -2943,6 +2943,9 @@ document.addEventListener('visibilitychange', () => {
 });
 function switchTab(tab) {
   haptic('light');
+  // A deferred update takes effect at the first navigation after the workout
+  // ends, which is the first moment it costs nobody their place.
+  reloadForUpdateIfPending();
   scheduleWidgetPush(); // build 11: widgets follow the latest state
   const prevTab = ST.tab;
   if (tab === 'preflight' && prevTab !== 'preflight') collapsePreflight();
@@ -8492,6 +8495,27 @@ function renderInstallPrompt() {
 // ─── INITIALIZATION ───────────────────────────────────────────────────────────
 let swRegistration = null;
 
+// Reloading the page under someone who is mid-workout loses their place and,
+// for a trainer, does it in front of a paying client.
+let _reloadedForUpdate = false;
+let _updateReloadPending = false;
+function appBusyWithSession() {
+  return !!(typeof ST !== 'undefined' && ST && (ST.workout || ST.trainingFor));
+}
+function reloadForUpdateWhenSafe() {
+  if (_reloadedForUpdate) return;
+  if (appBusyWithSession()) { _updateReloadPending = true; return; }
+  _reloadedForUpdate = true;
+  window.location.reload();
+}
+// Checked on navigation rather than on a timer. A timer here kept a test
+// process alive forever (ics-parser evaluates app.js with a serviceWorker
+// stub), and polling for something that only changes when a workout ends was
+// the wrong shape anyway: ending one always navigates.
+function reloadForUpdateIfPending() {
+  if (_updateReloadPending) reloadForUpdateWhenSafe();
+}
+
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
     swRegistration = reg;
@@ -8503,7 +8527,9 @@ if ('serviceWorker' in navigator) {
       if (!newWorker) return;
       newWorker.addEventListener('statechange', () => {
         if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-          showToast('Updating to the latest version…');
+          // Mid-session this toast is noise about something that is now
+          // deliberately not happening yet.
+          if (!appBusyWithSession()) showToast('Updating to the latest version…');
         }
       });
     });
@@ -8514,19 +8540,24 @@ if ('serviceWorker' in navigator) {
     reg.update().catch(() => {});
     setInterval(() => reg.update().catch(() => {}), 5 * 60 * 1000);
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') reg.update().catch(() => {});
+      if (document.visibilityState !== 'visible') return;
+      reloadForUpdateIfPending();   // a session abandoned since last time
+      reg.update().catch(() => {});
     });
   }).catch(() => {});
 
   // Fires once the new service worker (which calls skipWaiting + clients.claim
   // in sw.js) actually takes control. Reload once to pick up the new cached
   // assets — guarded so a reload can't loop.
-  let reloadedForUpdate = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (reloadedForUpdate) return;
-    reloadedForUpdate = true;
-    window.location.reload();
-  });
+  //
+  // BUG (Chad, Dec 2 2026: "After each update, it kicks the trainer out of
+  // whatever they were doing"). This reload was unconditional, so shipping a
+  // build while someone was mid-workout threw them back to Today. Deploys
+  // happen many times an hour here, so during a real session with a real
+  // client that is not a rare edge. A workout in progress now holds the
+  // reload until it is over; the old code is still live until then, which is
+  // the lesser evil by a wide margin.
+  navigator.serviceWorker.addEventListener('controllerchange', reloadForUpdateWhenSafe);
 }
 
 // Manual "check now": the version line on Pilot Profile, and the header's offline label.
@@ -10111,14 +10142,65 @@ function startTrainerSession() {
   if (ST.workout) { showToast('Finish or discard your current workout first.'); return; }
   ST.trainingFor = { id: ST.trainerClientId, name: ST.trainerClientName || null };
   ST.trainerPhotos = [];
+  // The condition card is about to describe the client, so the trainer's own
+  // sleep, self-check and condition are put away rather than left standing in
+  // for someone else's. Restored when the session ends either way.
+  ST.trainerSelfInputs = {
+    sleepHours: ST.sleepHours, readiness: ST.readiness,
+    fatigue: ST.fatigue, fatigueTouched: ST.fatigueTouched,
+  };
+  ST.sleepHours = null; ST.readiness = null; ST.fatigue = 'go'; ST.fatigueTouched = false;
+  ST.trainerClientSleep = null; ST.trainerClientSleepShared = null;
+  loadTrainerClientSleep(ST.trainerClientId);
   haptic('light');
   switchTab('preflight');
+}
+
+// If the client shared sleep and recovery, their own figures are better than
+// the trainer guessing. If they have not, the card says so rather than
+// sitting there looking like it knows something.
+async function loadTrainerClientSleep(clientId) {
+  try {
+    const { data, error } = await withTimeout(SB.rpc('trainer_client_sleep', { p_client: clientId, p_days: 2 }), 10000);
+    if (error) throw error;
+    const row = (data || [])[0];
+    ST.trainerClientSleepShared = true;
+    if (row && (row.sleep_hours != null || row.readiness != null)) {
+      ST.trainerClientSleep = row;
+      // Only prefill what the trainer has not already typed.
+      if (ST.sleepHours == null && row.sleep_hours != null) ST.sleepHours = Number(row.sleep_hours);
+      if (ST.readiness == null && row.readiness != null) {
+        ST.readiness = row.readiness;
+        if (!ST.fatigueTouched) ST.fatigue = row.readiness <= 2 ? 'nogo' : row.readiness === 3 ? 'marginal' : 'go';
+      }
+    }
+  } catch (e) {
+    // Not shared, or the read failed. Either way the trainer types it in.
+    ST.trainerClientSleepShared = false;
+  }
+  renderPage();
+}
+
+// Puts the trainer's own day back the way they left it.
+function restoreTrainerSelfInputs() {
+  const self = ST.trainerSelfInputs;
+  ST.trainerSelfInputs = null;
+  ST.trainerClientSleep = null; ST.trainerClientSleepShared = null;
+  if (!self) return;
+  ST.sleepHours = self.sleepHours; ST.readiness = self.readiness;
+  ST.fatigue = self.fatigue; ST.fatigueTouched = self.fatigueTouched;
 }
 
 async function trainerExitSession() {
   if (!(await appConfirm('Stop logging for ' + trainerFullName(ST.trainingFor) + '? Anything you have entered is discarded.', 'Stop'))) return;
   ST.trainingFor = null; ST.trainerPhotos = [];
-  if (ST.workout) discardWorkout(); else renderPage();
+  restoreTrainerSelfInputs();
+  // Stopping used to re-render whatever screen you were on, which was the
+  // client's half-built session — the one thing you had just said you were
+  // done with. Land on Today instead.
+  if (ST.workout) discardWorkout();
+  persistWorkoutState();            // drop the stored owner with it
+  switchTab('today');
 }
 
 // A fixed bar rather than a banner inside each page, so there is no way to be
@@ -10155,6 +10237,7 @@ async function trainerFinishSession(session, savedKey) {
     }
     showToast('Sent to ' + trainerFullName(who) + '.');
     ST.trainingFor = null; ST.trainerPhotos = []; ST.trainerClient = null; ST.trainerRoster = null;
+    restoreTrainerSelfInputs();
     clearWorkoutState();
     ST.workout = null; ST.sets = {}; ST.muscleGroup = null;
     liveActivity('end');
@@ -13531,9 +13614,18 @@ async function renderPreflight(p) {
   parts.push('<div class="fb"><div style="font-size:0.8125rem">'+condMetaLine[0]+' Condition: <strong>'+condMetaLine[1]+'</strong></div><div style="font-family:var(--mono);font-size:0.625rem;color:var(--gold)">'+(showCond?'HIDE ▴':'ADJUST ▾')+'</div></div>');
   parts.push('</div>');
 
+  // In trainer mode every figure on this card describes the CLIENT. The
+  // trainer's own ring must never speak for them: an Oura-connected trainer
+  // was silently setting their client's condition from their own readiness
+  // score, and the sleep field was writing to the trainer's daily inputs.
+  const forClient = !!ST.trainingFor;
+  const them = forClient ? trainerShortName(ST.trainingFor) : null;
+
   if (showCond) {
     parts.push('<div class="card mb12">');
-    parts.push('<div style="font-size:0.75rem;color:var(--muted);margin-bottom:10px;line-height:1.5">Your physical readiness today. This gates workout intensity: training through fatigue increases injury risk and impairs adaptation.</div>');
+    parts.push('<div style="font-size:0.75rem;color:var(--muted);margin-bottom:10px;line-height:1.5">' +
+      (forClient ? crewEsc(them) + "'s physical readiness today, not yours." : 'Your physical readiness today.') +
+      ' This gates workout intensity: training through fatigue increases injury risk and impairs adaptation.</div>');
 
     const condBtns =
       '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:10px">' +
@@ -13542,16 +13634,20 @@ async function renderPreflight(p) {
       '<div class="env-btn '+(ST.fatigue==='nogo'?'sel':'')+'" onclick="ST.fatigue=\'nogo\';ST.fatigueTouched=true;renderPage()"><div class="ei">'+statusDot('nogo', 18)+'</div><div class="el">NO-GO</div><div style="font-size:0.5625rem;color:var(--muted);margin-top:2px">Mobility only</div></div>' +
       '</div>';
 
-    if (ST.ouraConnected && ouraRowIsToday()) {
+    if (ST.ouraConnected && ouraRowIsToday() && !forClient) {
       // Oura path: readiness score auto-suggests; the three buttons ARE the override.
       parts.push(condBtns);
     } else {
       // Manual path: the 1-5 self-check is the single input — the condition it
       // maps to shows as a result, with an override tucked behind a tap. One
       // control, not two redundant ones.
-      parts.push('<div class="field" style="margin-bottom:10px"><label>Sleep Last Night (hours) <span class="info-i" onclick="showBioInfo(\'sleepHours\')">i</span></label>');
-      parts.push('<input type="text" inputmode="decimal" placeholder="e.g. 6.5" value="'+(ST.sleepHours||'')+'" oninput="ST.sleepHours=parseFloat(this.value)||null;persistDailyInputs()"></div>');
-      parts.push('<label style="font-size:0.6875rem;color:var(--muted);display:block;margin-bottom:4px">How recovered do you feel today? <span class="info-i" onclick="showBioInfo(\'readiness\')">i</span></label>');
+      parts.push('<div class="field" style="margin-bottom:10px"><label>' +
+        (forClient ? 'Their sleep last night (hours)' : 'Sleep Last Night (hours)') +
+        ' <span class="info-i" onclick="showBioInfo(\'sleepHours\')">i</span></label>');
+      parts.push('<input type="text" inputmode="decimal" placeholder="e.g. 6.5" value="'+(ST.sleepHours||'')+'" oninput="setSleepHours(this.value)"></div>');
+      parts.push('<label style="font-size:0.6875rem;color:var(--muted);display:block;margin-bottom:4px">' +
+        (forClient ? 'How recovered do they feel today?' : 'How recovered do you feel today?') +
+        ' <span class="info-i" onclick="showBioInfo(\'readiness\')">i</span></label>');
       parts.push('<div style="font-family:var(--mono);font-size:0.5625rem;color:var(--muted);letter-spacing:0.05em;margin-bottom:6px">1 = BARELY RECOVERED · 5 = FULLY RECOVERED</div>');
       parts.push('<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-bottom:8px">');
       for (let i=1;i<=5;i++) {
@@ -13564,7 +13660,24 @@ async function renderPreflight(p) {
       parts.push('<div style="font-family:var(--mono);font-size:0.5625rem;color:var(--muted);cursor:pointer" onclick="haptic(\'light\');ST.showCondOverride=!ST.showCondOverride;renderPage()">'+(ST.showCondOverride?'HIDE':'OVERRIDE')+'</div>');
       parts.push('</div>');
       if (ST.showCondOverride) parts.push(condBtns);
-      parts.push('<div style="font-size:0.625rem;color:var(--muted);line-height:1.5">' + (ST.ouraConnected ? 'Oura has no readiness score for today yet, so this self-check sets your condition. Sync below once the ring has data.' : 'Connect your Oura Ring in Profile and this is set automatically from your readiness score each morning.') + '</div>');
+      // In trainer mode the Oura copy would be telling the trainer to connect
+      // their own ring to fill in someone else's readiness, which is both
+      // useless and wrong. Say where the numbers came from instead.
+      let condFoot;
+      if (forClient) {
+        const s = ST.trainerClientSleep;
+        condFoot = s && s.sleep_hours != null
+          ? 'Prefilled from what ' + crewEsc(them) + ' shared (' + s.sleep_hours + ' h' +
+            (s.readiness ? ', self-check ' + s.readiness : '') + (s.day ? ', ' + s.day : '') + '). Change it if they tell you different.'
+          : (ST.trainerClientSleepShared === false
+              ? crewEsc(them) + ' has not shared sleep and recovery with you, so ask them and enter it here.'
+              : 'Ask them and enter it here. Nothing on this card touches your own numbers.');
+      } else {
+        condFoot = ST.ouraConnected
+          ? 'Oura has no readiness score for today yet, so this self-check sets your condition. Sync below once the ring has data.'
+          : 'Connect your Oura Ring in Profile and this is set automatically from your readiness score each morning.';
+      }
+      parts.push('<div style="font-size:0.625rem;color:var(--muted);line-height:1.5">' + condFoot + '</div>');
     }
 
     if (ST.fatigue === 'marginal') {
@@ -13780,12 +13893,21 @@ async function saveBodyMetrics() {
 
 function setReadiness(n) {
   ST.readiness = n;
-  persistDailyInputs();
+  // In trainer mode this number describes the CLIENT, so it must not be
+  // written to the trainer's own daily inputs. It still rides into the
+  // session, which is saved to the client.
+  if (!ST.trainingFor) persistDailyInputs();
   // Suggests Condition — same pattern as Oura's auto-set. The GO/
   // MARGINAL/NO-GO buttons remain a manual override at all times.
   ST.fatigue = n <= 2 ? 'nogo' : n === 3 ? 'marginal' : 'go';
   ST.fatigueTouched = true;
   renderPage();
+}
+
+// Same guard for the sleep field, which is bound straight to ST.sleepHours.
+function setSleepHours(v) {
+  ST.sleepHours = parseFloat(v) || null;
+  if (!ST.trainingFor) persistDailyInputs();
 }
 
 // BUG FIX (found by the e2e crawler on the Profile page): these saves

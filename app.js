@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.83.1 / 20261201_29
+ * Version/build: fcf-v5.84.0 / 20261201_30
  */
 
-const FCF_VERSION = 'fcf-v5.83.1';
-const FCF_BUILD   = '20261201_29';
+const FCF_VERSION = 'fcf-v5.84.0';
+const FCF_BUILD   = '20261201_30';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -5176,6 +5176,7 @@ function renderPage() {
   }
 
   renderTopbarAvatar();
+  syncTrainerBanner();
   // Self-heal bars when they should be visible
   const topbar = document.getElementById('topbar');
   const tabbar = document.getElementById('tabbar');
@@ -5231,6 +5232,7 @@ function renderPage() {
   else if (ST.tab === 'fuelplan')    renderNutritionGoalsSetup(p);
   else if (ST.tab === 'planner')     return renderPlanner(p);
   else if (ST.tab === 'badges')      renderBadges(p);
+  else if (ST.tab === 'trainer')     renderTrainer(p);
   else if (ST.tab === 'superuser')   renderSuperUser(p);
   else if (ST.tab === 'medical')     renderMedical(p);
   else if (ST.tab === 'debrief')     renderDebrief(p);
@@ -5759,6 +5761,9 @@ async function bootAppInner() {
   _bootRenderDone = true;
   scheduleWidgetPush();
   loadCrewProfile().catch(() => {});
+  // Trainer Mode: whether this member is a trainer, and any invitation waiting
+  // for them as a client. Both are cheap and decide what the menu shows.
+  loadTrainerState().then(() => { if (ST.isTrainer || (ST.trainerInvites || []).length) renderPage(); }).catch(() => {});
 
   // Apply a notification-tap tab request that arrived before boot/auth was
   // ready (see the fcf:pushTap listener's comment for why this can happen
@@ -9707,6 +9712,260 @@ function stripNulls(value) {
   return value === null ? undefined : value;
 }
 
+
+// ═══ TRAINER MODE ═══════════════════════════════════════════════════════════
+// A trainer runs a client's session on the trainer's own phone and it lands in
+// the client's account. Design: docs/superpowers/specs/2026-12-01-trainer-mode-design.md
+//
+// The rule that governs everything here: a client's session is the CLIENT's.
+// It must never touch the trainer's stats, streaks, Apple Health or crew feed,
+// and it must never post itself to the social feed.
+
+// Sets are stored keyed by exercise id, and the same lift has different ids in
+// different templates (Back Squat is c_lb_to1 in Lower Body and c_fb_to1 in
+// Full Body). Matching on id would tell a trainer his client had never
+// squatted when they squatted on Tuesday, so everything here works by NAME.
+// Covered by tests/trainer-last-performance.test.mjs.
+let _exNameIdx = null;
+function exerciseNameIndex() {
+  if (_exNameIdx) return _exNameIdx;
+  const idx = {};
+  try {
+    Object.values(WORKOUTS || {}).forEach(byGroup => {
+      Object.values(byGroup || {}).forEach(w => {
+        ['taxi', 'takeoff', 'enroute', 'landing'].forEach(phase => {
+          ((w && w[phase]) || []).forEach(e => { if (e && e.id && e.name) idx[e.id] = e.name; });
+        });
+      });
+    });
+  } catch (e) { /* a partial index still beats none */ }
+  _exNameIdx = idx;
+  return idx;
+}
+
+// sessions must arrive newest first
+function lastPerformanceByName(sessions, nameIndex) {
+  const out = {};
+  (sessions || []).forEach(sn => {
+    const sets = (sn && sn.session_data && sn.session_data.sets) || {};
+    Object.keys(sets).forEach(exId => {
+      const name = (nameIndex && nameIndex[exId]) || exId;
+      if (out[name]) return;                    // a newer session already won
+      const done = (sets[exId] || []).filter(setHasData);
+      if (!done.length) return;                 // blank rows are not a performance
+      out[name] = { when: sn.started_at, sets: done };
+    });
+  });
+  return out;
+}
+
+function formatLastPerformance(entry, unit) {
+  if (!entry || !entry.sets || !entry.sets.length) return null;
+  const weighted = entry.sets.filter(x => Number(x.weight) > 0);
+  if (weighted.length) {
+    const top = weighted.reduce((a, b) => (Number(b.weight) > Number(a.weight) ? b : a));
+    return weighted.length + ' sets, best ' + top.weight + ' ' + (unit || 'lb') + ' x ' + (top.reps || '?');
+  }
+  const reps = entry.sets.filter(x => Number(x.reps) > 0);
+  if (reps.length) return reps.length + ' sets, ' + reps.map(x => x.reps).join('/') + ' reps';
+  const secs = entry.sets.filter(x => Number(x.seconds) > 0);
+  if (secs.length) return secs.length + ' sets, ' + secs[0].seconds + 's';
+  return null;
+}
+
+async function loadTrainerState() {
+  if (!ST.user) return;
+  try { const { data } = await SB.rpc('is_trainer'); ST.isTrainer = !!data; } catch (e) {}
+  try { const { data } = await SB.rpc('my_trainer_invites'); ST.trainerInvites = data || []; } catch (e) {}
+}
+
+async function trainerLoadRoster() {
+  const { data, error } = await withTimeout(SB.rpc('trainer_roster'), 10000);
+  if (error) throw error;
+  ST.trainerRoster = data || [];
+}
+
+async function trainerLoadClient(clientId) {
+  const { data, error } = await withTimeout(SB.rpc('trainer_client_history', { p_client: clientId, p_days: 365 }), 15000);
+  if (error) throw error;
+  const sessions = data || [];
+  ST.trainerClient = {
+    id: clientId,
+    sessions,
+    last: lastPerformanceByName(sessions, exerciseNameIndex()),
+  };
+}
+
+function trainerGo(view, clientId, name) {
+  ST.trainerView = view;
+  ST.trainerClientId = clientId || null;
+  ST.trainerClientName = name || null;
+  ST.trainerClient = null;
+  switchTab('trainer');
+}
+
+function renderTrainer(p) {
+  if (ST.trainerClientId) return renderTrainerClient(p);
+  const parts = [moreBackLink(), '<div style="font-size:1.0625rem;font-weight:600;margin-bottom:10px">Trainer</div>'];
+  parts.push('<div class="card mb12"><div style="font-size:0.75rem;color:var(--muted);line-height:1.6">Pick a client to log a session for them. What you record goes to their account, not yours.</div></div>');
+  parts.push('<div class="card mb12"><div style="font-size:0.8125rem;font-weight:600;margin-bottom:8px">Invite a client</div>' +
+    '<div style="display:flex;gap:6px"><input id="trainerInviteEmail" class="fcf-input" type="email" autocapitalize="off" autocorrect="off" placeholder="their sign-up email" style="flex:1;min-width:0">' +
+    '<button class="btn btn-outline" style="width:auto;padding:0 14px" onclick="trainerInvitePrompt()">Send</button></div>' +
+    '<div style="font-size:0.6875rem;color:var(--muted);margin-top:8px">They have to accept in their own app before you can log anything for them.</div></div>');
+  if (!ST.trainerRoster) {
+    parts.push('<div class="card mb12" style="text-align:center;color:var(--muted);font-size:0.75rem">Loading…</div>');
+    p.innerHTML = parts.join('');
+    trainerLoadRoster().then(() => renderPage()).catch(() => {
+      p.innerHTML = moreBackLink() + '<div class="card mb12" style="font-size:0.75rem;color:var(--muted)">Could not load your clients. <button class="btn-ghost" style="color:var(--gold)" onclick="ST.trainerRoster=null;renderPage()">Try again</button></div>';
+    });
+    return;
+  }
+  if (!ST.trainerRoster.length) {
+    parts.push('<div class="card mb12" style="font-size:0.8125rem;color:var(--muted)">No clients yet. Invite one with the email address they signed up with.</div>');
+  }
+  ST.trainerRoster.forEach(c => {
+    const pending = c.status === 'pending';
+    const last = c.last_session ? 'Last session ' + crewAgo(c.last_session) : 'No sessions yet';
+    parts.push('<div class="card mb12" style="cursor:' + (pending ? 'default' : 'pointer') + '"' +
+      (pending ? '' : ' onclick="trainerGo(\'client\',\'' + c.client_id + '\',' + JSON.stringify(c.display_name).replace(/"/g, '&quot;') + ')"') +
+      '><div class="fb"><div><div style="font-size:0.9375rem;font-weight:600">' + crewEsc(c.display_name) + '</div>' +
+      '<div style="font-size:0.6875rem;color:var(--muted);margin-top:3px">' + (pending ? 'Invitation sent, waiting for them to accept' : last) + '</div></div>' +
+      '<div style="color:var(--muted)">' + (pending ? '⋯' : '→') + '</div></div></div>');
+  });
+  p.innerHTML = parts.join('');
+}
+
+function renderTrainerClient(p) {
+  const name = ST.trainerClientName || 'Client';
+  const parts = ['<button class="btn-ghost" style="font-size:0.75rem;padding:6px 0;margin-bottom:8px" onclick="trainerGo(\'roster\')">← Clients</button>'];
+  parts.push('<div class="card mb12"><div style="font-size:1.0625rem;font-weight:600">' + crewEsc(name) + '</div></div>');
+  if (!ST.trainerClient || ST.trainerClient.id !== ST.trainerClientId) {
+    parts.push('<div class="card mb12" style="text-align:center;color:var(--muted);font-size:0.75rem">Loading their history…</div>');
+    p.innerHTML = parts.join('');
+    trainerLoadClient(ST.trainerClientId).then(() => renderPage()).catch(() => {
+      const box = document.getElementById('mainPage');
+      if (box) box.innerHTML = '<button class="btn-ghost" style="font-size:0.75rem;padding:6px 0" onclick="trainerGo(\'roster\')">← Clients</button><div class="card mb12" style="font-size:0.75rem;color:var(--muted)">Could not load their history.</div>';
+    });
+    return;
+  }
+  parts.push('<button class="btn mb12" onclick="startTrainerSession()">Start a session with ' + crewEsc(name.split(' ')[0]) + '</button>');
+
+  const last = ST.trainerClient.last || {};
+  const names = Object.keys(last).sort((a, b) => (last[b].when || '').localeCompare(last[a].when || ''));
+  parts.push('<div class="card mb12"><div style="font-size:0.875rem;font-weight:600;margin-bottom:4px">Last time they did it</div>' +
+    '<div style="font-size:0.6875rem;color:var(--muted);margin-bottom:10px">Every lift they have logged, most recent first. Includes work done without you.</div>');
+  if (!names.length) {
+    parts.push('<div style="font-size:0.8125rem;color:var(--muted)">Nothing logged yet.</div>');
+  } else {
+    names.forEach(n => {
+      const f = formatLastPerformance(last[n], unitWt());
+      parts.push('<div class="fb" style="padding:6px 0;border-top:1px solid var(--border);font-size:0.8125rem">' +
+        '<div style="min-width:0;padding-right:10px">' + crewEsc(n) + '</div>' +
+        '<div style="text-align:right;flex-shrink:0;font-family:var(--mono);font-size:0.6875rem;color:var(--muted)">' +
+        (f ? crewEsc(f) : '') + '<div style="font-size:0.5625rem">' + crewAgo(last[n].when) + '</div></div></div>');
+    });
+  }
+  parts.push('</div>');
+  p.innerHTML = parts.join('');
+}
+
+function startTrainerSession() {
+  if (!ST.trainerClientId) return;
+  if (ST.workout) { showToast('Finish or discard your current workout first.'); return; }
+  ST.trainingFor = { id: ST.trainerClientId, name: ST.trainerClientName || 'your client' };
+  ST.trainerPhotos = [];
+  haptic('light');
+  switchTab('preflight');
+}
+
+async function trainerExitSession() {
+  if (!(await appConfirm('Stop logging for ' + (ST.trainingFor ? ST.trainingFor.name : 'this client') + '? Anything you have entered is discarded.', 'Stop'))) return;
+  ST.trainingFor = null; ST.trainerPhotos = [];
+  if (ST.workout) discardWorkout(); else renderPage();
+}
+
+// A fixed bar rather than a banner inside each page, so there is no way to be
+// on a screen that forgets whose session this is.
+function syncTrainerBanner() {
+  let el = document.getElementById('trainerBanner');
+  if (!ST.trainingFor) { if (el) el.remove(); document.body.style.paddingTop = ''; return; }
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'trainerBanner';
+    el.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:9999;background:var(--gold);color:#111;padding:6px 12px;font-size:0.75rem;font-weight:700;display:flex;justify-content:space-between;align-items:center';
+    document.body.appendChild(el);
+  }
+  el.innerHTML = '<span>Logging for ' + crewEsc(ST.trainingFor.name) + '</span>' +
+                 '<span style="text-decoration:underline;cursor:pointer" onclick="trainerExitSession()">Stop</span>';
+}
+
+// Called from setTheChocks BEFORE any of the trainer's own bookkeeping.
+async function trainerFinishSession(session, savedKey) {
+  const who = ST.trainingFor;
+  if (!who) return;
+  const note = ((document.getElementById('sessionNote') || {}).value || ST.sessionNoteDraft || '').trim();
+  if (!(await appConfirm('Send this to ' + who.name + "'s app? It will appear in their workout history.", 'Send'))) return;
+  try {
+    const payload = Object.assign({}, session, { trainer_note: note || null });
+    const { error } = await withTimeout(SB.rpc('trainer_save_session', {
+      p_client: who.id, p_session_key: savedKey, p_session: payload, p_workout_key: ST.muscleGroup,
+    }), 15000);
+    if (error) throw error;
+    for (const ph of (ST.trainerPhotos || [])) {
+      try {
+        await SB.from('trainer_photos').insert({ session_key: savedKey, trainer_id: ST.user.id, client_id: who.id, path: ph });
+      } catch (e) { /* the session matters more than a photo */ }
+    }
+    showToast('Sent to ' + who.name + '.');
+    ST.trainingFor = null; ST.trainerPhotos = []; ST.trainerClient = null; ST.trainerRoster = null;
+    clearWorkoutState();
+    ST.workout = null; ST.sets = {}; ST.muscleGroup = null;
+    liveActivity('end');
+    trainerGo('roster');
+  } catch (e) {
+    console.warn('trainer save failed', e);
+    showToast('Could not send that. Nothing was lost, try again.');
+  }
+}
+
+async function trainerInvitePrompt() {
+  const box = document.getElementById('trainerInviteEmail');
+  const email = (box && box.value || '').trim();
+  if (!email) { showToast('Enter their email first.'); return; }
+  try {
+    const { data, error } = await withTimeout(SB.rpc('trainer_invite_client', { p_email: email }), 10000);
+    if (error) throw error;
+    if (data === 'not_found') { showToast('No account with that email yet. Ask them to sign up first.'); return; }
+    if (data === 'self') { showToast('That is your own account.'); return; }
+    showToast('Invitation sent. They need to accept it in their app.');
+    ST.trainerRoster = null; renderPage();
+  } catch (e) { showToast('Could not send that invitation.'); }
+}
+
+async function respondTrainerInvite(trainerId, accept) {
+  try {
+    const { error } = await withTimeout(SB.rpc('client_respond_invite', { p_trainer: trainerId, p_accept: !!accept }), 10000);
+    if (error) throw error;
+    showToast(accept ? 'Linked. They can now log sessions for you.' : 'Declined.');
+    await loadTrainerState();
+    renderPage();
+  } catch (e) { showToast('Could not do that.'); }
+}
+
+// Shown to the CLIENT. Spells out what accepting actually gives away, because
+// "approve?" with no detail is not consent.
+function trainerInviteCardsHtml() {
+  if (!(ST.trainerInvites || []).length) return '';
+  return (ST.trainerInvites || []).map(iv =>
+    '<div class="card mb12" style="border-color:var(--gold)">' +
+    '<div style="font-size:0.9375rem;font-weight:600;margin-bottom:6px">' + crewEsc(iv.display_name) + ' wants to be your trainer</div>' +
+    '<div style="font-size:0.75rem;color:var(--muted);line-height:1.6;margin-bottom:12px">If you accept, they can log workouts into your account and see your workout history, including sessions you do on your own. They cannot see your medical section, your food log or your sleep. You can disconnect at any time.</div>' +
+    '<div style="display:flex;gap:8px">' +
+    '<button class="btn" style="flex:1" onclick="respondTrainerInvite(\'' + iv.trainer_id + '\',true)">Accept</button>' +
+    '<button class="btn btn-outline" style="flex:1" onclick="respondTrainerInvite(\'' + iv.trainer_id + '\',false)">Decline</button>' +
+    '</div></div>').join('');
+}
+
 // ─── HRV BASELINE (shared by Oura and Apple Health) ─────────────────────────
 // Is today's reading more than 20% below this member's own trailing average?
 // A ratio against a personal baseline, so the identical function serves Apple
@@ -11218,6 +11477,18 @@ async function showCalendarDay(isoDate) {
     parts.push(glowTile('CALORIES', summary.estCalories, 'teal'));
     parts.push('</div>');
     parts.push('<div class="modal-body" style="margin-bottom:10px">Environment: '+(session.env||'–')+' · Condition: '+(session.fatigue||'go')+'</div>');
+    // A session logged by a trainer says so, and carries their note. The
+    // client must never have to guess where a workout in their own history
+    // came from. logged_by_trainer is stamped server-side in
+    // trainer_save_session, so the app cannot fake it.
+    if (session.logged_by_trainer) {
+      parts.push('<div class="card mb12" style="border-color:var(--gold)"><div style="font-size:0.6875rem;font-family:var(--mono);letter-spacing:.08em;color:var(--gold);margin-bottom:6px">LOGGED BY YOUR TRAINER</div>' +
+        (session.trainer_note ? '<div data-raw style="font-size:0.8125rem;line-height:1.6">' + crewEsc(session.trainer_note) + '</div>'
+                              : '<div style="font-size:0.75rem;color:var(--muted)">No note left on this one.</div>') + '</div>');
+    } else if (session.note) {
+      parts.push('<div class="card mb12"><div style="font-size:0.6875rem;font-family:var(--mono);letter-spacing:.08em;color:var(--muted);margin-bottom:6px">YOUR NOTE</div>' +
+        '<div data-raw style="font-size:0.8125rem;line-height:1.6">' + crewEsc(session.note) + '</div></div>');
+    }
 
     if (exerciseRows.length) {
       parts.push('<div class="section-label" style="margin-top:4px">EXERCISES</div>');
@@ -14842,6 +15113,16 @@ function renderFlight(p) {
   // Disabled while a save is in flight so the guard is visible rather than
   // a silent no-op — repeated tapping is what produced duplicates, and a
   // button that looks live invites exactly that.
+  // A note on the session, for everyone. Chad asked for this independently of
+  // Trainer Mode, and trainer notes are the same field: it rides along inside
+  // session_data, which is jsonb, so there is no migration behind it.
+  // Deliberately above the finish button, because writing it afterwards is
+  // not possible once the workout is gone.
+  parts.push('<div class="card mb12"><div style="font-size:0.75rem;font-weight:600;margin-bottom:6px">' +
+    (ST.trainingFor ? 'Note for ' + crewEsc(ST.trainingFor.name.split(' ')[0]) : 'Notes on this session') + '</div>' +
+    '<textarea id="sessionNote" class="fcf-input" rows="2" maxlength="500" placeholder="' +
+    (ST.trainingFor ? 'What they should work on, how it felt, what to load next time' : 'How it felt, what to change next time') +
+    '" style="width:100%;resize:vertical" oninput="ST.sessionNoteDraft=this.value">' + crewEsc(ST.sessionNoteDraft || '') + '</textarea></div>');
   parts.push('<button class="btn btn-green" '+(ST.chocksSaving?'disabled':'')+' onclick="confirmSetChocks()">'+(ST.chocksSaving?'⏳ SAVING…':MARSHALL_STOP_ICON+'SET THE CHOCKS · FINISH WORKOUT')+'</button>');
 
   p.innerHTML = parts.join('');
@@ -16708,8 +16989,15 @@ async function setTheChocks() {
     water_in: ST.waterIn,
     durationMinutes: durationMinutes,
     workoutSnapshot: wk,
+    note: ((document.getElementById('sessionNote') || {}).value || ST.sessionNoteDraft || '').trim() || null,
   };
   const savedKey = String(Date.now());
+  // Trainer Mode: this session is the CLIENT's. Divert BEFORE everything
+  // below, because all of it is the trainer's own bookkeeping: the Apple
+  // Health write, the crew post, the reminder suppression, the local cache
+  // and the badges. None of that should fire for lifts the trainer did not do.
+  if (ST.trainingFor) { await trainerFinishSession(session, savedKey); ST.sessionNoteDraft = ''; return; }
+  ST.sessionNoteDraft = '';
   // A route recorded with this workout now belongs to the saved session.
   const savedRoute = routeTakeForSession(session, savedKey);
   let savedToServer = false;
@@ -20127,6 +20415,8 @@ function renderMore(p) {
   //   Subscription:     plan and prices
   // Pilot Profile is the picture in the header. Badges live on Ranks.
   if (isSuperUser()) parts.push(item('🛡️','Super User','Sales, signups and activity',"switchTab('superuser')"));
+  parts.push(trainerInviteCardsHtml());
+  if (ST.isTrainer) parts.push(item('📋','Trainer','Log sessions for your clients',"trainerGo('roster')"));
 
   parts.push(plannerEntryCardHtml('more'));
   parts.push(moreSectionHeader('mission', 'Mission Settings', 'Nutrition, FAA medical, what you track'));

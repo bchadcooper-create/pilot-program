@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.87.0 / 20261202_04
+ * Version/build: fcf-v5.88.0 / 20261202_05
  */
 
-const FCF_VERSION = 'fcf-v5.87.0';
-const FCF_BUILD   = '20261202_04';
+const FCF_VERSION = 'fcf-v5.88.0';
+const FCF_BUILD   = '20261202_05';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -9776,6 +9776,67 @@ function exerciseNameIndex() {
   return idx;
 }
 
+// Every session carries a workoutSnapshot naming each exercise it used, so
+// the session itself is a better name source than the catalog: it covers
+// cardio and Oura entries (x_ellip, oura_yardwork) that the WORKOUTS walk
+// never sees, and it does not go stale when the catalog is rewritten.
+// Falls back to the catalog, then to the raw id.
+function sessionNameIndex(sessions, catalogIdx) {
+  const idx = Object.assign({}, catalogIdx || {});
+  (sessions || []).forEach(sn => {
+    const snap = (sn && sn.session_data && sn.session_data.workoutSnapshot) || {};
+    ['taxi', 'takeoff', 'enroute', 'landing'].forEach(ph => {
+      ((snap && snap[ph]) || []).forEach(e => {
+        if (e && e.id && e.name && !idx[e.id]) idx[e.id] = e.name;
+      });
+    });
+  });
+  return idx;
+}
+
+// What a trainer wants before walking over: did they train this week, how
+// hard, and was any of it with me. Not every lift they have ever logged.
+function weekRecap(sessions, nowMs, nameIdx, unit) {
+  const cut = nowMs - 7 * 24 * 3600 * 1000;
+  const items = [];
+  let minutes = 0, withTrainer = 0, lastSeen = null;
+  (sessions || []).forEach(sn => {
+    const t = Date.parse(sn && sn.started_at);
+    if (!isFinite(t)) return;
+    if (lastSeen === null || t > lastSeen) lastSeen = t;
+    if (t <= cut) return;
+    const d = (sn && sn.session_data) || {};
+    const sets = d.sets || {};
+    const names = [];
+    let best = null;
+    Object.keys(sets).forEach(exId => {
+      const done = (sets[exId] || []).filter(setHasData);
+      if (!done.length) return;
+      names.push((nameIdx && nameIdx[exId]) || exId);
+      done.forEach(x => {
+        const w = Number(x.weight);
+        if (w > 0 && (!best || w > best.weight)) {
+          best = { weight: w, reps: x.reps, name: (nameIdx && nameIdx[exId]) || exId };
+        }
+      });
+    });
+    if (!names.length) return;                 // a started-and-abandoned session is not a workout
+    const mins = Number(d.durationMinutes) || 0;
+    minutes += mins;
+    const logged = Object.prototype.hasOwnProperty.call(d, 'trainer_note');
+    if (logged) withTrainer++;
+    items.push({
+      when: sn.started_at,
+      group: d.muscle_group || 'Workout',
+      minutes: mins,
+      names,
+      best: best ? best.name + ' ' + best.weight + ' ' + (unit || 'lb') + ' x ' + (best.reps || '?') : null,
+      withTrainer: logged,
+    });
+  });
+  return { items, count: items.length, minutes, withTrainer, lastSeen };
+}
+
 // sessions must arrive newest first
 function lastPerformanceByName(sessions, nameIndex) {
   const out = {};
@@ -9825,7 +9886,7 @@ async function trainerLoadClient(clientId) {
   ST.trainerClient = {
     id: clientId,
     sessions,
-    last: lastPerformanceByName(sessions, exerciseNameIndex()),
+    last: lastPerformanceByName(sessions, sessionNameIndex(sessions, exerciseNameIndex())),
   };
 }
 
@@ -9881,24 +9942,36 @@ function renderTrainerClient(p) {
     });
     return;
   }
-  parts.push('<button class="btn mb12" onclick="startTrainerSession()">Start a session with ' + crewEsc(name.split(' ')[0]) + '</button>');
+  const r = weekRecap(ST.trainerClient.sessions, Date.now(), sessionNameIndex(ST.trainerClient.sessions, exerciseNameIndex()), unitWt());
 
-  const last = ST.trainerClient.last || {};
-  const names = Object.keys(last).sort((a, b) => (last[b].when || '').localeCompare(last[a].when || ''));
-  parts.push('<div class="card mb12"><div style="font-size:0.875rem;font-weight:600;margin-bottom:4px">Last time they did it</div>' +
-    '<div style="font-size:0.6875rem;color:var(--muted);margin-bottom:10px">Every lift they have logged, most recent first. Includes work done without you.</div>');
-  if (!names.length) {
-    parts.push('<div style="font-size:0.8125rem;color:var(--muted)">Nothing logged yet.</div>');
+  parts.push('<div class="card mb12"><div style="font-size:0.875rem;font-weight:600;margin-bottom:2px">This past week</div>');
+  if (!r.count) {
+    parts.push('<div style="font-size:0.8125rem;color:var(--muted);margin-top:6px">Nothing logged in the last 7 days.' +
+      (r.lastSeen ? ' Last workout was ' + crewAgo(new Date(r.lastSeen).toISOString()) + '.' : '') + '</div>');
   } else {
-    names.forEach(n => {
-      const f = formatLastPerformance(last[n], unitWt());
-      parts.push('<div class="fb" style="padding:6px 0;border-top:1px solid var(--border);font-size:0.8125rem">' +
-        '<div style="min-width:0;padding-right:10px">' + crewEsc(n) + '</div>' +
-        '<div style="text-align:right;flex-shrink:0;font-family:var(--mono);font-size:0.6875rem;color:var(--muted)">' +
-        (f ? crewEsc(f) : '') + '<div style="font-size:0.5625rem">' + crewAgo(last[n].when) + '</div></div></div>');
+    parts.push('<div style="font-size:0.6875rem;color:var(--muted);margin-bottom:8px">' +
+      r.count + (r.count === 1 ? ' session' : ' sessions') +
+      (r.minutes ? ' · ' + r.minutes + ' min' : '') +
+      (r.withTrainer ? ' · ' + r.withTrainer + ' with you' : '') + '</div>');
+    r.items.forEach(it => {
+      const d = new Date(it.when);
+      const detail = it.best ? it.best
+        : (it.names.length > 3 ? it.names.length + ' exercises' : it.names.join(', '));
+      parts.push('<div style="padding:7px 0;border-top:1px solid var(--border)">' +
+        '<div class="fb" style="font-size:0.8125rem">' +
+        '<div style="min-width:0;padding-right:10px"><span style="color:var(--muted);font-family:var(--mono);font-size:0.6875rem">' +
+        crewEsc(d.toLocaleDateString('en-US', { weekday: 'short' })) + '</span> ' + crewEsc(it.group) +
+        (it.withTrainer ? ' <span style="color:var(--gold);font-size:0.625rem">· with you</span>' : '') + '</div>' +
+        '<div style="flex-shrink:0;font-family:var(--mono);font-size:0.6875rem;color:var(--muted)">' +
+        (it.minutes ? it.minutes + ' min' : '') + '</div></div>' +
+        (detail ? '<div style="font-size:0.6875rem;color:var(--muted);margin-top:2px">' + crewEsc(detail) + '</div>' : '') +
+        '</div>');
     });
   }
   parts.push('</div>');
+
+  parts.push('<button class="btn mb12" onclick="startTrainerSession()">Start a session with ' + crewEsc(name.split(' ')[0]) + '</button>');
+  parts.push('<div style="font-size:0.6875rem;color:var(--muted);text-align:center;padding:0 10px 10px">Their full history for each lift shows up on the exercise itself once you are in a session.</div>');
   p.innerHTML = parts.join('');
 }
 

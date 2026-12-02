@@ -158,11 +158,21 @@
 
   <!-- Camera — food photo recognition -->
   <key>NSCameraUsageDescription</key>
-  <string>Flight Crew Fitness uses your camera to identify foods from photos for nutrition logging.</string>
+  <string>Flight Crew Fitness uses your camera to identify foods from photos, to add photos to a workout, and, if you are a trainer, to record a client's form during a session.</string>
+
+  <!-- Added for build 15. Trainer Mode lets a trainer record a short video
+       of a client's form, and the system video recorder captures audio with
+       it. iOS terminates an app that reaches the microphone with no usage
+       string, so without this the app is killed the moment someone taps
+       Record Video rather than failing politely. Picking an existing clip
+       from the library never needed it, which is why this went unnoticed
+       until the feature shipped over the web on Dec 2 2026. -->
+  <key>NSMicrophoneUsageDescription</key>
+  <string>Flight Crew Fitness needs the microphone only because iOS records sound with video. It is used when a trainer records a short clip of your form during a session.</string>
 
   <!-- Photo library — attach meal photos -->
   <key>NSPhotoLibraryUsageDescription</key>
-  <string>Flight Crew Fitness accesses your photo library so you can attach meal photos for nutrition logging.</string>
+  <string>Flight Crew Fitness accesses your photo library so you can attach meal photos for nutrition logging, add photos to a workout, or choose a clip of your form.</string>
   <!-- Saving a picture to Photos (the "Save Image" option when sharing a
        workout summary card). Saving already works in build 6 without this
        (checked on a real iPhone 2026-10-07), so this is belt and braces:

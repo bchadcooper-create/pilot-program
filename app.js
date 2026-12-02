@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.85.0 / 20261201_32
+ * Version/build: fcf-v5.85.1 / 20261202_01
  */
 
-const FCF_VERSION = 'fcf-v5.85.0';
-const FCF_BUILD   = '20261201_32';
+const FCF_VERSION = 'fcf-v5.85.1';
+const FCF_BUILD   = '20261202_01';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -8545,11 +8545,38 @@ async function initApp() {
   }
 }
 
+// Chad, Dec 2 2026: he clicked a reset link and was signed straight in with
+// no chance to set a password. The recovery screen below was fine; the TRIGGER
+// was not. It read 'type=recovery' out of the URL hash, and supabase-js's own
+// detectSessionInUrl consumes and clears that hash while establishing the
+// session, so whichever got there first decided what the member saw.
+//
+// PASSWORD_RECOVERY is the signal Supabase documents for this and it does not
+// care whether the URL survived. Registered during module evaluation, which is
+// before any async session detection can finish, so the event cannot be missed.
+// The hash check stays as a second signal.
+let _recoveryEventSeen = false;
+function shouldShowRecovery(recoveryEventSeen, hash) {
+  return !!recoveryEventSeen || String(hash || '').includes('type=recovery');
+}
+try {
+  SB.auth.onAuthStateChange((event) => {
+    if (event !== 'PASSWORD_RECOVERY') return;
+    _recoveryEventSeen = true;
+    try {
+      ST.authView = 'recovery';
+      ST.showLanding = false;
+      ST.authed = true;
+      if (typeof renderRoot === 'function') renderRoot();
+    } catch (e) { /* boot has not reached ST yet; initAppInner picks up the flag */ }
+  });
+} catch (e) { console.warn('could not watch auth events', e); }
+
 async function initAppInner() {
-  // Password recovery link (Supabase sets #...&type=recovery in the hash) —
-  // checked via the hash specifically so this can never collide with the
+  // Password recovery. Either signal will do: the PASSWORD_RECOVERY auth event
+  // above, or 'type=recovery' still in the hash. Neither can collide with the
   // Oura OAuth callback below, which uses a ?code= query parameter instead.
-  if (window.location.hash.includes('type=recovery')) {
+  if (shouldShowRecovery(_recoveryEventSeen, window.location.hash)) {
     ST.user = await checkAuth(); // establishes the temporary recovery session
     ST.authed = !!ST.user;
     ST.showLanding = false;

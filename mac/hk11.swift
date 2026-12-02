@@ -243,10 +243,22 @@ extension HealthKitManager {
             default:      break   // notSet or other: leave it to the member
             }
         }
+        // The date itself, not a computed age. An age is wrong the morning
+        // after a birthday, which is exactly why the setup form asks for a
+        // date of birth. `age` is still sent for any web build that predates
+        // that change and still expects it.
         if let dob = try? store.dateOfBirthComponents(),
            let born = Calendar.current.date(from: dob) {
             let years = Calendar.current.dateComponents([.year], from: born, to: Date()).year
-            if let y = years, y > 0, y < 120 { put("age", y) }
+            if let y = years, y > 0, y < 120 {
+                put("age", y)
+                let f = DateFormatter()
+                f.calendar = Calendar(identifier: .gregorian)
+                f.locale = Locale(identifier: "en_US_POSIX")
+                f.timeZone = Calendar.current.timeZone
+                f.dateFormat = "yyyy-MM-dd"
+                put("dobIso", f.string(from: born))
+            }
         }
     }
 

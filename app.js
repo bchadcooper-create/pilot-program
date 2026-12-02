@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.94.0 / 20261202_13
+ * Version/build: fcf-v5.94.1 / 20261202_14
  */
 
-const FCF_VERSION = 'fcf-v5.94.0';
-const FCF_BUILD   = '20261202_13';
+const FCF_VERSION = 'fcf-v5.94.1';
+const FCF_BUILD   = '20261202_14';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -9641,8 +9641,15 @@ function prefillSetupFromHealth(b) {
     const sexEl = document.getElementById('bmSex');
     if (sexEl && !sexEl.value && (b.sex === 'male' || b.sex === 'female')) { sexEl.value = b.sex; mark(sexEl); }
 
-    const ageEl = document.getElementById('bmAge');
-    if (ageEl && !ageEl.value && b.age > 0) { ageEl.value = String(b.age); mark(ageEl); }
+    // Date of birth, not age. The form moved from an age box to a date box
+    // on Dec 2 2026 (an age is wrong the morning after a birthday), so this
+    // wrote to an element that no longer exists and silently did nothing.
+    // Only a real date prefills: an age cannot tell us a birthday, and
+    // guessing one would be worse than leaving the field for the member.
+    const dobEl = document.getElementById('bmDob');
+    if (dobEl && !dobEl.value && /^\d{4}-\d{2}-\d{2}$/.test(b.dobIso || '')) {
+      dobEl.value = b.dobIso; mark(dobEl);
+    }
 
     // Height arrives in inches; the form is two selects.
     const ftEl = document.getElementById('bmFt'), inEl = document.getElementById('bmIn');

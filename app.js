@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.94.1 / 20261202_14
+ * Version/build: fcf-v5.95.0 / 20261202_15
  */
 
-const FCF_VERSION = 'fcf-v5.94.1';
-const FCF_BUILD   = '20261202_14';
+const FCF_VERSION = 'fcf-v5.95.0';
+const FCF_BUILD   = '20261202_15';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -9579,6 +9579,12 @@ function requestHealthBody(force) {
 window.addEventListener('fcf:healthBody', (e) => {
   ST.healthBody = e.detail || null;
   if (ST.tab === 'devices' || ST.tab === 'biometrics' || ST.tab === 'medical') requestNativeRepaint();
+  // The reading usually lands a moment after Profile has already drawn, so
+  // the fields are filled in place. Not a repaint: that would throw away
+  // whatever the member had started typing while it was in flight.
+  if (ST.tab === 'profile' && ST.healthBody) {
+    try { prefillSetupFromHealth(ST.healthBody); } catch (err) {}
+  }
 });
 window.addEventListener('fcf:healthkit', () => { requestHealthBody(false); });
 // Keeps a per-day HRV / resting-HR record so the alert above has a personal
@@ -20467,6 +20473,19 @@ function renderProfile(p) {
 
   p.innerHTML = parts.join('');
 
+  // BUG (Chad, Dec 2 2026: sex and height were blank in build 13 even though
+  // Health holds both). prefillSetupFromHealth was only ever called from the
+  // TRENDS page render, and every field it fills lives here on Profile. It
+  // ran where the elements do not exist and never ran where they do, so it
+  // could not have worked in any build. The native side was fine.
+  //
+  // Asking for the reading as well, because arriving on Profile without
+  // having passed through Trends leaves ST.healthBody empty, and a prefill
+  // with nothing to fill from is the same blank field by another route.
+  try {
+    if (ST.healthBody) prefillSetupFromHealth(ST.healthBody);
+    requestHealthBody(false);
+  } catch (e) { /* never break the page over a prefill */ }
 }
 
 // ─── MORE MENU + SUB-VIEWS ───────────────────────────────────────────────────

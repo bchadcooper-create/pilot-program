@@ -45,6 +45,8 @@ echo "  height read  latestEver ............. $(grep -c 'latestEver' "$P/FlightC
 echo "  hrv date fn  latestHRVSample ........ $(grep -c 'latestHRVSample' "$P/FlightCrewFitness/HealthKitManager+Build11.swift")"
 echo "  hrv date use latestHRVSample in hk ... $(grep -c 'latestHRVSample' "$P/FlightCrewFitness/HealthKitManager.swift")"
 echo "  hrv payload  hrvDate ................ $(grep -c 'hrvDate' "$P/FlightCrewFitness/HealthKitManager.swift")"
+echo "  dob iso      dobIso ................. $(grep -c 'dobIso' "$P/FlightCrewFitness/HealthKitManager+Build11.swift")"
+echo "  la label     ELAPSED ................ $(grep -c 'ELAPSED' "$P/FCFWidgets/FCFWidgets.swift")"
 echo "=== build 12 fixes still present? (regression guard) ==="
 echo "  crash guard  plistSafe .............. $(grep -c 'plistSafe' "$P/FlightCrewFitness/NotificationManager.swift")"
 echo "  widget text  fcfInk ................. $(grep -c 'fcfInk' "$P/FCFWidgets/FCFWidgets.swift")"

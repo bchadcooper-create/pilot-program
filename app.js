@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.90.1 / 20261202_08
+ * Version/build: fcf-v5.91.0 / 20261202_09
  */
 
-const FCF_VERSION = 'fcf-v5.90.1';
-const FCF_BUILD   = '20261202_08';
+const FCF_VERSION = 'fcf-v5.91.0';
+const FCF_BUILD   = '20261202_09';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -8086,19 +8086,25 @@ function _appConfirmAnswer(yes) {
 // the sheet is dismissed — the caller can tell "clear this" from "never
 // mind", which matters when the field already had a value.
 let _appPromptResolve = null;
-function appPromptText(title, body, value, placeholder, maxLen) {
+function appPromptText(title, body, value, placeholder, maxLen, rows) {
   return new Promise(resolve => {
     const root = document.getElementById('modalRoot');
     if (!root) { resolve(null); return; }
     if (_appPromptResolve) _appPromptResolve(null);
     _appPromptResolve = resolve;
+    // Enter submits a one-line field and makes a paragraph in a multi-line
+    // one, which is what each is for.
+    const many = Number(rows) > 1;
+    const field = many
+      ? '<textarea id="appPromptInput" class="fcf-input" rows="' + Number(rows) + '" maxlength="' + (Number(maxLen) || 100) + '" style="width:100%;resize:vertical"></textarea>'
+      : '<input id="appPromptInput" class="fcf-input" type="text" maxlength="' + (Number(maxLen) || 100) + '" style="width:100%" ' +
+        'onkeydown="if(event.key===\'Enter\'){event.preventDefault();_appPromptAnswer(true);}">';
     root.innerHTML =
       '<div class="modal-bg" onclick="if(event.target===this)_appPromptAnswer(false)"><div class="modal-sheet">' +
       '<div class="modal-handle"></div>' +
       '<div class="modal-title" id="appPromptTitle"></div>' +
       '<div class="modal-body" id="appPromptBody" style="margin-bottom:12px"></div>' +
-      '<input id="appPromptInput" class="fcf-input" type="text" maxlength="' + (Number(maxLen) || 100) + '" style="width:100%" ' +
-      'onkeydown="if(event.key===\'Enter\'){event.preventDefault();_appPromptAnswer(true);}">' +
+      field +
       '<button class="btn mt8" onclick="haptic(\'light\');_appPromptAnswer(true)">Save</button>' +
       '<button class="btn btn-outline mt8" onclick="_appPromptAnswer(false)">Cancel</button>' +
       '</div></div>';
@@ -8107,7 +8113,14 @@ function appPromptText(title, body, value, placeholder, maxLen) {
     const box = root.querySelector('#appPromptInput');
     box.value = value || '';
     box.placeholder = placeholder || '';
-    setTimeout(() => { try { box.focus(); box.select(); } catch (e) {} }, 60);
+    // A one-line field is being replaced, so select it. A notebook is being
+    // added to, so put the caret at the end instead of wiping it on a key.
+    setTimeout(() => {
+      try {
+        box.focus();
+        if (many) box.setSelectionRange(box.value.length, box.value.length); else box.select();
+      } catch (e) {}
+    }, 60);
   });
 }
 function _appPromptAnswer(save) {
@@ -9942,12 +9955,20 @@ async function trainerLoadRoster() {
 }
 
 async function trainerLoadClient(clientId) {
-  const { data, error } = await withTimeout(SB.rpc('trainer_client_history', { p_client: clientId, p_days: 365 }), 15000);
-  if (error) throw error;
-  const sessions = data || [];
+  // The notes ride along with the history: this screen is the one a trainer
+  // is on just before a session, so they should be readable without a tap.
+  // A failed notes read must not cost the history, which is the point of
+  // the screen, so it falls back to empty rather than throwing.
+  const [hist, notes] = await Promise.all([
+    withTimeout(SB.rpc('trainer_client_history', { p_client: clientId, p_days: 365 }), 15000),
+    withTimeout(SB.rpc('trainer_get_notes', { p_client: clientId }), 10000).catch(() => ({ data: null })),
+  ]);
+  if (hist.error) throw hist.error;
+  const sessions = hist.data || [];
   ST.trainerClient = {
     id: clientId,
     sessions,
+    notes: (notes && notes.data) || '',
     last: lastPerformanceByName(sessions, sessionNameIndex(sessions, exerciseNameIndex())),
   };
 }
@@ -10018,6 +10039,7 @@ function renderTrainer(p) {
       (idLine ? '<div style="font-size:0.625rem;color:var(--muted);margin-top:2px;overflow:hidden;text-overflow:ellipsis">' + crewEsc(idLine) + '</div>' : '') +
       '<div style="font-size:0.6875rem;color:var(--muted);margin-top:3px">' + (pending ? 'Invitation sent, waiting for them to accept' : last) + '</div></div>' +
       '<div style="flex-shrink:0;display:flex;align-items:center;gap:12px;padding-left:8px">' +
+      (pending ? '' : '<span title="Private notes" style="font-size:0.875rem;cursor:pointer" onclick="event.stopPropagation();trainerNotesPrompt(\'' + c.client_id + '\')">📝</span>') +
       '<span style="font-size:0.625rem;color:var(--gold);cursor:pointer" onclick="event.stopPropagation();trainerRenamePrompt(\'' + c.client_id + '\')">' +
       (c.trainer_label ? 'Rename' : 'Name') + '</span>' +
       '<span style="color:var(--muted)">' + (pending ? '⋯' : '→') + '</span></div>' +
@@ -10040,6 +10062,17 @@ function renderTrainerClient(p) {
     });
     return;
   }
+  // Private notes, readable at a glance. data-raw keeps the trainer's own
+  // line breaks, since a notebook written in lines should read in lines.
+  const notes = ST.trainerClient.notes || '';
+  parts.push('<div class="card mb12"><div class="fb" style="margin-bottom:' + (notes ? '8px' : '0') + '">' +
+    '<div style="font-size:0.875rem;font-weight:600">📝 Your notes</div>' +
+    '<div style="font-size:0.6875rem;color:var(--gold);cursor:pointer" onclick="trainerNotesPrompt(\'' + ST.trainerClient.id + '\')">' +
+    (notes ? 'Edit' : 'Add') + '</div></div>' +
+    (notes ? '<div data-raw style="font-size:0.8125rem;line-height:1.6;white-space:pre-wrap">' + crewEsc(notes) + '</div>'
+           : '<div style="font-size:0.6875rem;color:var(--muted);margin-top:6px">Private to you. Family, old injuries, what works for them.</div>') +
+    '</div>');
+
   const r = weekRecap(ST.trainerClient.sessions, Date.now(), sessionNameIndex(ST.trainerClient.sessions, exerciseNameIndex()), unitWt());
 
   parts.push('<div class="card mb12"><div style="font-size:0.875rem;font-weight:600;margin-bottom:2px">This past week</div>');
@@ -10154,6 +10187,43 @@ async function trainerRenamePrompt(clientId) {
     renderPage();
   } catch (e) {
     console.warn('client rename failed', e);
+    showToast('Could not save that. Try again.');
+  }
+}
+
+// The trainer's private notebook on a client: family names, old injuries,
+// what they respond to. Read only by the trainer who wrote it, and not the
+// same thing as the note sent home with a session, which is written FOR the
+// client and lands in their history.
+//
+// Fetched on open rather than carried in the roster, so a book of thirty
+// clients does not ship thirty paragraphs to draw one list.
+async function trainerNotesPrompt(clientId) {
+  const row = (ST.trainerRoster || []).find(c => c.client_id === clientId);
+  const who = row ? row.display_name : 'this client';
+  let current = '';
+  try {
+    const { data, error } = await withTimeout(SB.rpc('trainer_get_notes', { p_client: clientId }), 10000);
+    if (error) throw error;
+    current = data || '';
+  } catch (e) {
+    console.warn('notes load failed', e);
+    showToast('Could not open your notes. Try again.');
+    return;
+  }
+  const next = await appPromptText(
+    'Notes on ' + who,
+    'Private to you. Anything worth remembering: family, old injuries, what works.',
+    current, 'Wife Dana, two kids. Left knee hates cold mornings. Responds to being pushed.', 4000, 8);
+  if (next === null || next === current) return;   // dismissed, or nothing changed
+  try {
+    const { error } = await withTimeout(SB.rpc('trainer_set_notes', { p_client: clientId, p_notes: next }), 10000);
+    if (error) throw error;
+    if (ST.trainerClient && ST.trainerClient.id === clientId) ST.trainerClient.notes = next;
+    showToast(next ? 'Notes saved.' : 'Notes cleared.');
+    renderPage();
+  } catch (e) {
+    console.warn('notes save failed', e);
     showToast('Could not save that. Try again.');
   }
 }

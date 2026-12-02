@@ -34,6 +34,7 @@ SUPERSEDED.forEach(({ use, not }) => {
 // Functions trainer mode cannot work without. A typo or a half-applied
 // edit here is invisible until someone taps the screen it belongs to.
 ['trainer_client_history', 'trainer_save_session', 'trainer_set_label',
+ 'trainer_get_notes', 'trainer_set_notes',
  'my_trainers', 'my_trainer_invites', 'client_respond_invite'].forEach(fn => {
   t('app.js calls ' + fn, callsRpc(fn));
 });

@@ -1,4 +1,4 @@
--- PENDING: not yet applied. Written Dec 1 2026.
+-- APPLIED Dec 1 2026 as migration trainer_sharing_controls.
 --
 -- What a client lets their trainer see, beyond the sessions the trainer ran
 -- themselves. Chad wants a trainer able to review diet and counsel on it; the
@@ -29,30 +29,35 @@ comment on column public.trainer_clients.share_food is
 -- link but share_food off gets nothing, not an error, so the trainer UI can
 -- simply show the section as not shared.
 
+-- Columns are listed explicitly, never to_jsonb(row). weight_log carries
+-- systolic_bp, diastolic_bp and fasting_glucose, the figures the FAA medical
+-- section reads. A whole-row cast would have handed a client's blood pressure
+-- to their trainer under a toggle that defaults ON, and would leak any
+-- sensitive column added in future.
 create or replace function public.trainer_client_food(p_client uuid, p_days int default 14)
-returns table (logged_at timestamptz, payload jsonb)
+returns table (logged_at timestamptz, meal_type text, meal_data jsonb)
 language sql stable security definer set search_path to 'public' as $$
-  select ml.created_at, to_jsonb(ml) - 'user_id'
+  select ml.logged_at, ml.meal_type, ml.meal_data
   from meal_logs ml
   where ml.user_id = p_client
     and exists (select 1 from trainer_clients tc
                  where tc.trainer_id = auth.uid() and tc.client_id = p_client
                    and tc.status = 'active' and tc.share_food)
-    and ml.created_at > now() - make_interval(days => greatest(coalesce(p_days,14),1))
-  order by ml.created_at desc;
+    and ml.logged_at > now() - make_interval(days => greatest(coalesce(p_days,14),1))
+  order by ml.logged_at desc;
 $$;
 
 create or replace function public.trainer_client_body(p_client uuid, p_days int default 180)
-returns table (logged_at timestamptz, payload jsonb)
+returns table (logged_at timestamptz, weight_lb numeric, waist_in numeric)
 language sql stable security definer set search_path to 'public' as $$
-  select wl.created_at, to_jsonb(wl) - 'user_id'
+  select wl.logged_at, wl.weight_lb, wl.waist_in
   from weight_log wl
   where wl.user_id = p_client
     and exists (select 1 from trainer_clients tc
                  where tc.trainer_id = auth.uid() and tc.client_id = p_client
                    and tc.status = 'active' and tc.share_body)
-    and wl.created_at > now() - make_interval(days => greatest(coalesce(p_days,180),1))
-  order by wl.created_at desc;
+    and wl.logged_at > now() - make_interval(days => greatest(coalesce(p_days,180),1))
+  order by wl.logged_at desc;
 $$;
 
 create or replace function public.trainer_client_sleep(p_client uuid, p_days int default 30)

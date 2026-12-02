@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.84.1 / 20261201_31
+ * Version/build: fcf-v5.85.0 / 20261201_32
  */
 
-const FCF_VERSION = 'fcf-v5.84.1';
-const FCF_BUILD   = '20261201_31';
+const FCF_VERSION = 'fcf-v5.85.0';
+const FCF_BUILD   = '20261201_32';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -14745,6 +14745,330 @@ const ALTERNATES = {
     {name:'Upright Bike',target:'20-30 min',note:'Zero impact.',inputType:'timed'},
   ],
 };
+
+// ── Alternates added Dec 1 2026 ────────────────────────────────────────────
+// Chad: "go through all the exercises and make sure they all have alternates
+// and they are symmetrical."
+//
+// 126 of 304 catalog exercises had none. Because getAlternates now derives the
+// symmetric closure (see buildAlternateIndex), authoring ONE group gives every
+// member of it the head and all its siblings, so these clusters cover far more
+// exercises than there are keys below.
+//
+// Kept separate from the original hand-curated ALTERNATES above on purpose:
+// these were written in one sitting and are the ones to look at first if a
+// substitution reads wrong. Worth having Leroy review the loading ones.
+const ALTERNATES_ADDED_2026_12_01 = {
+  // These three are defined in the workout templates but are NOT in the
+  // searchable catalog, so they may HAVE alternates but must never BE offered
+  // as one. Keys here, never values anywhere.
+  'Weighted Dip': [
+    {name:'Dip',target:'4×8',note:'Bodyweight only. Add the belt back when these get easy.',inputType:'reps_only'},
+    {name:'Assisted Dip (Machine)',target:'4×10',note:'Counterweighted. Scale below bodyweight.'},
+    {name:'Chair Dips',target:'3×12',note:'Hands on a chair or bed edge, feet out. Hotel room version.',inputType:'reps_only'},
+    {name:'Close Grip Bench',target:'4×8',note:'Same triceps and lower chest emphasis, lying down.'},
+  ],
+  'DB Hip Thrust': [
+    {name:'Barbell Hip Thrust',target:'4×8',note:'Heaviest version once a DB is not enough.'},
+    {name:'Hip Thrust (Machine)',target:'3×12',note:'Pad and stack, quickest to set up.'},
+    {name:'Glute Bridge',target:'3×15',note:'Floor, no load. Works anywhere.',inputType:'reps_only'},
+    {name:'Banded Hip Thrust',target:'3×20',note:'Band over the hips. Packs flat.',inputType:'reps_only'},
+  ],
+  'Single-Leg Hip Thrust': [
+    {name:'Glute Bridge',target:'3×15',note:'Both legs. Easier, and no balance demand.',inputType:'reps_only'},
+    {name:'Hip Thrust (Machine)',target:'3×12',note:'Loadable and symmetrical.'},
+    {name:'Banded Hip Thrust',target:'3×20',note:'Band over the hips, both legs.',inputType:'reps_only'},
+  ],
+  // ── Horizontal push ──
+  'Bench Press': [
+    {name:'DB Bench Press',target:'4×10',note:'Two DBs instead of a bar. More shoulder-friendly and no spotter needed.'},
+    {name:'Chest Press (Machine)',target:'4×10',note:'Fixed path. Good when the benches are taken or you are training alone.'},
+    {name:'Dip',target:'4×8',note:'Bodyweight plus a belt. Heavier on the lower chest and triceps.'},
+    {name:'Incline Push-Up (Bench)',target:'3×12',note:'Hands on a bench. Hotel gym with no free weights.',inputType:'reps_only'},
+    {name:'Banded Push-Up',target:'3×12',note:'Band across the back for resistance. Packs flat.',inputType:'reps_only'},
+    {name:'Single-Arm DB Bench Press',target:'3×10/side',note:'One side at a time. Forces the trunk to resist rotation.'},
+  ],
+  'Dumbbell Fly': [
+    {name:'Cable Fly',target:'3×12',note:'Constant tension through the whole arc.'},
+    {name:'Pec Fly (Machine)',target:'3×12',note:'Pec deck. Easiest on the shoulder joint.'},
+    {name:'Banded Single-Arm Chest Press',target:'3×12/side',note:'Band anchored behind you. Works in a hotel room.'},
+  ],
+  'Wall Push-Up': [
+    {name:'Incline Push-Up (Bench)',target:'3×12',note:'Lower surface, more load. The next step up.',inputType:'reps_only'},
+  ],
+
+  // ── Vertical push ──
+  'Overhead Press': [
+    {name:'DB Overhead Press',target:'4×10',note:'Seated or standing. Each arm works independently.'},
+    {name:'Landmine Press',target:'3×10/side',note:'Bar in a corner. The angle is kinder to a cranky shoulder.'},
+    {name:'Banded Overhead Press',target:'3×15',note:'Stand on the band. The whole gym fits in a suitcase.',inputType:'reps_only'},
+    {name:'Shoulder Press (Machine)',target:'3×12',note:'Fixed path, no balance demand.'},
+  ],
+  'Landmine Squat to Press': [
+    {name:'Kettlebell Clean & Press',target:'4×6/side',note:'One KB, same squat-to-overhead chain.'},
+    {name:'Banded Thruster',target:'3×15',note:'Band under the feet, squat and press as one move.',inputType:'reps_only'},
+  ],
+
+  // ── Vertical pull ──
+  'Chin-Up': [
+    {name:'Pullups',target:'4×6',note:'Overhand, wider. More lat, less bicep.',inputType:'reps_only'},
+    {name:'Lat Pulldown',target:'4×10',note:'Machine. Scale the load below bodyweight.'},
+    {name:'Weighted Pullups',target:'4×5',note:'Belt or a DB between the feet once bodyweight is easy.'},
+    {name:'Assisted Pull-Up (Machine)',target:'3×8',note:'Band under the knee takes some weight off.',inputType:'reps_only'},
+    {name:'Scapular Pullup',target:'3×8',note:'Hang and pull the shoulder blades down only. Builds the start of the pull.',inputType:'reps_only'},
+  ],
+
+  // ── Horizontal pull ──
+  'Cable Row': [
+    {name:'Seated Row (Machine)',target:'4×10',note:'Chest pad takes the lower back out of it.'},
+    {name:'Barbell Row (Pendlay)',target:'4×8',note:'Free weight. More trunk and hinge demand.'},
+    {name:'Single-Arm Kettlebell Row',target:'3×10/side',note:'One hand on a bench. Easy to load with one KB.'},
+    {name:'Landmine Row',target:'3×10',note:'Bar in a corner, both hands. Heavy without a rack.'},
+    {name:'Banded Bent-Over Row',target:'3×15',note:'Band under the feet. Hotel room substitute.',inputType:'reps_only'},
+    {name:'Banded Single-Arm Row',target:'3×15/side',note:'Band on a door anchor, one side at a time.',inputType:'reps_only'},
+  ],
+
+  // ── Hinge ──
+  'Deadlift': [
+    {name:'Sumo Deadlift',target:'4×5',note:'Wide stance, more hip and quad, shorter range.'},
+    {name:'Trap Bar Deadlift',target:'4×5',note:'Neutral handles. Easiest version on the lower back.'},
+    {name:'Rack Pull',target:'4×5',note:'From pins at the knee. Heavy with a shorter pull.'},
+    {name:'Romanian Deadlift',target:'4×8',note:'Hamstring biased, lighter load, no floor reset.'},
+    {name:'Banded Deadlift',target:'3×20',note:'Band under the feet. Travel option, no bar needed.',inputType:'reps_only'},
+    {name:'Kettlebell Swing',target:'4×15',note:'Same hinge done fast. Conditioning as well as hips.',inputType:'reps_only'},
+  ],
+
+  // ── Hip extension ──
+  'Barbell Hip Thrust': [
+    {name:'Hip Thrust (Machine)',target:'3×12',note:'DB across the hips. No bar or pad needed.'},
+    {name:'Glute Bridge',target:'3×15',note:'On the floor, shorter range. Works anywhere.',inputType:'reps_only'},
+    {name:'Banded Hip Thrust',target:'3×20',note:'Band over the hips, back on a bed or bench.',inputType:'reps_only'},
+    {name:'Standing Banded Glute Kickback',target:'3×15/side',note:'Band at the ankle. Standing, no floor needed.',inputType:'reps_only'},
+  ],
+
+  // ── Squat, unloaded and band ──
+  'Bodyweight Squat': [
+    {name:'Banded Squat',target:'3×20',note:'Band under the feet and over the shoulders.',inputType:'reps_only'},
+    {name:'Kettlebell Goblet Squat',target:'3×12',note:'One KB at the chest. Loads the pattern without a rack.'},
+    {name:'Sit-to-Stand',target:'3×10',note:'To a chair and back up. Scales the depth exactly.',inputType:'reps_only'},
+    {name:'Landmine Squat',target:'3×10',note:'Bar held at the chest, counterweighted. Very easy on the back.'},
+  ],
+  'Kettlebell Goblet Squat (Warmup)': [
+    {name:'Bodyweight Squat',target:'2×15',note:'No load. Same groove to open the hips.',inputType:'reps_only'},
+    {name:'Banded Squat',target:'2×15',note:'Light band, warms the glutes as well.',inputType:'reps_only'},
+  ],
+
+  // ── Lunge and single leg ──
+  'Cable Lunge': [
+    {name:'Lunge (Walking)',target:'3×10/leg',note:'Needs floor space. Loads with DBs easily.'},
+    {name:'Reverse Lunge',target:'3×10/leg',note:'Stepping back is gentler on the front knee.'},
+    {name:'Banded Lateral Lunge',target:'3×12/side',note:'Sideways, band at the ankle. Hits the adductors.',inputType:'reps_only'},
+  ],
+
+  // ── Posterior chain isolation ──
+  'Standing Leg Curl (Cable)': [
+    {name:'Lying Leg Curl (Machine)',target:'3×12',note:'Both legs at once, easiest to load.'},
+    {name:'Banded Leg Curl',target:'3×15/side',note:'Band on a door anchor at the ankle.',inputType:'reps_only'},
+    {name:'Hamstring Raise (Nordic Curl)',target:'3×6',note:'Feet anchored, lower slowly. Hard and very effective.',inputType:'reps_only'},
+  ],
+
+  // ── Traps and upper back ──
+  'Barbell Shrug': [
+    {name:'Dumbbell Shrug',target:'3×15',note:'DBs at the sides. Better range than a bar.'},
+    {name:'Farmer Carry',target:'3×40 yards',note:'Heavy carries. Traps plus grip and trunk.'},
+  ],
+  'Cable Upright Row': [
+    {name:'Upright Row',target:'3×12',note:'Keep it below shoulder height if it pinches.'},
+    {name:'Banded Upright Row',target:'3×15',note:'Stand on the band. Travel version.',inputType:'reps_only'},
+    {name:'DB Lateral Raise',target:'3×15',note:'Safer shoulder option that trains the same delts.'},
+  ],
+  'Wall Slide': [
+    {name:'Prone Y-T-W Raises',target:'3×8 each',note:'Face down on a bench or floor. Lower traps and rear delts.',inputType:'reps_only'},
+    {name:'Banded Face Pull',target:'3×15',note:'Band at eye height, pull to the forehead.',inputType:'reps_only'},
+    {name:'Scapular Pullup',target:'3×8',note:'Hanging version of the same shoulder-blade control.',inputType:'reps_only'},
+  ],
+
+  // ── Delts, isolation ──
+  'Single-Arm DB Lateral Raise': [
+    {name:'DB Lateral Raise',target:'3×15',note:'Both arms together. Quicker.'},
+    {name:'Banded Lateral Raise',target:'3×20',note:'Stand on the band. Packs flat.',inputType:'reps_only'},
+    {name:'Cable Lateral Raise',target:'3×15/side',note:'Constant tension at the bottom, unlike a DB.'},
+  ],
+  'Single-Arm DB Front Raise': [
+    {name:'DB Front Raise',target:'3×12',note:'Both arms. Watch for swinging.'},
+  ],
+
+  // ── Rotator cuff ──
+  'Cable Shoulder Internal Rotation': [
+    {name:'Band Shoulder Internal Rotation',target:'2×12/side',note:'Band at elbow height. Same job, travels.',inputType:'reps_only'},
+  ],
+
+  // ── Triceps ──
+  'Skull Crusher': [
+    {name:'Cable Triceps Extension',target:'3×12',note:'Rope or bar. Constant tension, kinder to the elbows.'},
+    {name:'Banded Tricep Pushdown',target:'3×20',note:'Band over a door. Easiest travel triceps.',inputType:'reps_only'},
+    {name:'Close Grip Bench',target:'4×8',note:'Compound option when the elbows will not take isolation.'},
+  ],
+
+  // ── Biceps and forearms ──
+  'DB Preacher Curl': [
+    {name:'DB Curl',target:'3×10',note:'Standing, heavier. Watch the swing.'},
+    {name:'Cable Curl',target:'3×12',note:'Tension right through the top.'},
+    {name:'Banded Bicep Curl',target:'3×20',note:'Stand on the band. Travels anywhere.',inputType:'reps_only'},
+    {name:'DB Hammer Curl',target:'3×12',note:'Neutral grip. Easier on the wrists and elbows.'},
+  ],
+  'Wrist Curl': [
+    {name:'Lat Hang Stretch',target:'3×30s',note:'Grip and shoulder decompression in one.',inputType:'timed'},
+    {name:'Farmer Carry',target:'3×40 yards',note:'Grip under load while walking.'},
+  ],
+
+  // ── Trunk, flexion ──
+  'Leg Raise': [
+    {name:'Flutter Kicks',target:'3×30s',note:'Small fast alternating kicks, legs low.',inputType:'timed'},
+    {name:'Scissor Kicks',target:'3×30s',note:'Crossing version. Adds a little adductor work.',inputType:'timed'},
+    {name:'Leg Raise',target:'3×12',note:'From a bar. Harder, and decompresses the spine.',inputType:'reps_only'},
+    {name:'Dead Bug',target:'3×10/side',note:'On the back, opposite arm and leg. Easiest on a sore back.',inputType:'reps_only'},
+  ],
+
+  // ── Trunk, rotation and anti-rotation ──
+  'Russian Twist': [
+    {name:'Cable Torso Rotation',target:'3×12/side',note:'Standing, cable at chest height. Loadable.'},
+    {name:'Landmine Twist',target:'3×10/side',note:'Bar in a corner, arc it side to side.'},
+    {name:'Standing Banded Oblique Twist',target:'3×15/side',note:'Band on a door anchor. No floor needed.',inputType:'reps_only'},
+    {name:'Banded Woodchop',target:'3×12/side',note:'High to low or low to high. Same rotation under tension.',inputType:'reps_only'},
+    {name:'Pallof Press',target:'3×12/side',note:'Resist the rotation instead of making it. Safer for a sore back.',inputType:'reps_only'},
+  ],
+  'Cable Side Bend': [
+    {name:'Suitcase Carry',target:'3×40 yards/side',note:'Load one hand and walk tall. Trains the same side under load.'},
+  ],
+  'Medicine Ball Rotational Throw': [
+    {name:'Banded Woodchop',target:'3×12/side',note:'No wall needed and no ball to chase.',inputType:'reps_only'},
+    {name:'Landmine Twist',target:'3×10/side',note:'Controlled rather than explosive, same plane.'},
+  ],
+
+  // ── Adductors ──
+  'Cable Hip Adduction': [
+    {name:'Banded Lateral Lunge',target:'3×12/side',note:'Band at the ankle, step wide.',inputType:'reps_only'},
+    {name:'Plank',target:'3×20s/side',note:'Top foot on a bench. Hard and very specific.',inputType:'timed_bilateral'},
+  ],
+
+  // ── Conditioning ──
+  'Burpee': [
+    {name:'Medicine Ball Burpee',target:'4×10',note:'Hands on the ball. Slightly less wrist strain.',inputType:'reps_only'},
+    {name:'Jumping Jacks',target:'3×45s',note:'Low impact on the knees, keeps the heart rate up.',inputType:'timed'},
+    {name:'Kettlebell Swing',target:'4×15',note:'Same breathlessness with no floor contact.',inputType:'reps_only'},
+    {name:'Banded Thruster',target:'3×15',note:'Squat to press, continuous. Quiet enough for a hotel.',inputType:'reps_only'},
+  ],
+  'Jump Rope / Ankle Bouncing': [
+    {name:'Ankle Hop',target:'3×30s',note:'No rope. Same calf and ankle stiffness work.',inputType:'timed'},
+    {name:'Slow Pogo Hops (25% effort)',target:'3×30s',note:'Gentler version for a hotel floor or a sore achilles.',inputType:'timed'},
+    {name:'Light Squat Jumps',target:'3×10',note:'More hip, less calf.',inputType:'reps_only'},
+    {name:'March in Place',target:'3×60s',note:'Zero impact. Works in a crew room.',inputType:'timed'},
+  ],
+  'Sprint 40yd': [
+    {name:'Stair Sprint Intervals',target:'6×15s',note:'Less hamstring risk than flat sprinting.',inputType:'timed'},
+    {name:'Rowing Machine Intervals',target:'6×250m',note:'Whole body, no running surface needed.',inputType:'reps_distance'},
+  ],
+  'Zone 2 Walk': [
+    {name:'Brisk Walk Ramp-Up',target:'10 min',note:'The same thing used as a warm-up.',inputType:'timed'},
+    {name:'Cool-Down Walk',target:'10 min',note:'Easy pace to finish a session.',inputType:'timed'},
+    {name:'Elliptical Intervals',target:'20-30 min',note:'Indoors, no impact. Good in bad weather.',inputType:'timed'},
+    {name:'Walking',target:'30 min',note:'Hotel gym. Raise the incline rather than the speed.',inputType:'timed'},
+  ],
+
+  // ── Whole-body skill ──
+  'Turkish Get-Up': [
+    {name:'Kettlebell Halo',target:'3×8/direction',note:'Shoulder mobility under a little load, far simpler to learn.',inputType:'reps_only'},
+    {name:'Kettlebell Clean & Press',target:'4×6/side',note:'Still one KB and still whole body, with less floor work.'},
+  ],
+
+  // ── Hip mobility ──
+  'Hip 90/90': [
+    {name:'90/90 Hip Switch',target:'2×8/side',note:'Rotate between sides. The moving version.',inputType:'reps_only'},
+    {name:'Hip 90/90 Rotation Drill',target:'2×8/side',note:'Same shape, emphasis on controlled rotation.',inputType:'reps_only'},
+    {name:'Hip 90/90 Stretch',target:'60s/side',note:'Held rather than moving.',inputType:'timed_bilateral'},
+    {name:'Seated Figure-4 Stretch',target:'2×30s/side',note:'Works in a chair, or a jumpseat.',inputType:'timed_bilateral'},
+    {name:'Pigeon Pose',target:'2×45s/side',note:'Deeper, needs floor space.',inputType:'timed_bilateral'},
+  ],
+  'Hip Flexor Stretch': [
+    {name:'Hip Flexor Lunge Stretch',target:'2×30s/leg',note:'Standing lunge version, no kneeling.',inputType:'timed_bilateral'},
+    {name:'Couch Stretch',target:'2×30s/leg',note:'Back foot on a bed or couch. Deepest of the three.',inputType:'timed_bilateral'},
+    {name:"World's Greatest Stretch",target:'2×5/side',note:'Hip flexor, hamstring and t-spine in one sequence.',inputType:'reps_only'},
+  ],
+  'Quad Stretch': [
+    {name:'Quad Stretch',target:'2×30s/leg',note:'Hold a wall for balance.',inputType:'timed_bilateral'},
+    {name:'Couch Stretch',target:'2×30s/leg',note:'Much deeper, hits the hip flexor too.',inputType:'timed_bilateral'},
+  ],
+  'Supine Hamstring Stretch': [
+    {name:'Standing Hamstring Stretch',target:'2×30s/leg',note:'No floor needed.',inputType:'timed_bilateral'},
+    {name:'Seated Forward Fold',target:'2×30s',note:'Both legs at once.',inputType:'timed'},
+    {name:'Lying Hamstring Stretch (Strap)',target:'2×30s/leg',note:'Strap or belt. Easiest to control the intensity.',inputType:'timed_bilateral'},
+  ],
+  'Achilles / Calf Stretch': [
+    {name:'Standing Calf Stretch',target:'2×30s/leg',note:'Against a wall, back heel down.',inputType:'timed_bilateral'},
+    {name:'Seated Calf Stretch (Strap or Towel)',target:'2×30s/leg',note:'Floor based, no wall.',inputType:'timed_bilateral'},
+    {name:'Ankle Circles + Dorsiflexion',target:'20 reps',note:'Mobility rather than a stretch. Good before squatting.',inputType:'reps_only'},
+    {name:'Ankle Circles',target:'20 reps',note:'The simplest version. Works seated on an aircraft.',inputType:'reps_only'},
+  ],
+  'Leg Swings (Front & Side)': [
+    {name:'Walking High Knees',target:'2×20 yards',note:'Moving warm-up, same hip range.',inputType:'reps_only'},
+    {name:'March in Place',target:'60s',note:'No space needed at all.',inputType:'timed'},
+  ],
+
+  // ── Spine and shoulder mobility ──
+  'Thoracic Rotation (seated)': [
+    {name:'Thoracic Extension (chair)',target:'2×8',note:'Extension rather than rotation. Pairs well with it.',inputType:'reps_only'},
+    {name:'Cat-Cow',target:'2×10',note:'On all fours, whole spine.',inputType:'reps_only'},
+    {name:'Thread the Needle',target:'2×8/side',note:'Rotation with a shoulder stretch built in.',inputType:'reps_only'},
+    {name:'Thoracic Rotation (seated)',target:'2×8/side',note:'Side lying. Easiest to feel the t-spine working.',inputType:'reps_only'},
+  ],
+  "Child's Pose": [
+    {name:"Child's Pose + Reach",target:'2×30s/side',note:'Reach to one side to add a lat stretch.',inputType:'timed_bilateral'},
+    {name:'Cat-Cow',target:'2×10',note:'Moving instead of held.',inputType:'reps_only'},
+    {name:'Thread the Needle',target:'2×8/side',note:'Starts from the same position, adds rotation.',inputType:'reps_only'},
+  ],
+  'Shoulder Rolls': [
+    {name:'Arm Circles (progressive)',target:'2×10/direction',note:'Small to large. Warms the whole shoulder.',inputType:'reps_only'},
+    {name:'Seated Arm Circles',target:'2×10/direction',note:'Works in any seat.',inputType:'reps_only'},
+  ],
+  'Neck Mobility Protocol': [
+    {name:'Neck Rolls',target:'2×5/direction',note:'Slow half circles, chin to chest only.',inputType:'reps_only'},
+    {name:'Cross-Body Shoulder Stretch',target:'2×30s/side',note:'Ear to shoulder, light hand assist.',inputType:'timed_bilateral'},
+  ],
+  'Chest Doorway Stretch': [
+    {name:'Doorframe Chest Stretch',target:'2×30s/side',note:'One arm at a time on the frame.',inputType:'timed_bilateral'},
+    {name:'Chest Doorway Stretch',target:'2×30s/side',note:'Band anchored behind, step forward.',inputType:'timed_bilateral'},
+    {name:'Wall Slide',target:'2×10',note:'On your back, arms sliding overhead. Mobility as well as a stretch.',inputType:'reps_only'},
+  ],
+  'Cross-Body Shoulder Stretch': [
+    {name:'Triceps Overhead Stretch',target:'2×30s/side',note:'Elbow up and behind the head.',inputType:'timed_bilateral'},
+  ],
+  'Lat Hang Stretch': [
+    {name:'Lat Overhead Stretch',target:'2×30s/side',note:'No bar needed, hold a frame or a rack.',inputType:'timed_bilateral'},
+    {name:"Child's Pose + Reach",target:'2×30s/side',note:'Floor version of the same lat line.',inputType:'timed_bilateral'},
+    {name:'Lat Hang Stretch',target:'3×30s',note:'Straight hang. Decompression plus grip.',inputType:'timed'},
+  ],
+
+  // ── Circuits ──
+  'Full Body Stretch': [
+    {name:'Full Body Stretch Circuit',target:'10 min',note:'The longer guided version.',inputType:'timed'},
+    {name:'Static Stretching Circuit',target:'8 min',note:'Held positions only. Best after training.',inputType:'timed'},
+    {name:'Full Mobility Circuit',target:'10 min',note:'Moving rather than held. Better before training.',inputType:'timed'},
+    {name:"World's Greatest Stretch",target:'2×5/side',note:'One sequence covering most of it when time is short.',inputType:'reps_only'},
+  ],
+  'Band Mobility Circuit': [
+    {name:'Full Mobility Circuit',target:'10 min',note:'No band required.',inputType:'timed'},
+    {name:'Arm Circles (progressive)',target:'2×10/direction',note:'Shortest version when there is no kit at all.',inputType:'reps_only'},
+  ],
+};
+
+// Merged by concatenation, never replacement: if a key somehow exists in both,
+// the curated list above keeps its order and the new suggestions follow it.
+Object.keys(ALTERNATES_ADDED_2026_12_01).forEach(k => {
+  const incoming = ALTERNATES_ADDED_2026_12_01[k];
+  if (!ALTERNATES[k]) { ALTERNATES[k] = incoming; return; }
+  incoming.forEach(it => { if (!ALTERNATES[k].some(x => x.name === it.name)) ALTERNATES[k].push(it); });
+});
 
 // Chad, Dec 1 2026: he swapped a Back Squat for a Hack Squat, then tried to
 // swap back and the Hack Squat had no alternates at all, even though it had

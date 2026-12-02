@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.92.0 / 20261202_11
+ * Version/build: fcf-v5.93.0 / 20261202_12
  */
 
-const FCF_VERSION = 'fcf-v5.92.0';
-const FCF_BUILD   = '20261202_11';
+const FCF_VERSION = 'fcf-v5.93.0';
+const FCF_BUILD   = '20261202_12';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -10193,7 +10193,8 @@ function restoreTrainerSelfInputs() {
 
 async function trainerExitSession() {
   if (!(await appConfirm('Stop logging for ' + trainerFullName(ST.trainingFor) + '? Anything you have entered is discarded.', 'Stop'))) return;
-  ST.trainingFor = null; ST.trainerPhotos = [];
+  ST.trainingFor = null;
+  trainerDiscardPhotos();
   restoreTrainerSelfInputs();
   // Stopping used to re-render whatever screen you were on, which was the
   // client's half-built session — the one thing you had just said you were
@@ -10230,11 +10231,24 @@ async function trainerFinishSession(session, savedKey) {
       p_client: who.id, p_session_key: savedKey, p_session: payload, p_workout_key: ST.muscleGroup,
     }), 15000);
     if (error) throw error;
-    for (const ph of (ST.trainerPhotos || [])) {
+    // Each photo is already in the bucket; this is the row that points at it.
+    // ST.trainerPhotos holds {path, preview} objects, not bare strings, so a
+    // blob: preview URL never reaches the database.
+    const rows = (ST.trainerPhotos || [])
+      .map(ph => (ph && ph.path) || null).filter(Boolean)
+      .map(path => ({ session_key: savedKey, trainer_id: ST.user.id, client_id: who.id, path }));
+    if (rows.length) {
       try {
-        await SB.from('trainer_photos').insert({ session_key: savedKey, trainer_id: ST.user.id, client_id: who.id, path: ph });
-      } catch (e) { /* the session matters more than a photo */ }
+        const { error: pErr } = await SB.from('trainer_photos').insert(rows);
+        if (pErr) throw pErr;
+      } catch (e) {
+        // The session is saved and matters more, but silence here would mean
+        // the trainer thinks the photos went and they did not.
+        console.warn('trainer photo rows', e);
+        showToast('Session sent, but the photos did not attach.');
+      }
     }
+    (ST.trainerPhotos || []).forEach(p => { if (p.preview) { try { URL.revokeObjectURL(p.preview); } catch (e) {} } });
     showToast('Sent to ' + trainerFullName(who) + '.');
     ST.trainingFor = null; ST.trainerPhotos = []; ST.trainerClient = null; ST.trainerRoster = null;
     restoreTrainerSelfInputs();
@@ -10272,6 +10286,128 @@ async function trainerRenamePrompt(clientId) {
     console.warn('client rename failed', e);
     showToast('Could not save that. Try again.');
   }
+}
+
+// Fills in the photos on a session the client's trainer logged. Runs after
+// the sheet is on screen and writes into a placeholder, so a slow or failed
+// storage call costs the photos and never the session.
+async function loadTrainerShots(sessionKey, boxId) {
+  try {
+    const { data, error } = await withTimeout(
+      SB.from('trainer_photos').select('id,path').eq('session_key', sessionKey).order('created_at'), 10000);
+    if (error) throw error;
+    const paths = (data || []).map(r => r.path).filter(Boolean);
+    if (!paths.length) return;
+    const signed = await SB.storage.from('trainer-photos').createSignedUrls(paths, 3600);
+    if (signed.error) throw signed.error;
+    const urls = (signed.data || []).map(s => s.signedUrl).filter(Boolean);
+    if (!urls.length) return;
+    const box = document.getElementById(boxId);
+    if (!box) return;                       // the sheet was closed while we waited
+    box.innerHTML = '<div style="display:flex;gap:6px;overflow-x:auto;margin-top:10px;padding-bottom:2px">' +
+      urls.map(u => '<img src="' + crewEsc(u) + '" alt="Photo from your session" ' +
+        'style="width:84px;height:84px;object-fit:cover;border-radius:8px;flex-shrink:0;cursor:pointer" ' +
+        'onclick="viewTrainerShot(' + JSON.stringify(u).replace(/"/g, '&quot;') + ')">').join('') +
+      '</div>';
+  } catch (e) {
+    console.warn('trainer shots', e);
+  }
+}
+
+// Its own layer on top of the session sheet rather than replacing the
+// sheet's contents, so closing the photo leaves the session exactly as it
+// was instead of having to rebuild it.
+function viewTrainerShot(url) {
+  const lay = document.createElement('div');
+  lay.className = 'modal-bg';
+  lay.style.zIndex = '10000';
+  const img = document.createElement('img');
+  img.src = url;
+  img.alt = 'Photo from your session';
+  img.style.cssText = 'max-width:94vw;max-height:88vh;border-radius:12px;display:block;margin:auto';
+  lay.appendChild(img);
+  lay.onclick = () => lay.remove();
+  document.body.appendChild(lay);
+}
+
+// ─── TRAINER PHOTOS ─────────────────────────────────────────────────────
+// Form shots taken during a session, which go home with it. The bucket is
+// private and its policies key on the CLIENT's id being the first path
+// segment, so the path is built that way and not from the trainer's id.
+//
+// Uploads happen as each photo is taken rather than all at the end, so a
+// slow connection costs seconds during the set rather than a stall on the
+// finish button. The trade is that stopping a session leaves files with no
+// row, which trainerExitSession cleans up.
+const TRAINER_PHOTO_MAX = 12;
+
+function trainerPhotoStripHtml() {
+  const shots = ST.trainerPhotos || [];
+  const them = trainerShortName(ST.trainingFor);
+  let h = '<div class="card mb12"><div class="fb" style="margin-bottom:' + (shots.length ? '10px' : '0') + '">' +
+    '<div style="font-size:0.75rem;font-weight:600">📷 Photos for ' + crewEsc(them) + '</div>' +
+    '<div style="font-size:0.6875rem;color:var(--gold);cursor:pointer" onclick="trainerAddPhoto()">' +
+    (shots.length ? 'Add' : 'Add a photo') + '</div></div>';
+  if (shots.length) {
+    h += '<div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:2px">';
+    shots.forEach((ph, i) => {
+      h += '<div style="position:relative;flex-shrink:0">' +
+        '<img src="' + (ph.preview || '') + '" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:8px;display:block">' +
+        '<div style="position:absolute;top:-6px;right:-6px;background:var(--red-fill);color:#fff;width:20px;height:20px;border-radius:10px;font-size:0.75rem;line-height:20px;text-align:center;cursor:pointer" onclick="trainerRemovePhoto(' + i + ')">×</div>' +
+        '</div>';
+    });
+    h += '</div>';
+  } else {
+    h += '<div style="font-size:0.6875rem;color:var(--muted);margin-top:6px">They go to ' + crewEsc(them) +
+      "'s app with this session. Nobody else can see them.</div>";
+  }
+  return h + '</div>';
+}
+
+function trainerAddPhoto() {
+  if (!ST.trainingFor) return;
+  const shots = ST.trainerPhotos || [];
+  if (shots.length >= TRAINER_PHOTO_MAX) { showToast('Up to ' + TRAINER_PHOTO_MAX + ' photos per session.'); return; }
+  const input = document.createElement('input');
+  input.type = 'file'; input.accept = 'image/*';
+  input.onchange = async () => {
+    const file = input.files[0]; if (!file) return;
+    showToast('Uploading…');
+    try {
+      const blob = await crewShrinkPhoto(file);
+      // First path segment must be the client's id: that is what the bucket
+      // policy checks, for both the trainer's write and the client's read.
+      const path = ST.trainingFor.id + '/' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8) + '.jpg';
+      const up = await SB.storage.from('trainer-photos').upload(path, blob, { upsert: false, contentType: 'image/jpeg' });
+      if (up.error) throw up.error;
+      (ST.trainerPhotos = ST.trainerPhotos || []).push({ path, preview: URL.createObjectURL(blob) });
+      haptic('light'); renderPage(); showToast('Photo added.');
+    } catch (e) {
+      console.warn('trainer photo', e);
+      showToast('Could not add that photo.');
+    }
+  };
+  document.body.appendChild(input); input.click(); setTimeout(() => input.remove(), 5000);
+}
+
+async function trainerRemovePhoto(i) {
+  const shots = ST.trainerPhotos || [];
+  const ph = shots[i]; if (!ph) return;
+  if (!(await appConfirm('Remove this photo?', 'Remove'))) return;
+  SB.storage.from('trainer-photos').remove([ph.path]).then(() => {}, () => {});
+  if (ph.preview) { try { URL.revokeObjectURL(ph.preview); } catch (e) {} }
+  ST.trainerPhotos = shots.filter((_, n) => n !== i);
+  renderPage();
+}
+
+// A stopped session leaves uploaded files with no row pointing at them.
+// Nothing would ever read them again, so they are removed rather than left
+// to sit in the bucket costing storage and holding a client's photo.
+function trainerDiscardPhotos() {
+  const paths = (ST.trainerPhotos || []).map(p => p.path).filter(Boolean);
+  (ST.trainerPhotos || []).forEach(p => { if (p.preview) { try { URL.revokeObjectURL(p.preview); } catch (e) {} } });
+  if (paths.length) SB.storage.from('trainer-photos').remove(paths).then(() => {}, () => {});
+  ST.trainerPhotos = [];
 }
 
 // The trainer's private notebook on a client: family names, old injuries,
@@ -11966,7 +12102,13 @@ async function showCalendarDay(isoDate) {
     if (session.logged_by_trainer) {
       parts.push('<div class="card mb12" style="border-color:var(--gold)"><div style="font-size:0.6875rem;font-family:var(--mono);letter-spacing:.08em;color:var(--gold);margin-bottom:6px">LOGGED BY YOUR TRAINER</div>' +
         (session.trainer_note ? '<div data-raw style="font-size:0.8125rem;line-height:1.6">' + crewEsc(session.trainer_note) + '</div>'
-                              : '<div style="font-size:0.75rem;color:var(--muted)">No note left on this one.</div>') + '</div>');
+                              : '<div style="font-size:0.75rem;color:var(--muted)">No note left on this one.</div>') +
+        '<div id="trainerShots' + si + '"></div></div>');
+      // The bucket is private, so these need signed URLs. Fetched after the
+      // sheet is painted rather than before: the session is the point of the
+      // sheet and must not wait on a storage round trip. A day can hold more
+      // than one session, so the container is keyed by its index.
+      if (session._key) loadTrainerShots(session._key, 'trainerShots' + si);
     } else if (session.note) {
       parts.push('<div class="card mb12"><div style="font-size:0.6875rem;font-family:var(--mono);letter-spacing:.08em;color:var(--muted);margin-bottom:6px">YOUR NOTE</div>' +
         '<div data-raw style="font-size:0.8125rem;line-height:1.6">' + crewEsc(session.note) + '</div></div>');
@@ -16023,6 +16165,7 @@ function renderFlight(p) {
   // session_data, which is jsonb, so there is no migration behind it.
   // Deliberately above the finish button, because writing it afterwards is
   // not possible once the workout is gone.
+  if (ST.trainingFor) parts.push(trainerPhotoStripHtml());
   parts.push('<div class="card mb12"><div style="font-size:0.75rem;font-weight:600;margin-bottom:6px">' +
     (ST.trainingFor ? 'Note for ' + crewEsc(trainerShortName(ST.trainingFor)) : 'Notes on this session') + '</div>' +
     '<textarea id="sessionNote" class="fcf-input" rows="2" maxlength="500" placeholder="' +

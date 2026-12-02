@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.90.0 / 20261202_07
+ * Version/build: fcf-v5.90.1 / 20261202_08
  */
 
-const FCF_VERSION = 'fcf-v5.90.0';
-const FCF_BUILD   = '20261202_07';
+const FCF_VERSION = 'fcf-v5.90.1';
+const FCF_BUILD   = '20261202_08';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -9936,7 +9936,7 @@ async function loadTrainerState() {
 }
 
 async function trainerLoadRoster() {
-  const { data, error } = await withTimeout(SB.rpc('trainer_roster'), 10000);
+  const { data, error } = await withTimeout(SB.rpc('trainer_roster_v2'), 10000);
   if (error) throw error;
   ST.trainerRoster = data || [];
 }

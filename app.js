@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.86.1 / 20261202_03
+ * Version/build: fcf-v5.87.0 / 20261202_04
  */
 
-const FCF_VERSION = 'fcf-v5.86.1';
-const FCF_BUILD   = '20261202_03';
+const FCF_VERSION = 'fcf-v5.87.0';
+const FCF_BUILD   = '20261202_04';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -9977,22 +9977,107 @@ async function trainerInvitePrompt() {
 
 async function respondTrainerInvite(trainerId, accept) {
   try {
+    if (accept) {
+      const tick = pre => !!document.getElementById(pre + trainerId)?.checked;
+      // Written BEFORE accepting, while the row is still pending, so the link
+      // is never live for even a moment with settings the member never saw.
+      const { error: upErr } = await withTimeout(SB.from('trainer_clients').update({
+        share_body:  tick('tshare_body_'),
+        share_food:  tick('tshare_food_'),
+        share_sleep: tick('tshare_sleep_'),
+      }).eq('trainer_id', trainerId).eq('client_id', ST.user.id), 10000);
+      if (upErr) throw upErr;
+    }
     const { error } = await withTimeout(SB.rpc('client_respond_invite', { p_trainer: trainerId, p_accept: !!accept }), 10000);
     if (error) throw error;
     showToast(accept ? 'Linked. They can now log sessions for you.' : 'Declined.');
+    ST.myTrainers = null;
     await loadTrainerState();
     renderPage();
   } catch (e) { showToast('Could not do that.'); }
 }
 
+// After accepting, the same choices live here so they can be changed without
+// unlinking and starting over.
+async function loadMyTrainers(force) {
+  if (!ST.user) return;
+  if (ST.myTrainers && !force) return;
+  try {
+    const { data } = await withTimeout(SB.rpc('my_trainers'), 10000);
+    ST.myTrainers = data || [];
+  } catch (e) { ST.myTrainers = []; }
+}
+
+async function setTrainerShare(trainerId, field, on) {
+  try {
+    const patch = {}; patch[field] = !!on;
+    const { error } = await withTimeout(SB.from('trainer_clients').update(patch)
+      .eq('trainer_id', trainerId).eq('client_id', ST.user.id), 10000);
+    if (error) throw error;
+    const t = (ST.myTrainers || []).find(x => x.trainer_id === trainerId);
+    if (t) t[field] = !!on;
+    showToast(on ? 'Shared.' : 'No longer shared.');
+  } catch (e) { showToast('Could not change that.'); await loadMyTrainers(true); renderPage(); }
+}
+
+async function disconnectTrainer(trainerId, name) {
+  if (!(await appConfirm('Disconnect from ' + name + '? They lose access to your history and cannot log sessions for you. Sessions they already logged stay in your account.', 'Disconnect'))) return;
+  try {
+    const { error } = await withTimeout(SB.from('trainer_clients').delete()
+      .eq('trainer_id', trainerId).eq('client_id', ST.user.id), 10000);
+    if (error) throw error;
+    ST.myTrainers = null;
+    await loadMyTrainers(true);
+    showToast('Disconnected.');
+    renderPage();
+  } catch (e) { showToast('Could not disconnect.'); }
+}
+
+function myTrainersHtml() {
+  if (!ST.myTrainers) { loadMyTrainers(false).then(() => { if ((ST.myTrainers || []).length) renderPage(); }); return ''; }
+  if (!ST.myTrainers.length) return '';
+  const tog = (tid, field, label, sub, on) =>
+    '<label style="display:flex;align-items:flex-start;gap:10px;padding:8px 0;cursor:pointer;border-top:1px solid var(--border)">' +
+    '<input type="checkbox"' + (on ? ' checked' : '') + ' style="margin-top:3px;flex-shrink:0;width:18px;height:18px" ' +
+    'onchange="setTrainerShare(\'' + tid + '\',\'' + field + '\',this.checked)">' +
+    '<span style="min-width:0"><span style="font-size:0.8125rem;font-weight:600;display:block">' + label + '</span>' +
+    '<span style="font-size:0.6875rem;color:var(--muted)">' + sub + '</span></span></label>';
+  return ST.myTrainers.map(t =>
+    '<div class="card mb12">' +
+    '<div style="font-size:0.875rem;font-weight:600;margin-bottom:2px">' + crewEsc(t.display_name) + ' is your trainer</div>' +
+    '<div style="font-size:0.6875rem;color:var(--muted);margin-bottom:6px">They can log sessions for you and see your workout history.</div>' +
+    tog(t.trainer_id, 'share_body',  'Weight and measurements', 'Weigh-ins and waist. Never blood pressure or anything medical.', t.share_body) +
+    tog(t.trainer_id, 'share_food',  'Food log',                'What you have been eating.', t.share_food) +
+    tog(t.trainer_id, 'share_sleep', 'Sleep and recovery',      'Hours slept and your readiness ratings.', t.share_sleep) +
+    '<button class="btn-ghost mt8" style="color:var(--red);font-size:0.75rem;padding:6px 0" ' +
+    'onclick="disconnectTrainer(\'' + t.trainer_id + '\',' + JSON.stringify(t.display_name).replace(/"/g, '&quot;') + ')">Disconnect</button>' +
+    '</div>').join('');
+}
+
 // Shown to the CLIENT. Spells out what accepting actually gives away, because
 // "approve?" with no detail is not consent.
+// Shown to the CLIENT. Spells out what accepting actually gives away AND lets
+// them set it in the same place, because Chad looked for the checkboxes here
+// and he was right: agreeing and choosing what you are agreeing to is one
+// decision, not two. Defaults are conservative on the intimate ones.
 function trainerInviteCardsHtml() {
   if (!(ST.trainerInvites || []).length) return '';
+  const row = (id, label, sub, on) =>
+    '<label style="display:flex;align-items:flex-start;gap:10px;padding:8px 0;cursor:pointer">' +
+    '<input type="checkbox" id="' + id + '"' + (on ? ' checked' : '') + ' style="margin-top:3px;flex-shrink:0;width:18px;height:18px">' +
+    '<span style="min-width:0"><span style="font-size:0.8125rem;font-weight:600;display:block">' + label + '</span>' +
+    '<span style="font-size:0.6875rem;color:var(--muted)">' + sub + '</span></span></label>';
   return (ST.trainerInvites || []).map(iv =>
     '<div class="card mb12" style="border-color:var(--gold)">' +
     '<div style="font-size:0.9375rem;font-weight:600;margin-bottom:6px">' + crewEsc(iv.display_name) + ' wants to be your trainer</div>' +
-    '<div style="font-size:0.75rem;color:var(--muted);line-height:1.6;margin-bottom:12px">If you accept, they can log workouts into your account and see your workout history, including sessions you do on your own. They cannot see your medical section, your food log or your sleep. You can disconnect at any time.</div>' +
+    '<div style="font-size:0.75rem;color:var(--muted);line-height:1.6;margin-bottom:10px">' +
+      'They will be able to log workouts into your account and see your workout history, including sessions you do on your own. ' +
+      'That part is the service. Everything below is your call, and you can change it any time.</div>' +
+    row('tshare_body_'  + iv.trainer_id, 'Weight and measurements', 'Your weigh-ins and waist. Not your blood pressure or anything medical.', true) +
+    row('tshare_food_'  + iv.trainer_id, 'Food log',                'What you have been eating, so they can coach the diet side.', false) +
+    row('tshare_sleep_' + iv.trainer_id, 'Sleep and recovery',      'Hours slept and how you rated your readiness.', false) +
+    '<div style="font-size:0.6875rem;color:var(--muted);line-height:1.6;margin:8px 0 12px">' +
+      'Your FAA medical section is never shared with anyone, whatever you tick here. You can disconnect at any time.</div>' +
     '<div style="display:flex;gap:8px">' +
     '<button class="btn" style="flex:1" onclick="respondTrainerInvite(\'' + iv.trainer_id + '\',true)">Accept</button>' +
     '<button class="btn btn-outline" style="flex:1" onclick="respondTrainerInvite(\'' + iv.trainer_id + '\',false)">Decline</button>' +
@@ -20864,6 +20949,7 @@ function renderMore(p) {
   // Pilot Profile is the picture in the header. Badges live on Ranks.
   if (isSuperUser()) parts.push(item('🛡️','Super User','Sales, signups and activity',"switchTab('superuser')"));
   parts.push(trainerInviteCardsHtml());
+  parts.push(myTrainersHtml());
   if (ST.isTrainer) parts.push(item('📋','Trainer','Log sessions for your clients',"trainerGo('roster')"));
 
   parts.push(plannerEntryCardHtml('more'));

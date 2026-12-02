@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.97.0 / 20261202_17
+ * Version/build: fcf-v5.98.0 / 20261202_18
  */
 
-const FCF_VERSION = 'fcf-v5.97.0';
-const FCF_BUILD   = '20261202_17';
+const FCF_VERSION = 'fcf-v5.98.0';
+const FCF_BUILD   = '20261202_18';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -10031,7 +10031,31 @@ async function loadTrainerState() {
   try { const { data } = await SB.rpc('my_trainer_invites'); ST.trainerInvites = data || []; } catch (e) {}
 }
 
+// Hiding an expired clip is not deleting it. A promise that video is kept
+// 30 days has to mean the bytes are gone afterwards, so the trainer's own
+// app clears its own expired media when it opens the roster. Best effort
+// and silent: it is housekeeping, not something to report or block on.
+//
+// This runs on the trainer's device rather than a schedule because nothing
+// here has a server-side cron, and the trainer is the one account certain
+// to open the app again. A clip whose trainer never returns outlives its
+// 30 days, which is worth saying out loud rather than pretending otherwise.
+async function trainerSweepExpired() {
+  try {
+    const { data, error } = await withTimeout(SB.rpc('trainer_expired_media'), 10000);
+    if (error || !(data || []).length) return;
+    const vids = data.filter(r => r.kind === 'video').map(r => r.path).filter(Boolean);
+    const pics = data.filter(r => r.kind !== 'video').map(r => r.path).filter(Boolean);
+    if (vids.length) await SB.storage.from('trainer-videos').remove(vids);
+    if (pics.length) await SB.storage.from('trainer-photos').remove(pics);
+    // Rows last: a row with no file still renders nothing, but a file with
+    // no row is invisible and never gets cleaned up again.
+    await SB.from('trainer_photos').delete().in('id', data.map(r => r.id));
+  } catch (e) { /* housekeeping never interrupts the session */ }
+}
+
 async function trainerLoadRoster() {
+  trainerSweepExpired();
   const { data, error } = await withTimeout(SB.rpc('trainer_roster_v2'), 10000);
   if (error) throw error;
   ST.trainerRoster = data || [];
@@ -10287,8 +10311,9 @@ async function trainerFinishSession(session, savedKey) {
     // ST.trainerPhotos holds {path, preview} objects, not bare strings, so a
     // blob: preview URL never reaches the database.
     const rows = (ST.trainerPhotos || [])
-      .map(ph => (ph && ph.path) || null).filter(Boolean)
-      .map(path => ({ session_key: savedKey, trainer_id: ST.user.id, client_id: who.id, path }));
+      .filter(ph => ph && ph.path)
+      .map(ph => ({ session_key: savedKey, trainer_id: ST.user.id, client_id: who.id,
+                    path: ph.path, kind: ph.kind === 'video' ? 'video' : 'photo' }));
     if (rows.length) {
       try {
         const { error: pErr } = await SB.from('trainer_photos').insert(rows);
@@ -10346,21 +10371,40 @@ async function trainerRenamePrompt(clientId) {
 async function loadTrainerShots(sessionKey, boxId) {
   try {
     const { data, error } = await withTimeout(
-      SB.from('trainer_photos').select('id,path').eq('session_key', sessionKey).order('created_at'), 10000);
+      SB.from('trainer_photos').select('id,path,kind,expires_at').eq('session_key', sessionKey).order('created_at'), 10000);
     if (error) throw error;
-    const paths = (data || []).map(r => r.path).filter(Boolean);
-    if (!paths.length) return;
-    const signed = await SB.storage.from('trainer-photos').createSignedUrls(paths, 3600);
-    if (signed.error) throw signed.error;
-    const urls = (signed.data || []).map(s => s.signedUrl).filter(Boolean);
-    if (!urls.length) return;
+    // An expired clip may still have a row for a moment before anything
+    // clears it, and showing a dead thumbnail is worse than showing nothing.
+    const now = Date.now();
+    const rows = (data || []).filter(r => r.path && (!r.expires_at || Date.parse(r.expires_at) > now));
+    if (!rows.length) return;
+    // Signed per bucket: photos and video live in different ones because
+    // their size limits differ by twenty times.
+    const out = [];
+    for (const bucket of ['trainer-photos', 'trainer-videos']) {
+      const want = rows.filter(r => (r.kind === 'video') === (bucket === 'trainer-videos'));
+      if (!want.length) continue;
+      const signed = await SB.storage.from(bucket).createSignedUrls(want.map(r => r.path), 3600);
+      if (signed.error) continue;           // one bucket failing must not lose the other
+      (signed.data || []).forEach((s, i) => {
+        if (s && s.signedUrl) out.push({ url: s.signedUrl, kind: want[i].kind });
+      });
+    }
+    if (!out.length) return;
     const box = document.getElementById(boxId);
     if (!box) return;                       // the sheet was closed while we waited
     box.innerHTML = '<div style="display:flex;gap:6px;overflow-x:auto;margin-top:10px;padding-bottom:2px">' +
-      urls.map(u => '<img src="' + crewEsc(u) + '" alt="Photo from your session" ' +
-        'style="width:84px;height:84px;object-fit:cover;border-radius:8px;flex-shrink:0;cursor:pointer" ' +
-        'onclick="viewTrainerShot(' + JSON.stringify(u).replace(/"/g, '&quot;') + ')">').join('') +
-      '</div>';
+      out.map(m => m.kind === 'video'
+        // playsinline so tapping play does not throw iOS into full screen
+        // and back out of the session sheet.
+        ? '<video src="' + crewEsc(m.url) + '" controls playsinline preload="metadata" ' +
+          'style="width:140px;height:84px;object-fit:cover;border-radius:8px;flex-shrink:0;background:#000"></video>'
+        : '<img src="' + crewEsc(m.url) + '" alt="Photo from your session" ' +
+          'style="width:84px;height:84px;object-fit:cover;border-radius:8px;flex-shrink:0;cursor:pointer" ' +
+          'onclick="viewTrainerShot(' + JSON.stringify(m.url).replace(/"/g, '&quot;') + ')">').join('') +
+      '</div>' +
+      (out.some(m => m.kind === 'video')
+        ? '<div style="font-size:0.625rem;color:var(--muted);margin-top:6px">Video is kept for 30 days.</div>' : '');
   } catch (e) {
     console.warn('trainer shots', e);
   }
@@ -10397,23 +10441,64 @@ function trainerPhotoStripHtml() {
   const shots = ST.trainerPhotos || [];
   const them = trainerShortName(ST.trainingFor);
   let h = '<div class="card mb12"><div class="fb" style="margin-bottom:' + (shots.length ? '10px' : '0') + '">' +
-    '<div style="font-size:0.75rem;font-weight:600">📷 Photos for ' + crewEsc(them) + '</div>' +
-    '<div style="font-size:0.6875rem;color:var(--gold);cursor:pointer" onclick="trainerAddPhoto()">' +
-    (shots.length ? 'Add' : 'Add a photo') + '</div></div>';
+    '<div style="font-size:0.75rem;font-weight:600">📷 Media for ' + crewEsc(them) + '</div>' +
+    '<div style="flex-shrink:0;display:flex;gap:12px">' +
+    '<span style="font-size:0.6875rem;color:var(--gold);cursor:pointer" onclick="trainerAddPhoto()">Photo</span>' +
+    '<span style="font-size:0.6875rem;color:var(--gold);cursor:pointer" onclick="trainerAddVideo()">Video</span>' +
+    '</div></div>';
   if (shots.length) {
     h += '<div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:2px">';
     shots.forEach((ph, i) => {
+      const isVid = ph.kind === 'video';
       h += '<div style="position:relative;flex-shrink:0">' +
-        '<img src="' + (ph.preview || '') + '" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:8px;display:block">' +
+        (isVid
+          ? '<div style="width:64px;height:64px;border-radius:8px;background:var(--bg3);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:1.25rem">📹</div>'
+          : '<img src="' + (ph.preview || '') + '" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:8px;display:block">') +
         '<div style="position:absolute;top:-6px;right:-6px;background:var(--red-fill);color:#fff;width:20px;height:20px;border-radius:10px;font-size:0.75rem;line-height:20px;text-align:center;cursor:pointer" onclick="trainerRemovePhoto(' + i + ')">×</div>' +
         '</div>';
     });
     h += '</div>';
   } else {
-    h += '<div style="font-size:0.6875rem;color:var(--muted);margin-top:6px">They go to ' + crewEsc(them) +
-      "'s app with this session. Nobody else can see them.</div>";
+    h += '<div style="font-size:0.6875rem;color:var(--muted);margin-top:6px">Goes to ' + crewEsc(them) +
+      "'s app with this session. Nobody else can see it. Video is kept 30 days, photos stay.</div>";
   }
   return h + '</div>';
+}
+
+// Video is capped well below the bucket's own limit. A 4K clip runs to
+// hundreds of megabytes and there is no usable way to re-encode one in
+// Safari, so the honest move is to refuse it with a number and a reason
+// rather than start an upload that will fail slowly on gym wifi.
+const TRAINER_VIDEO_MAX_MB = 100;
+
+function trainerAddVideo() {
+  if (!ST.trainingFor) return;
+  const shots = ST.trainerPhotos || [];
+  if (shots.length >= TRAINER_PHOTO_MAX) { showToast('Up to ' + TRAINER_PHOTO_MAX + ' items per session.'); return; }
+  const input = document.createElement('input');
+  input.type = 'file'; input.accept = 'video/*';
+  input.onchange = async () => {
+    const file = input.files[0]; if (!file) return;
+    const mb = file.size / (1024 * 1024);
+    if (mb > TRAINER_VIDEO_MAX_MB) {
+      showBigToast('That clip is ' + Math.round(mb) + ' MB, over the ' + TRAINER_VIDEO_MAX_MB +
+        ' MB limit. Shoot about 15 seconds, or drop the camera to 1080p in Settings.', 'warn');
+      return;
+    }
+    showToast('Uploading video…');
+    try {
+      const ext = (file.name.split('.').pop() || 'mp4').toLowerCase().replace(/[^a-z0-9]/g, '') || 'mp4';
+      const path = ST.trainingFor.id + '/' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8) + '.' + ext;
+      const up = await SB.storage.from('trainer-videos').upload(path, file, { upsert: false, contentType: file.type || 'video/mp4' });
+      if (up.error) throw up.error;
+      (ST.trainerPhotos = ST.trainerPhotos || []).push({ path, kind: 'video' });
+      haptic('light'); renderPage(); showToast('Video added.');
+    } catch (e) {
+      console.warn('trainer video', e);
+      showToast('Could not add that video.');
+    }
+  };
+  document.body.appendChild(input); input.click(); setTimeout(() => input.remove(), 5000);
 }
 
 function trainerAddPhoto() {
@@ -10446,7 +10531,7 @@ async function trainerRemovePhoto(i) {
   const shots = ST.trainerPhotos || [];
   const ph = shots[i]; if (!ph) return;
   if (!(await appConfirm('Remove this photo?', 'Remove'))) return;
-  SB.storage.from('trainer-photos').remove([ph.path]).then(() => {}, () => {});
+  SB.storage.from(ph.kind === 'video' ? 'trainer-videos' : 'trainer-photos').remove([ph.path]).then(() => {}, () => {});
   if (ph.preview) { try { URL.revokeObjectURL(ph.preview); } catch (e) {} }
   ST.trainerPhotos = shots.filter((_, n) => n !== i);
   renderPage();
@@ -10456,9 +10541,12 @@ async function trainerRemovePhoto(i) {
 // Nothing would ever read them again, so they are removed rather than left
 // to sit in the bucket costing storage and holding a client's photo.
 function trainerDiscardPhotos() {
-  const paths = (ST.trainerPhotos || []).map(p => p.path).filter(Boolean);
-  (ST.trainerPhotos || []).forEach(p => { if (p.preview) { try { URL.revokeObjectURL(p.preview); } catch (e) {} } });
-  if (paths.length) SB.storage.from('trainer-photos').remove(paths).then(() => {}, () => {});
+  const all = ST.trainerPhotos || [];
+  const pics = all.filter(p => p && p.path && p.kind !== 'video').map(p => p.path);
+  const vids = all.filter(p => p && p.path && p.kind === 'video').map(p => p.path);
+  all.forEach(p => { if (p.preview) { try { URL.revokeObjectURL(p.preview); } catch (e) {} } });
+  if (pics.length) SB.storage.from('trainer-photos').remove(pics).then(() => {}, () => {});
+  if (vids.length) SB.storage.from('trainer-videos').remove(vids).then(() => {}, () => {});
   ST.trainerPhotos = [];
 }
 

@@ -17,9 +17,15 @@ const firstSegment = p => p.split('/')[0];
 // {path, preview} objects; a blob: preview URL must never be stored.
 function photoRows(shots, sessionKey, trainerId, clientId) {
   return (shots || [])
-    .map(ph => (ph && ph.path) || null).filter(Boolean)
-    .map(path => ({ session_key: sessionKey, trainer_id: trainerId, client_id: clientId, path }));
+    .filter(ph => ph && ph.path)
+    .map(ph => ({ session_key: sessionKey, trainer_id: trainerId, client_id: clientId,
+                  path: ph.path, kind: ph.kind === 'video' ? 'video' : 'photo' }));
 }
+const bucketFor = ph => (ph && ph.kind === 'video') ? 'trainer-videos' : 'trainer-photos';
+const TRAINER_VIDEO_MAX_MB = 100;
+const videoTooBig = bytes => (bytes / (1024 * 1024)) > TRAINER_VIDEO_MAX_MB;
+// An expired clip must not render even if its row outlives it.
+const liveMedia = (rows, now) => (rows || []).filter(r => r.path && (!r.expires_at || Date.parse(r.expires_at) > now));
 
 function canAddPhoto(shots) { return (shots || []).length < TRAINER_PHOTO_MAX; }
 

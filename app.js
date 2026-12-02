@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.89.0 / 20261202_06
+ * Version/build: fcf-v5.90.0 / 20261202_07
  */
 
-const FCF_VERSION = 'fcf-v5.89.0';
-const FCF_BUILD   = '20261202_06';
+const FCF_VERSION = 'fcf-v5.90.0';
+const FCF_BUILD   = '20261202_07';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -8080,6 +8080,45 @@ function _appConfirmAnswer(yes) {
   if (r) r(!!yes);
 }
 
+// A one-field text prompt in the app's own sheet, because window.prompt is
+// blocked in a standalone PWA and looks like nothing else here. Resolves to
+// the trimmed string, '' when the field is cleared on purpose, or null when
+// the sheet is dismissed — the caller can tell "clear this" from "never
+// mind", which matters when the field already had a value.
+let _appPromptResolve = null;
+function appPromptText(title, body, value, placeholder, maxLen) {
+  return new Promise(resolve => {
+    const root = document.getElementById('modalRoot');
+    if (!root) { resolve(null); return; }
+    if (_appPromptResolve) _appPromptResolve(null);
+    _appPromptResolve = resolve;
+    root.innerHTML =
+      '<div class="modal-bg" onclick="if(event.target===this)_appPromptAnswer(false)"><div class="modal-sheet">' +
+      '<div class="modal-handle"></div>' +
+      '<div class="modal-title" id="appPromptTitle"></div>' +
+      '<div class="modal-body" id="appPromptBody" style="margin-bottom:12px"></div>' +
+      '<input id="appPromptInput" class="fcf-input" type="text" maxlength="' + (Number(maxLen) || 100) + '" style="width:100%" ' +
+      'onkeydown="if(event.key===\'Enter\'){event.preventDefault();_appPromptAnswer(true);}">' +
+      '<button class="btn mt8" onclick="haptic(\'light\');_appPromptAnswer(true)">Save</button>' +
+      '<button class="btn btn-outline mt8" onclick="_appPromptAnswer(false)">Cancel</button>' +
+      '</div></div>';
+    root.querySelector('#appPromptTitle').textContent = title || '';
+    root.querySelector('#appPromptBody').textContent = body || '';
+    const box = root.querySelector('#appPromptInput');
+    box.value = value || '';
+    box.placeholder = placeholder || '';
+    setTimeout(() => { try { box.focus(); box.select(); } catch (e) {} }, 60);
+  });
+}
+function _appPromptAnswer(save) {
+  const r = _appPromptResolve;
+  const box = document.getElementById('appPromptInput');
+  const val = box ? String(box.value || '').trim() : '';
+  _appPromptResolve = null;
+  closeModal();
+  if (r) r(save ? val : null);
+}
+
 // ─── PERSISTENCE: in-progress workout survives app close/reload ─────────────
 const WORKOUT_STATE_KEY = 'fcf_inprogress_workout';
 const TIMER_STATE_KEY   = 'fcf_inprogress_timers';
@@ -9913,6 +9952,30 @@ async function trainerLoadClient(clientId) {
   };
 }
 
+// A client's display name is, in order: the private label their trainer
+// gave them, their crew call sign, or their sign-up address. The roster
+// falls back for us, so this may be "Leroy", "Capt Coop", an address, or
+// nothing at all if the roster has not loaded. Every label goes through
+// these two rather than splitting on a space and hoping.
+function trainerFullName(who) {
+  const s = String((who && who.name) || '').trim();
+  return s || 'your client';
+}
+
+// Short enough for a button. "Capt Coop" is Capt; an email is its local
+// part, since a domain identifies nobody and will not fit; a client with no
+// name yet stays "your client", which reads correctly in every sentence it
+// appears in ("Note for your client", "SEND TO YOUR CLIENT").
+function trainerShortName(who) {
+  let s = String((who && who.name) || '').trim();
+  if (!s) return 'your client';
+  const at = s.indexOf('@');
+  if (at > 0) s = s.slice(0, at);
+  const sp = s.indexOf(' ');
+  const first = sp > 0 ? s.slice(0, sp) : s;
+  return first.length > 16 ? first.slice(0, 15) + '\u2026' : first;
+}
+
 function trainerGo(view, clientId, name) {
   ST.trainerView = view;
   ST.trainerClientId = clientId || null;
@@ -9943,17 +10006,29 @@ function renderTrainer(p) {
   ST.trainerRoster.forEach(c => {
     const pending = c.status === 'pending';
     const last = c.last_session ? 'Last session ' + crewAgo(c.last_session) : 'No sessions yet';
-    parts.push('<div class="card mb12" style="cursor:' + (pending ? 'default' : 'pointer') + '"' +
-      (pending ? '' : ' onclick="trainerGo(\'client\',\'' + c.client_id + '\',' + JSON.stringify(c.display_name).replace(/"/g, '&quot;') + ')"') +
-      '><div class="fb"><div><div style="font-size:0.9375rem;font-weight:600">' + crewEsc(c.display_name) + '</div>' +
+    // Whatever the card is not already using as the name. A call sign is
+    // pseudonymous and an address is not a name, so the one standing in as
+    // the name is never the only thing identifying the person.
+    const idLine = [c.trainer_label ? c.callsign : null, c.contact]
+      .filter(x => x && x !== c.display_name).join(' · ');
+    parts.push('<div class="card mb12"><div class="fb" style="align-items:flex-start">' +
+      '<div style="min-width:0;flex:1;cursor:' + (pending ? 'default' : 'pointer') + '"' +
+      (pending ? '' : ' onclick="trainerGo(\'client\',\'' + c.client_id + '\',' + JSON.stringify(c.display_name).replace(/"/g, '&quot;') + ')"') + '>' +
+      '<div style="font-size:0.9375rem;font-weight:600">' + crewEsc(c.display_name) + '</div>' +
+      (idLine ? '<div style="font-size:0.625rem;color:var(--muted);margin-top:2px;overflow:hidden;text-overflow:ellipsis">' + crewEsc(idLine) + '</div>' : '') +
       '<div style="font-size:0.6875rem;color:var(--muted);margin-top:3px">' + (pending ? 'Invitation sent, waiting for them to accept' : last) + '</div></div>' +
-      '<div style="color:var(--muted)">' + (pending ? '⋯' : '→') + '</div></div></div>');
+      '<div style="flex-shrink:0;display:flex;align-items:center;gap:12px;padding-left:8px">' +
+      '<span style="font-size:0.625rem;color:var(--gold);cursor:pointer" onclick="event.stopPropagation();trainerRenamePrompt(\'' + c.client_id + '\')">' +
+      (c.trainer_label ? 'Rename' : 'Name') + '</span>' +
+      '<span style="color:var(--muted)">' + (pending ? '⋯' : '→') + '</span></div>' +
+      '</div></div>');
   });
   p.innerHTML = parts.join('');
 }
 
 function renderTrainerClient(p) {
   const name = ST.trainerClientName || 'Client';
+  const shortName = trainerShortName({ name: ST.trainerClientName });
   const parts = ['<button class="btn-ghost" style="font-size:0.75rem;padding:6px 0;margin-bottom:8px" onclick="trainerGo(\'roster\')">← Clients</button>'];
   parts.push('<div class="card mb12"><div style="font-size:1.0625rem;font-weight:600">' + crewEsc(name) + '</div></div>');
   if (!ST.trainerClient || ST.trainerClient.id !== ST.trainerClientId) {
@@ -9993,7 +10068,7 @@ function renderTrainerClient(p) {
   }
   parts.push('</div>');
 
-  parts.push('<button class="btn mb12" onclick="startTrainerSession()">Start a session with ' + crewEsc(name.split(' ')[0]) + '</button>');
+  parts.push('<button class="btn mb12" onclick="startTrainerSession()">Start a session with ' + crewEsc(shortName) + '</button>');
   parts.push('<div style="font-size:0.6875rem;color:var(--muted);text-align:center;padding:0 10px 10px">Their full history for each lift shows up on the exercise itself once you are in a session.</div>');
   p.innerHTML = parts.join('');
 }
@@ -10001,14 +10076,14 @@ function renderTrainerClient(p) {
 function startTrainerSession() {
   if (!ST.trainerClientId) return;
   if (ST.workout) { showToast('Finish or discard your current workout first.'); return; }
-  ST.trainingFor = { id: ST.trainerClientId, name: ST.trainerClientName || 'your client' };
+  ST.trainingFor = { id: ST.trainerClientId, name: ST.trainerClientName || null };
   ST.trainerPhotos = [];
   haptic('light');
   switchTab('preflight');
 }
 
 async function trainerExitSession() {
-  if (!(await appConfirm('Stop logging for ' + (ST.trainingFor ? ST.trainingFor.name : 'this client') + '? Anything you have entered is discarded.', 'Stop'))) return;
+  if (!(await appConfirm('Stop logging for ' + trainerFullName(ST.trainingFor) + '? Anything you have entered is discarded.', 'Stop'))) return;
   ST.trainingFor = null; ST.trainerPhotos = [];
   if (ST.workout) discardWorkout(); else renderPage();
 }
@@ -10024,7 +10099,7 @@ function syncTrainerBanner() {
     el.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:9999;background:var(--gold);color:#111;padding:6px 12px;font-size:0.75rem;font-weight:700;display:flex;justify-content:space-between;align-items:center';
     document.body.appendChild(el);
   }
-  el.innerHTML = '<span>Logging for ' + crewEsc(ST.trainingFor.name) + '</span>' +
+  el.innerHTML = '<span>Logging for ' + crewEsc(trainerFullName(ST.trainingFor)) + '</span>' +
                  '<span style="text-decoration:underline;cursor:pointer" onclick="trainerExitSession()">Stop</span>';
 }
 
@@ -10033,7 +10108,7 @@ async function trainerFinishSession(session, savedKey) {
   const who = ST.trainingFor;
   if (!who) return;
   const note = ((document.getElementById('sessionNote') || {}).value || ST.sessionNoteDraft || '').trim();
-  if (!(await appConfirm('Send this to ' + who.name + "'s app? It will appear in their workout history.", 'Send'))) return;
+  if (!(await appConfirm('Send this to ' + trainerFullName(who) + "'s app? It will appear in their workout history.", 'Send'))) return;
   try {
     const payload = Object.assign({}, session, { trainer_note: note || null });
     const { error } = await withTimeout(SB.rpc('trainer_save_session', {
@@ -10045,7 +10120,7 @@ async function trainerFinishSession(session, savedKey) {
         await SB.from('trainer_photos').insert({ session_key: savedKey, trainer_id: ST.user.id, client_id: who.id, path: ph });
       } catch (e) { /* the session matters more than a photo */ }
     }
-    showToast('Sent to ' + who.name + '.');
+    showToast('Sent to ' + trainerFullName(who) + '.');
     ST.trainingFor = null; ST.trainerPhotos = []; ST.trainerClient = null; ST.trainerRoster = null;
     clearWorkoutState();
     ST.workout = null; ST.sets = {}; ST.muscleGroup = null;
@@ -10054,6 +10129,32 @@ async function trainerFinishSession(session, savedKey) {
   } catch (e) {
     console.warn('trainer save failed', e);
     showToast('Could not send that. Nothing was lost, try again.');
+  }
+}
+
+// The trainer's own private name for a client. A call sign is pseudonymous
+// by design and an address is not a name, so a trainer with a full book
+// needs to write down who the person actually is. It lives on the link row
+// and is read only by trainer mode, so it cannot rename anyone in their own
+// app or in the crew feed, and no other trainer sees it.
+async function trainerRenamePrompt(clientId) {
+  const row = (ST.trainerRoster || []).find(c => c.client_id === clientId);
+  if (!row) return;
+  const current = row.trainer_label || '';
+  const label = await appPromptText(
+    current ? 'Rename this client' : 'Name this client',
+    'Only you see this. Their call sign, their own app and the crew feed are untouched.',
+    current, 'e.g. Leroy Jenkins', 60);
+  if (label === null) return;                 // dismissed, which is not "clear it"
+  try {
+    const { error } = await withTimeout(SB.rpc('trainer_set_label', { p_client: clientId, p_label: label }), 10000);
+    if (error) throw error;
+    ST.trainerRoster = null;                  // reload so the ordering follows the new name
+    showToast(label ? 'Saved.' : 'Name cleared.');
+    renderPage();
+  } catch (e) {
+    console.warn('client rename failed', e);
+    showToast('Could not save that. Try again.');
   }
 }
 
@@ -15717,7 +15818,7 @@ function renderFlight(p) {
   // Deliberately above the finish button, because writing it afterwards is
   // not possible once the workout is gone.
   parts.push('<div class="card mb12"><div style="font-size:0.75rem;font-weight:600;margin-bottom:6px">' +
-    (ST.trainingFor ? 'Note for ' + crewEsc(ST.trainingFor.name.split(' ')[0]) : 'Notes on this session') + '</div>' +
+    (ST.trainingFor ? 'Note for ' + crewEsc(trainerShortName(ST.trainingFor)) : 'Notes on this session') + '</div>' +
     '<textarea id="sessionNote" class="fcf-input" rows="2" maxlength="500" placeholder="' +
     (ST.trainingFor ? 'What they should work on, how it felt, what to load next time' : 'How it felt, what to change next time') +
     '" style="width:100%;resize:vertical" oninput="ST.sessionNoteDraft=this.value">' + crewEsc(ST.sessionNoteDraft || '') + '</textarea></div>');
@@ -15725,11 +15826,11 @@ function renderFlight(p) {
   // FINISH WORKOUT gave no hint that the session leaves this phone, so the
   // label names the destination and a line above says what lands there.
   if (ST.trainingFor) {
-    const who = crewEsc(ST.trainingFor.name.split(' ')[0]);
+    const who = crewEsc(trainerShortName(ST.trainingFor));
     parts.push('<div style="font-size:0.6875rem;color:var(--muted);text-align:center;margin-bottom:6px;padding:0 10px">' +
       'This sends the whole session and your note to ' + who + "'s app. You confirm first, and it is the only step." + '</div>');
   }
-  parts.push('<button class="btn btn-green" '+(ST.chocksSaving?'disabled':'')+' onclick="confirmSetChocks()">'+(ST.chocksSaving?'⏳ SAVING…':MARSHALL_STOP_ICON+(ST.trainingFor?('SET THE CHOCKS · SEND TO '+crewEsc(ST.trainingFor.name.split(' ')[0]).toUpperCase()):'SET THE CHOCKS · FINISH WORKOUT'))+'</button>');
+  parts.push('<button class="btn btn-green" '+(ST.chocksSaving?'disabled':'')+' onclick="confirmSetChocks()">'+(ST.chocksSaving?'⏳ SAVING…':MARSHALL_STOP_ICON+(ST.trainingFor?('SET THE CHOCKS · SEND TO '+crewEsc(trainerShortName(ST.trainingFor)).toUpperCase()):'SET THE CHOCKS · FINISH WORKOUT'))+'</button>');
 
   p.innerHTML = parts.join('');
 }

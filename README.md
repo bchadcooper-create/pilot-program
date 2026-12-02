@@ -30,10 +30,10 @@ The two sex-suggested objectives run on the same base exercise catalog as everyt
 
 Every one of these has an in-app **ⓘ info button** explaining exactly what it does and why:
 
-- **Pilot Condition (GO / MARGINAL / NO-GO)** — gates workout intensity for the day. Auto-set by Oura readiness score if connected; otherwise by a manual 1–5 self-report.
+- **Condition (GO / MARGINAL / NO-GO)** — gates workout intensity for the day. Auto-set by Oura readiness score if connected; otherwise by a manual 1–5 self-report.
 - **Injury Flag** — flag a body region (shoulder, knee, lower back, etc.) and the app auto-swaps to a known-safer alternative where one exists, or caution-flags the exercise where it doesn't. Name-based heuristic, not a medical assessment.
 - **Time Available** — pick 15/30/45/60/90 minutes or a full session; warmup and cooldown are protected, accessory volume gets trimmed first.
-- **Sleep Hours** — manual entry for non-Oura users, suggests Pilot Condition.
+- **Sleep Hours** — manual entry for non-Oura users, suggests Condition.
 - **Age** — modest rest-period adjustment for 45+/60+ lifters; never touches volume or exercise selection.
 - **Sex + Height** — drives the suggested Mission Objective and the evidence-based female hypertrophy rep scheme (+2 reps in accessory work; heavy strength work and set counts are unaffected — the research doesn't support a difference there).
 
@@ -42,7 +42,7 @@ Every one of these has an in-app **ⓘ info button** explaining exactly what it 
 ## Oura Ring Integration
 
 OAuth2 connection via a Supabase Edge Function (`oura-auth` — see `DEPLOY.md`). Once connected:
-- Daily readiness/sleep/HRV auto-sync, sets Pilot Condition automatically
+- Daily readiness/sleep/HRV auto-sync, sets Condition automatically
 - 6-month historical import
 - Trend charts for readiness, sleep score, and HRV Balance (with an explainer for what HRV Balance actually means)
 

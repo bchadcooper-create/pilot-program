@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.88.0 / 20261202_05
+ * Version/build: fcf-v5.89.0 / 20261202_06
  */
 
-const FCF_VERSION = 'fcf-v5.88.0';
-const FCF_BUILD   = '20261202_05';
+const FCF_VERSION = 'fcf-v5.89.0';
+const FCF_BUILD   = '20261202_06';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -2166,7 +2166,7 @@ const WISDOM = [
   { title:'Omega-3s and Inflammation', text:'Omega-3 fatty acids (found in fatty fish, walnuts, flaxseed) are associated with modestly reduced inflammatory markers and may support joint comfort and recovery in people training regularly. They are a reasonable dietary target rather than a required supplement for most people.', link:'https://ods.od.nih.gov/factsheets/Omega3FattyAcids-Consumer/' },
   { title:'Why Soreness Is Not a Progress Metric', text:'Feeling sore after a workout does not reliably indicate how effective that session was for strength or muscle gains. Some highly effective sessions produce little soreness, and some unproductive ones produce a lot. Logged performance data is a far more reliable signal than how you feel the next day.', link:'https://www.acefitness.org/resources/everyone/blog/6913/breaking-down-fitness-myths-and-misconceptions/' },
   { title:'Compression Garments on Long Flights', text:'Graduated compression socks may help reduce leg swelling and discomfort on long-haul flights by supporting venous return. They are not a substitute for movement and hydration, but a reasonable addition for very long duty days.', link:'https://www.cdc.gov/blood-clots/risk-factors/travel.html' },
-  { title:'The Difference Between Tired and Fatigued', text:'Feeling sleepy is different from accumulated training fatigue: you can be well-rested and still carrying unresolved muscular or nervous system fatigue from recent hard sessions. The Pilot Condition toggle in this app is meant to capture that distinction, not just whether you slept well.', link:'https://www.mayoclinic.org/healthy-lifestyle/fitness/in-depth/stretching/art-20047931' },
+  { title:'The Difference Between Tired and Fatigued', text:'Feeling sleepy is different from accumulated training fatigue: you can be well-rested and still carrying unresolved muscular or nervous system fatigue from recent hard sessions. The Condition toggle in this app is meant to capture that distinction, not just whether you slept well.', link:'https://www.mayoclinic.org/healthy-lifestyle/fitness/in-depth/stretching/art-20047931' },
   { title:'Resistance Training and Bone Density', text:'Mechanical loading from resistance training, particularly compound lower-body lifts, stimulates bone remodeling and is one of the most effective non-pharmacological interventions for maintaining bone density as you age, relevant well before osteoporosis becomes a concern.', link:'https://www.bonehealthandosteoporosis.org/patients/treatment/exercisesafe-movement/' },
   { title:'Why Single-Joint and Multi-Joint Exercises Both Matter', text:'Compound lifts (squat, deadlift, press) build the most overall strength efficiently, but isolation exercises (lateral raises, curls, face pulls) address specific weak points and joint health that compounds alone do not fully cover. A well-rounded program needs both, not one or the other.', link:'https://www.acefitness.org/resources/everyone/blog/6913/breaking-down-fitness-myths-and-misconceptions/' },
   { title:'The Cephalic Phase of Digestion', text:'Simply seeing or smelling food triggers digestive hormone release before you take a bite. This is part of why eating mindfully (without screens, slowly) tends to produce better satiety signals than eating distracted, which matters when travel makes rushed meals common.', link:'https://nutritionsource.hsph.harvard.edu/what-should-you-eat/protein/' },
@@ -2214,7 +2214,7 @@ const BIO_INFO = {
   },
   sleepHours: {
     title: 'Sleep Hours',
-    text: 'If you don\'t have a wearable, this gives the app the single most useful recovery signal after Oura: how much you actually slept. Under 6 hours suggests dialing back to MARGINAL, under 5 suggests NO-GO. Sleep debt measurably impairs strength output, reaction time, and injury resistance the next day. This only suggests; your own Pilot Condition selection always has the final say. If Oura is connected, its readiness score already accounts for sleep, so this field is hidden.',
+    text: 'If you don\'t have a wearable, this gives the app the single most useful recovery signal after Oura: how much you actually slept. Under 6 hours suggests dialing back to MARGINAL, under 5 suggests NO-GO. Sleep debt measurably impairs strength output, reaction time, and injury resistance the next day. This only suggests; your own Condition selection always has the final say. If Oura is connected, its readiness score already accounts for sleep, so this field is hidden.',
   },
   age: {
     title: 'Age',
@@ -2222,7 +2222,7 @@ const BIO_INFO = {
   },
   readiness: {
     title: 'Daily Readiness (1-5)',
-    text: 'A quick self-check: how recovered do you actually feel today? This captures things no wearable can: motivation, life stress, an oncoming cold, how last night\'s duty day actually felt. A rating of 1-2 suggests NO-GO, 3 suggests MARGINAL, 4-5 suggests GO. These are the same bands Oura\'s readiness score maps to. Like every other automatic suggestion in this app, it only pre-selects your Pilot Condition; you can always override it with the GO / MARGINAL / NO-GO buttons directly. If Oura is connected, its readiness score takes precedence and this is hidden to avoid two competing signals.',
+    text: 'A quick self-check: how recovered do you actually feel today? This captures things no wearable can: motivation, life stress, an oncoming cold, how last night\'s duty day actually felt. A rating of 1-2 suggests NO-GO, 3 suggests MARGINAL, 4-5 suggests GO. These are the same bands Oura\'s readiness score maps to. Like every other automatic suggestion in this app, it only pre-selects your Condition; you can always override it with the GO / MARGINAL / NO-GO buttons directly. If Oura is connected, its readiness score takes precedence and this is hidden to avoid two competing signals.',
   },
   hrv: {
     title: 'HRV Balance',
@@ -8114,6 +8114,14 @@ function persistWorkoutState() {
       expanded: ST.expanded,
       workoutStartedAt: ST.workoutStartedAt,
       workoutFirstLoggedAt: ST.workoutFirstLoggedAt,
+      // BUG (reported Dec 2 2026: a session logged for a client saved to the
+      // TRAINER's own account instead, and the client got nothing).
+      // ST.trainingFor lived only in memory while the workout itself was
+      // restored from here, so any reload — a service worker update mid
+      // session, the PWA being evicted in the background — left a restored
+      // workout with no owner, and setTheChocks took the normal path.
+      // Riding in the same blob means the two cannot separate.
+      trainingFor: ST.trainingFor || null,
       savedAt: Date.now(),
     }));
   } catch(e) { console.warn('Saving in-progress workout state locally failed:', e); }
@@ -8144,8 +8152,23 @@ function restoreWorkoutState() {
     // Older in-progress workouts predate this field; fall back to the
     // engage time rather than losing the session's elapsed duration.
     ST.workoutFirstLoggedAt = saved.workoutFirstLoggedAt || null;
+    // renderPage calls syncTrainerBanner, so restoring this also puts the
+    // "Logging for X" bar back where the trainer can see it.
+    ST.trainingFor = saved.trainingFor || null;
     return true;
   } catch(e) { return false; }
+}
+
+// Whose workout the stored in-progress state says this is, independent of
+// anything held in memory.
+function storedWorkoutOwner() {
+  try {
+    const raw = localStorage.getItem(WORKOUT_STATE_KEY);
+    if (!raw) return null;
+    const saved = JSON.parse(raw);
+    const t = saved && saved.trainingFor;
+    return (t && t.id) ? t : null;
+  } catch (e) { return null; }
 }
 
 function clearWorkoutState() {
@@ -10223,7 +10246,7 @@ async function hrvHistoryRows(beforeDateStr) {
 // own baseline are the part that research has at least partly validated. The
 // single blended number is not validated against health outcomes by anyone,
 // Oura and Whoop included, which is why the breakdown is always shown beside
-// it and the member's own Pilot Condition button always overrides it.
+// it and the member's own Condition button always overrides it.
 //
 // Design decisions, all pinned in tests/health-readiness.test.mjs:
 //   * on baseline scores 75, a solid GO, so the top of the gauge is
@@ -10685,7 +10708,7 @@ function weeklyCoachSessions(sessionCache, now) {
         // Reported Nov 20 2026: "the trends coach [must take] into account
         // my condition for today. It was marginal, and I did a workout
         // anyways, and that's why it was light." Every saved session
-        // already records the Pilot Condition it was done under, but the
+        // already records the Condition it was done under, but the
         // weekly note was never told, so it praised a cut-down session as
         // ordinary work and then pitched a heavy leg day. Now it is told.
         condition: autoDetected || incidentalWalk ? null : coachCondition(s.fatigue),
@@ -11048,8 +11071,8 @@ async function loadFatigueCalibration(ctx) {
       currentLocalTime: fmtLocalForAI(now),
       timezone: localTimezoneName(),
       readiness: ctx.oura.readiness ?? null,
-      // The call the app itself shows (Pilot Condition: go / marginal /
-      // nogo). BUG FIX (reported: readiness 68, Pilot Condition MARGINAL,
+      // The call the app itself shows (Condition: go / marginal /
+      // nogo). BUG FIX (reported: readiness 68, Condition MARGINAL,
       // and the coach said "Full send... readiness is sitting fine at 68").
       // The coach only ever saw the raw number and had no idea where the
       // app draws its lines, so it could out-push the screen. It is the
@@ -11384,7 +11407,7 @@ function localDateStr(d) {
 // back to the most recent Oura row when today's is missing, which is right
 // for showing SOMETHING, but nothing downstream knew the row was old. Every
 // reader of ST.ouraData checks this first: true only when the row is for
-// today's local date. On a no-ring morning the tiles, the Pilot Condition
+// today's local date. On a no-ring morning the tiles, the Condition
 // and the coach all treat readiness as unknown and ask instead.
 function ouraRowIsToday() {
   return !!(ST.ouraData && ST.ouraData.date === localDateStr(new Date()));
@@ -13316,11 +13339,11 @@ async function renderPreflight(p) {
     }
   }
 
-  // ── Pilot Condition — one-line status by default, full input on tap ──
+  // ── Condition — one-line status by default, full input on tap ──
   const condMetaLine = {go:[statusDot('go'),'GO'], marginal:[statusDot('marginal'),'MARGINAL'], nogo:[statusDot('nogo'),'NO-GO']}[ST.fatigue];
   const showCond = ST.showConditionDetail || isNewUser;
   parts.push('<div class="card mb12" style="cursor:pointer" onclick="haptic(\'light\');ST.showConditionDetail=!ST.showConditionDetail;renderPage()">');
-  parts.push('<div class="fb"><div style="font-size:0.8125rem">'+condMetaLine[0]+' Pilot Condition: <strong>'+condMetaLine[1]+'</strong></div><div style="font-family:var(--mono);font-size:0.625rem;color:var(--gold)">'+(showCond?'HIDE ▴':'ADJUST ▾')+'</div></div>');
+  parts.push('<div class="fb"><div style="font-size:0.8125rem">'+condMetaLine[0]+' Condition: <strong>'+condMetaLine[1]+'</strong></div><div style="font-family:var(--mono);font-size:0.625rem;color:var(--gold)">'+(showCond?'HIDE ▴':'ADJUST ▾')+'</div></div>');
   parts.push('</div>');
 
   if (showCond) {
@@ -13352,7 +13375,7 @@ async function renderPreflight(p) {
       parts.push('</div>');
       const condMeta = {go:[statusDot('go'),'GO: full protocol'], marginal:[statusDot('marginal'),'MARGINAL: light only'], nogo:[statusDot('nogo'),'NO-GO: mobility only']}[ST.fatigue];
       parts.push('<div class="fb" style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:8px">');
-      parts.push('<div style="font-size:0.75rem">Pilot Condition: <strong>'+condMeta[0]+' '+condMeta[1]+'</strong></div>');
+      parts.push('<div style="font-size:0.75rem">Condition: <strong>'+condMeta[0]+' '+condMeta[1]+'</strong></div>');
       parts.push('<div style="font-family:var(--mono);font-size:0.5625rem;color:var(--muted);cursor:pointer" onclick="haptic(\'light\');ST.showCondOverride=!ST.showCondOverride;renderPage()">'+(ST.showCondOverride?'HIDE':'OVERRIDE')+'</div>');
       parts.push('</div>');
       if (ST.showCondOverride) parts.push(condBtns);
@@ -13573,7 +13596,7 @@ async function saveBodyMetrics() {
 function setReadiness(n) {
   ST.readiness = n;
   persistDailyInputs();
-  // Suggests Pilot Condition — same pattern as Oura's auto-set. The GO/
+  // Suggests Condition — same pattern as Oura's auto-set. The GO/
   // MARGINAL/NO-GO buttons remain a manual override at all times.
   ST.fatigue = n <= 2 ? 'nogo' : n === 3 ? 'marginal' : 'go';
   ST.fatigueTouched = true;
@@ -15698,7 +15721,15 @@ function renderFlight(p) {
     '<textarea id="sessionNote" class="fcf-input" rows="2" maxlength="500" placeholder="' +
     (ST.trainingFor ? 'What they should work on, how it felt, what to load next time' : 'How it felt, what to change next time') +
     '" style="width:100%;resize:vertical" oninput="ST.sessionNoteDraft=this.value">' + crewEsc(ST.sessionNoteDraft || '') + '</textarea></div>');
-  parts.push('<button class="btn btn-green" '+(ST.chocksSaving?'disabled':'')+' onclick="confirmSetChocks()">'+(ST.chocksSaving?'⏳ SAVING…':MARSHALL_STOP_ICON+'SET THE CHOCKS · FINISH WORKOUT')+'</button>');
+  // In trainer mode this button is the handoff, not just an end. Saying
+  // FINISH WORKOUT gave no hint that the session leaves this phone, so the
+  // label names the destination and a line above says what lands there.
+  if (ST.trainingFor) {
+    const who = crewEsc(ST.trainingFor.name.split(' ')[0]);
+    parts.push('<div style="font-size:0.6875rem;color:var(--muted);text-align:center;margin-bottom:6px;padding:0 10px">' +
+      'This sends the whole session and your note to ' + who + "'s app. You confirm first, and it is the only step." + '</div>');
+  }
+  parts.push('<button class="btn btn-green" '+(ST.chocksSaving?'disabled':'')+' onclick="confirmSetChocks()">'+(ST.chocksSaving?'⏳ SAVING…':MARSHALL_STOP_ICON+(ST.trainingFor?('SET THE CHOCKS · SEND TO '+crewEsc(ST.trainingFor.name.split(' ')[0]).toUpperCase()):'SET THE CHOCKS · FINISH WORKOUT'))+'</button>');
 
   p.innerHTML = parts.join('');
 }
@@ -17571,7 +17602,17 @@ async function setTheChocks() {
   // below, because all of it is the trainer's own bookkeeping: the Apple
   // Health write, the crew post, the reminder suppression, the local cache
   // and the badges. None of that should fire for lifts the trainer did not do.
-  if (ST.trainingFor) { await trainerFinishSession(session, savedKey); ST.sessionNoteDraft = ''; return; }
+  // Re-read the stored owner rather than trusting memory alone. Saving a
+  // client's work to the trainer's account is silent and wrong in a way the
+  // trainer cannot see, so the check that prevents it does not depend on
+  // in-memory state surviving.
+  const owner = ST.trainingFor || storedWorkoutOwner();
+  if (owner) {
+    ST.trainingFor = owner;
+    await trainerFinishSession(session, savedKey);
+    ST.sessionNoteDraft = '';
+    return;
+  }
   ST.sessionNoteDraft = '';
   // A route recorded with this workout now belongs to the saved session.
   const savedRoute = routeTakeForSession(session, savedKey);
@@ -21246,7 +21287,7 @@ function renderDevices(p) {
     parts.push('<div class="fb"><span style="font-size:0.75rem;color:var(--muted)">Connected ✓</span><button class="btn-ghost" style="font-size:0.6875rem;padding:4px 8px" onclick="disconnectOura()">Disconnect</button></div>');
     if (ouraRowIsToday()) {
       parts.push('<div class="fb mt8"><span style="font-size:0.8125rem">Today\'s Readiness</span><span style="font-family:var(--mono);font-size:1.125rem;font-weight:700;color:'+scoreColor+'">'+ST.ouraScore+'</span></div>');
-      parts.push('<div style="font-size:0.75rem;color:'+scoreColor+';font-weight:600;margin-top:2px">Pilot Condition → '+scoreLabel+'</div>');
+      parts.push('<div style="font-size:0.75rem;color:'+scoreColor+';font-weight:600;margin-top:2px">Condition → '+scoreLabel+'</div>');
     } else {
       // Yesterday's row is labelled as such; it does not set today's condition.
       parts.push('<div class="fb mt8"><span style="font-size:0.8125rem">Readiness ('+(ST.ouraData?.date || 'earlier')+')</span><span style="font-family:var(--mono);font-size:1.125rem;font-weight:700;color:var(--muted)">'+ST.ouraScore+'</span></div>');
@@ -21264,7 +21305,7 @@ function renderDevices(p) {
     parts.push('<button class="btn btn-outline" onclick="syncOuraNow(this)">↻ Sync Now</button>');
     parts.push('<button class="btn btn-outline mt8" onclick="importHistoricalOura(180)">📥 Import Last 6 Months</button>');
   } else {
-    parts.push('<div style="font-size:0.75rem;color:var(--muted);margin-bottom:14px;line-height:1.65">Optional: connect directly to Oura for full readiness scores used to auto-set your Pilot Condition. Readiness 70+ = GO, 60–69 = MARGINAL, below 60 = NO-GO.</div>');
+    parts.push('<div style="font-size:0.75rem;color:var(--muted);margin-bottom:14px;line-height:1.65">Optional: connect directly to Oura for full readiness scores used to auto-set your Condition. Readiness 70+ = GO, 60–69 = MARGINAL, below 60 = NO-GO.</div>');
     parts.push('<button class="btn btn-outline" onclick="connectOura()">Connect Oura Directly →</button>');
   }
   parts.push('</div>');
@@ -22990,7 +23031,7 @@ function buildOuraTopSectionHTML(ctx) {
 
 // Shown in place of the readiness tiles when Oura is connected but has no
 // data for last night. Says so plainly, offers a re-sync, and asks for the
-// 1 to 5 self-check so the Pilot Condition and the coach have something
+// 1 to 5 self-check so the Condition and the coach have something
 // real to work from instead of yesterday's numbers.
 function noRingDataCardHtml() {
   const lastDay = ST.ouraData?.date ? new Date(ST.ouraData.date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) : null;
@@ -23008,7 +23049,7 @@ function noRingDataCardHtml() {
   p.push('<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-bottom:8px">');
   for (let i = 1; i <= 5; i++) p.push('<div class="env-btn" style="padding:8px 2px' + (ST.readiness === i ? ';border-color:var(--gold);background:var(--gold-tint)' : '') + '" onclick="setReadinessFromToday(' + i + ')"><div style="font-size:0.9375rem;font-weight:700">' + i + '</div></div>');
   p.push('</div>');
-  if (ST.readiness) p.push('<div style="font-size:0.75rem">Pilot Condition: <strong>' + condMeta[0] + ' ' + condMeta[1] + '</strong></div>');
+  if (ST.readiness) p.push('<div style="font-size:0.75rem">Condition: <strong>' + condMeta[0] + ' ' + condMeta[1] + '</strong></div>');
   p.push('</div>');
   return p.join('');
 }

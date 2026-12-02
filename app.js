@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.96.0 / 20261202_16
+ * Version/build: fcf-v5.97.0 / 20261202_17
  */
 
-const FCF_VERSION = 'fcf-v5.96.0';
-const FCF_BUILD   = '20261202_16';
+const FCF_VERSION = 'fcf-v5.97.0';
+const FCF_BUILD   = '20261202_17';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -9717,9 +9717,23 @@ function liveActivity(action, extra) {
   // the last one worked rather than snapping back to the top.
   const laLogged = x => (ST.sets[x.id] || []).filter(setHasData).length;
   const laFinished = x => { const n = laLogged(x); return n > 0 && n >= Math.max(x.sets || 1, 1); };
+  // "First not yet finished" replaced "first with any logged set", which had
+  // pinned the Lock Screen to the top of the list forever. It then failed the
+  // mirror case (Chad, Dec 2 2026: the card named Thoracic Extension while he
+  // was benching). An exercise you SKIP is never finished, so a warm-up you
+  // walked past owns the display for the rest of the session.
+  //
+  // Neither rule works because both infer position from set data alone. The
+  // open card is not an inference: the UI folds exercises as they are
+  // finished and leaves the one in progress open, so it is the member saying
+  // where they are. Set data is the fallback, and there the LAST exercise
+  // worked beats the first unfinished one, because it moves forward with them
+  // instead of being held back by anything skipped.
+  const openEx = all.filter(x => ST.expanded && ST.expanded[x.id]);
   const ex = all.find(x => x.id === exId)
-          || all.find(x => !laFinished(x))
+          || (openEx.length === 1 ? openEx[0] : null)
           || [...all].reverse().find(x => laLogged(x) > 0)
+          || all.find(x => !laFinished(x))
           || all[0];
   const sets = ex ? (ST.sets[ex.id] || []) : [];
   const done = sets.filter(s => s.reps || s.weight || s.seconds || s.distance).length;

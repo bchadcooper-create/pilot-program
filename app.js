@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.84.0 / 20261201_30
+ * Version/build: fcf-v5.84.1 / 20261201_31
  */
 
-const FCF_VERSION = 'fcf-v5.84.0';
-const FCF_BUILD   = '20261201_30';
+const FCF_VERSION = 'fcf-v5.84.1';
+const FCF_BUILD   = '20261201_31';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -14746,9 +14746,58 @@ const ALTERNATES = {
   ],
 };
 
+// Chad, Dec 1 2026: he swapped a Back Squat for a Hack Squat, then tried to
+// swap back and the Hack Squat had no alternates at all, even though it had
+// just been offered as one. ALTERNATES is authored one way round, a head with
+// a list under it, so anything that only ever appears INSIDE a list looked up
+// as empty and swapping was a one-way door.
+//
+// Derived rather than hand-authored in both directions: everything grouped
+// under one head is interchangeable by construction, so each member is given
+// the head (first, since going back is the common case) and then its
+// siblings. That is also what Chad actually wanted, since Leg Press sits in
+// the same group and he had to search for it by hand.
+//
+// Built once on first use. Covered by tests/alternates-symmetry.test.mjs.
+let _altIndex = null;
+function exerciseCatalogByName() {
+  const out = {};
+  try {
+    Object.values(WORKOUTS || {}).forEach(byGroup => {
+      Object.values(byGroup || {}).forEach(w => {
+        ['taxi', 'takeoff', 'enroute', 'landing'].forEach(ph => {
+          ((w && w[ph]) || []).forEach(e => { if (e && e.name && !out[e.name]) out[e.name] = e; });
+        });
+      });
+    });
+  } catch (e) { /* a partial catalog still beats none */ }
+  return out;
+}
+function buildAlternateIndex() {
+  const idx = {};
+  const cat = exerciseCatalogByName();
+  const add = (key, item) => {
+    if (!key || !item || !item.name || item.name === key) return;
+    if (!idx[key]) idx[key] = [];
+    if (!idx[key].some(x => x.name === item.name)) idx[key].push(item);
+  };
+  Object.keys(ALTERNATES).forEach(head => (ALTERNATES[head] || []).forEach(a => add(head, a)));
+  Object.keys(ALTERNATES).forEach(head => {
+    const group = ALTERNATES[head] || [];
+    const def = cat[head] || {};
+    const headItem = { name: head, target: def.target || '', note: def.note || '', inputType: def.inputType || 'reps_weight' };
+    group.forEach(a => {
+      add(a.name, headItem);
+      group.forEach(b => { if (b.name !== a.name) add(a.name, b); });
+    });
+  });
+  return idx;
+}
+
 function getAlternates(exName) {
   if (!exName) return [];
-  return ALTERNATES[exName] || [];
+  if (!_altIndex) _altIndex = buildAlternateIndex();
+  return _altIndex[exName] || [];
 }
 
 // BUG FIX (reported: tapping Swap In on an AI substitute threw "JS ERROR:

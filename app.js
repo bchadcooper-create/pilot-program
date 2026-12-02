@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.82.0 / 20261201_27
+ * Version/build: fcf-v5.83.0 / 20261201_28
  */
 
-const FCF_VERSION = 'fcf-v5.82.0';
-const FCF_BUILD   = '20261201_27';
+const FCF_VERSION = 'fcf-v5.83.0';
+const FCF_BUILD   = '20261201_28';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -9505,7 +9505,20 @@ function liveActivity(action, extra) {
   if (action === 'end') _laLastExtra = null; else if (extra) _laLastExtra = extra;
   const all = wk ? [...wk.taxi, ...wk.takeoff, ...wk.enroute, ...wk.landing] : [];
   const exId = extra && extra.exId;
-  const ex = all.find(x => x.id === exId) || all.find(x => ST.sets[x.id] && ST.sets[x.id].some(s => s.reps || s.weight || s.seconds)) || all[0];
+  // Which exercise is the member actually on?
+  //
+  // This used to be "the first exercise with any logged set", which meant the
+  // FIRST exercise in the workout owned the Lock Screen for the rest of the
+  // session: once ankle circles had a rep in it, it matched forever, however
+  // far down the list the member had got. Now it is the first exercise not yet
+  // finished, which is what "current" means. If everything is finished, show
+  // the last one worked rather than snapping back to the top.
+  const laLogged = x => (ST.sets[x.id] || []).filter(setHasData).length;
+  const laFinished = x => { const n = laLogged(x); return n > 0 && n >= Math.max(x.sets || 1, 1); };
+  const ex = all.find(x => x.id === exId)
+          || all.find(x => !laFinished(x))
+          || [...all].reverse().find(x => laLogged(x) > 0)
+          || all[0];
   const sets = ex ? (ST.sets[ex.id] || []) : [];
   const done = sets.filter(s => s.reps || s.weight || s.seconds || s.distance).length;
   const last = sets.filter(s => s.reps || s.weight).slice(-1)[0];
@@ -9516,7 +9529,7 @@ function liveActivity(action, extra) {
     mode: extra && extra.mode || 'workout',
     restEndsAtMs: extra && extra.restEndsAtMs || null,
     exercise: ex ? ex.name : 'Workout',
-    setLine: last ? ('Last set: ' + (last.weight ? last.weight + ' ' + unitWt() + ' × ' : '') + (last.reps || '') + (last.reps ? ' reps' : '')) : (ex && ex.sets ? ex.sets + ' sets planned' : ''),
+    setLine: last ? ('Last set: ' + (last.weight ? last.weight + ' ' + unitWt() + ' × ' : '') + (last.reps || '') + (last.reps ? ' reps' : '')) : (ex && ex.sets ? ex.sets + (ex.sets === 1 ? ' set planned' : ' sets planned') : ''),
     setsDone: done,
     setsTotal: ex ? Math.max(ex.sets || 0, sets.length) : 0,
   };
@@ -15188,6 +15201,29 @@ function ensureSetEntry(exId, i) {
   if (!ST.sets[exId][i]) ST.sets[exId][i] = {};
 }
 
+// Logging a set used to leave the Lock Screen untouched. Only the rest timer
+// ever pushed an update, so a member who worked straight through without
+// resting saw the card frozen at the moment the workout started: first
+// exercise, "SET 1 OF 1", nothing done, while the app itself showed them
+// half way through. Reported by Chad, Dec 1 2026.
+//
+// Debounced because the set inputs fire on every keystroke, and iOS throttles
+// Live Activity updates: a push per character would spend that budget on
+// half-typed numbers and risk the real one being dropped.
+let _laSetTimer = null;
+function liveActivityNudge(exId) {
+  if (!ST.workout) return;
+  if (_laSetTimer) clearTimeout(_laSetTimer);
+  _laSetTimer = setTimeout(() => {
+    _laSetTimer = null;
+    // No exId: let liveActivity() work out the current exercise itself, so
+    // finishing one rolls the card on to the next instead of pinning it to
+    // whichever field was typed in last.
+    try { liveActivity('update', { mode: ST.restTimer && ST.restTimer.active ? 'rest' : 'workout',
+                                   restEndsAtMs: ST.restTimer && ST.restTimer.active ? ST.restTimer.endTs : null }); } catch (e) {}
+  }, 900);
+}
+
 function updateExDoneIndicator(exId) {
   const sets = ST.sets[exId] || [];
   const hasData = sets.some(s => s.reps || s.weight || s.seconds || s.height || s.distance || s.seconds_left || s.seconds_right);
@@ -15210,6 +15246,7 @@ function updateExDoneIndicator(exId) {
   if (countEl) countEl.textContent = done + '/' + allEx.length + ' EXERCISES';
   if (fillEl)  fillEl.style.width = pct + '%';
   if (pctEl)   pctEl.textContent = pct + '% complete';
+  liveActivityNudge(exId);
 }
 
 function setHasData(x) { return !!(x && (x.reps || x.weight || x.seconds || x.height || x.distance || x.seconds_left || x.seconds_right)); }

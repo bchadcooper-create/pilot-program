@@ -1713,7 +1713,7 @@ test('the Today card asks instead of showing stale tiles, with a Sync button', (
   const fresh = ctx.buildOuraTopSectionHTML(ctx.getTodayContext());
   assertEqual(/No ring data/.test(fresh), false, 'tiles back when the row is today\'s'); assertEqual(/>68</.test(fresh), true, 'shows 68');
 });
-test('the self-check sets the Pilot Condition on a no-ring day', () => {
+test('the self-check sets the Condition on a no-ring day', () => {
   ringState(yesterdayStr, 85);
   const realUpd = ctx.updateOuraTopSection, realLoad = ctx.loadFatigueCalibration; ctx.updateOuraTopSection = () => {}; ctx.loadFatigueCalibration = () => {};
   ctx.setReadinessFromToday(2); assertEqual(ctx.ST.fatigue, 'nogo', '2 -> nogo');

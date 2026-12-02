@@ -162,7 +162,7 @@ await renderPreflight(_fakeEl);
 let html = _fakeEl.innerHTML || '';
 log('new user: hero shows TODAY\'S MISSION with the plan name', html.includes('TODAY\'S MISSION') && html.includes('Lower Body'), '');
 log('new user: Change Plan auto-expanded (Mission Profile picker visible)', html.includes('MISSION PROFILE') && html.includes('mg-wrap'), '');
-log('new user: Pilot Condition detail auto-expanded (readiness input visible)', html.includes('How recovered do you feel today'), '');
+log('new user: Condition detail auto-expanded (readiness input visible)', html.includes('How recovered do you feel today'), '');
 log('new user: Injury Flag detail auto-expanded (region grid visible)', html.includes('INJURY FLAG') && html.includes('Shoulder'), '');
 log('Training Calendar no longer lives in Preflight at all — moved to Trends, which is the review screen', !html.includes('📅 Training Calendar'), '');
 
@@ -171,7 +171,7 @@ ST.sessionCache = [{date: new Date().toISOString(), sets:{}}];
 await renderPreflight(_fakeEl);
 html = _fakeEl.innerHTML || '';
 log('BUG FIX (simplification): returning user sees collapsed Change Plan summary, not the full picker', html.includes('Same as your usual plan') && !html.includes('mg-wrap'), '');
-log('BUG FIX: Pilot Condition collapses to one status line, not the full input', html.includes('Pilot Condition:') && html.includes('ADJUST') && !html.includes('How recovered do you feel today'), '');
+log('BUG FIX: Condition collapses to one status line, not the full input', html.includes('Condition:') && html.includes('ADJUST') && !html.includes('How recovered do you feel today'), '');
 log('BUG FIX: Injury Flag collapses to one status line, not the full region grid', html.includes('No injuries flagged') && !html.includes('Shoulder'), '');
 log('regression: Training Calendar still absent from Preflight for returning users too', !html.includes('📅 Training Calendar'), '');
 log('hero ENGAGE WORKOUT button still present and prominent for returning users', html.includes('ENGAGE WORKOUT'), '');
@@ -181,13 +181,13 @@ ST.showChangePlan = true;
 await renderPreflight(_fakeEl);
 html = _fakeEl.innerHTML || '';
 log('tapping Change Plan reveals Mission Profile / Time / Environment pickers', html.includes('mg-wrap') && html.includes('TIME AVAILABLE') && html.includes('MISSION ENVIRONMENT'), '');
-log('tapping Change Plan does NOT also expand Pilot Condition or Injury (independent toggles)', !html.includes('How recovered do you feel today') && !html.includes('Shoulder'), '');
+log('tapping Change Plan does NOT also expand Condition or Injury (independent toggles)', !html.includes('How recovered do you feel today') && !html.includes('Shoulder'), '');
 ST.showChangePlan = false;
 
 ST.showConditionDetail = true;
 await renderPreflight(_fakeEl);
 html = _fakeEl.innerHTML || '';
-log('tapping Pilot Condition reveals the readiness input', html.includes('How recovered do you feel today'), '');
+log('tapping Condition reveals the readiness input', html.includes('How recovered do you feel today'), '');
 ST.showConditionDetail = false;
 
 ST.showInjuryDetail = true;

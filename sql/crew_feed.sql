@@ -338,6 +338,13 @@ revoke all on founding_members from anon;
 revoke insert, update, delete, truncate, references, trigger on founding_members from authenticated;
 grant select on founding_members to authenticated;
 grant select, insert, update, delete on founding_members to service_role;
+-- Owner rule, Chad, Dec 1 2026:
+--   #1 is Jakub Saly (callsign Desert Fox), granted by hand for helping shape
+--      the idea early on. A one-off recognition, not a purchase.
+--   #2 onward are for PAYING members only, granted automatically below.
+-- The cap is 100. Comped accounts (platform 'promo') are deliberately
+-- excluded by the trigger, which is why no numbers were granted before
+-- Dec 2026: every subscription row so far has been a comp, not a payment.
 alter table crew_profiles add column if not exists founding_number int;
 
 create or replace function grant_founding(p_user uuid) returns int
@@ -352,6 +359,21 @@ begin
   n := n + 1;
   insert into founding_members (user_id, number) values (p_user, n);
   update crew_profiles set founding_crew = true, founding_number = n where user_id = p_user;
+  -- Tell them. Dec 1 2026: the badge used to appear silently on the Crew
+  -- profile, which is a poor way to deliver a perk attached to paying.
+  -- Inside grant_founding rather than the subscriptions trigger so every
+  -- path that grants a number announces it, a manual admin grant included.
+  -- The idempotent early return above means a repeat call cannot send a
+  -- second push; the dedupe key is belt and braces.
+  -- Not gated on push_prefs.crew: this is a one-time account milestone,
+  -- not crew feed chatter.
+  perform enqueue_push(
+    p_user,
+    'founding_member',
+    'You''re Founding Member #' || n,
+    'Thanks for going Pro. Your founding badge is on your Crew profile, and the number is yours for good.',
+    'crew',
+    'founding:' || p_user::text);
   return n;
 end $$;
 revoke execute on function grant_founding(uuid) from public, anon, authenticated;

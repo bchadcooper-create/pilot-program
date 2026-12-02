@@ -122,8 +122,18 @@ struct FCFWorkoutLiveActivity: Widget {
                         Text(timerInterval: context.attributes.startedAt...Date.distantFuture, countsDown: false)
                             .monospacedDigit().font(.system(size: 22, weight: .semibold)).foregroundColor(.white)
                             .frame(width: 96, alignment: .trailing)
+                        // Reported Dec 2 2026: "Barbell rest keeps going."
+                        // It was not a rest timer. In workout mode this is
+                        // the session clock counting up from startedAt, and
+                        // it sat in exactly the spot, size and colour the
+                        // rest countdown uses, labelled only "SET 1 OF 5".
+                        // A number that large next to a set count reads as a
+                        // countdown that has failed to stop. Naming it ends
+                        // the ambiguity; the set count stays, one line down.
+                        Text("ELAPSED")
+                            .font(.system(size: 10, weight: .bold)).tracking(1.5).foregroundColor(.white.opacity(0.6))
                         Text("SET \(min(context.state.setsDone + 1, max(context.state.setsTotal, 1))) OF \(max(context.state.setsTotal, 1))")
-                            .font(.system(size: 10, weight: .bold)).tracking(1.5).foregroundColor(fcfGold)
+                            .font(.system(size: 9, weight: .semibold)).tracking(1.0).foregroundColor(fcfGold)
                     }
                 }
             }

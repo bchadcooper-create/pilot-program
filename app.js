@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.99.0 / 20261202_19
+ * Version/build: fcf-v5.100.0 / 20261202_20
  */
 
-const FCF_VERSION = 'fcf-v5.99.0';
-const FCF_BUILD   = '20261202_19';
+const FCF_VERSION = 'fcf-v5.100.0';
+const FCF_BUILD   = '20261202_20';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -24466,6 +24466,14 @@ async function renderNutrition(p) {
   // Moved up per direct feedback — this used to be the last thing on the
   // screen, after the full meal list, instead of the first action available.
   parts.push('<button class="btn btn-gold mb12" onclick="openMealBuilder()">+ Log a Meal</button>');
+  // BUG FIX (Chad, Dec 2 2026: "because you added the meal prep above the
+  // processing, I can't see what's going on if it even worked"). The builder
+  // root -- where "Analyzing photo..." and the result card render -- used to
+  // sit BELOW the planner card and the free-tier scan note, far enough down
+  // the page that logging a meal from the camera looked like it had silently
+  // done nothing. It belongs directly under the button that opens it. When no
+  // meal is being logged this div renders empty, so the page is unchanged.
+  parts.push('<div id="mealBuilderRoot"></div>');
   if (g && g.mode !== 'none') parts.push(plannerEntryCardHtml('nutrition'));
   // ADDED (Sep 11, 2026): the free-tier AI photo-scan limit was previously
   // only ever mentioned reactively, in the paywall shown AFTER hitting it —
@@ -24474,7 +24482,6 @@ async function renderNutrition(p) {
   if (!isPro()) {
     parts.push('<div style="font-size:0.625rem;color:var(--muted);text-align:center;margin-top:-8px;margin-bottom:12px">📷 AI photo scans: '+FREE_WEEKLY_PHOTOS+'/week free; manual entry and barcode scan are unlimited</div>');
   }
-  parts.push('<div id="mealBuilderRoot"></div>');
 
   if (!meals.length) {
     parts.push('<div class="alert alert-info mb12"><div class="alert-icon">🍽️</div><div>Nothing logged yet today.</div></div>');
@@ -25396,6 +25403,17 @@ function renderMealBuilder() {
   // menu. Renders the review card for whatever was just auto-added, if
   // anything; otherwise stays empty until a loading/error state writes
   // into it directly (see analyzeFoodPhoto et al).
+  // BUG FIX (Chad, Dec 2 2026). Moving the builder up the page is most of the
+  // answer, but on a short screen the spinner can still sit just under the
+  // fold when the camera closes. Bring it into view once per analysis -- the
+  // flag means a later re-render will not yank the page while he is reading.
+  if (ST.foodPhotoAnalyzing && !window._foodAnalyzeScrolled) {
+    window._foodAnalyzeScrolled = true;
+    setTimeout(() => document.getElementById('foodPhotoResultRoot')
+      ?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60);
+  } else if (!ST.foodPhotoAnalyzing) {
+    window._foodAnalyzeScrolled = false;
+  }
   parts.push('<div id="foodPhotoResultRoot">' +
     (ST.foodPhotoAnalyzing ? loadingCardHTML('Analyzing photo…')
       : (window._foodRecReviewIndex != null && mb.items[window._foodRecReviewIndex] ? buildItemReviewCardHTML(window._foodRecReviewIndex) : '')) +
@@ -25706,6 +25724,7 @@ const FCFCamera = (() => {
   let _videoEl   = null;
   let _facingMode = 'environment'; // start rear camera
   let _onCapture = null; // callback(dataUrl, mimeType)
+  let _live      = false; // true once the stream is actually painting frames
 
   // ── Public: open the camera overlay ────────────────────────────────────────
   function open(onCapture) {
@@ -25732,8 +25751,22 @@ const FCFCamera = (() => {
       ">
         <!-- Viewfinder -->
         <div style="position:relative;flex:1;overflow:hidden;background:#000;">
-          <video id="fcfCamVideo" autoplay playsinline muted
-            style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;"></video>
+          <video id="fcfCamVideo" autoplay playsinline muted disablepictureinpicture
+            style="position:absolute;top:0;left:0;right:0;bottom:0;width:100%;height:100%;
+                   object-fit:cover;background:#000;display:block;
+                   opacity:0;transition:opacity 0.2s ease;"></video>
+
+          <!-- Shown until the first real frame lands, so the viewfinder never
+               flashes black and then visibly resizes (see _markVideoLive). -->
+          <div id="fcfCamWarmup" style="
+            position:absolute;top:0;left:0;right:0;bottom:0;
+            display:flex;flex-direction:column;align-items:center;justify-content:center;
+            gap:14px;background:#000;pointer-events:none;">
+            <div style="width:34px;height:34px;border-radius:50%;
+              border:2px solid rgba(255,255,255,0.25);border-top-color:#fff;
+              animation:fcf-spin 0.8s linear infinite;"></div>
+            <div style="font-size:0.8125rem;color:rgba(255,255,255,0.6);letter-spacing:.03em">Starting camera…</div>
+          </div>
 
           <!-- Top controls -->
           <div style="position:absolute;top:0;left:0;right:0;
@@ -25778,38 +25811,92 @@ const FCFCamera = (() => {
               width:72px;height:72px;border-radius:50%;
               border:4px solid #fff;background:transparent;cursor:pointer;
               display:flex;align-items:center;justify-content:center;
-              transition:transform 0.1s;">
+              opacity:0.4;transition:transform 0.1s,opacity 0.2s;">
               <div style="width:56px;height:56px;border-radius:50%;background:#fff;"></div>
             </button>
           </div>
 
-          <!-- Tab row -->
-          <div style="display:flex;gap:0;width:100%;padding:0 8px;">
+          <!-- Tab row. Chad, Dec 2 2026: barcode belongs here too, not only
+               on the meal card further in -- a packaged item should be
+               scannable straight from the viewfinder instead of taking a
+               photo of a label. Four buttons now, so the type is a step
+               smaller and the labels are single words where they can be. -->
+          <div style="display:flex;gap:0;width:100%;padding:0 6px;">
+            <button onclick="FCFCamera._tabBarcode()" style="
+              flex:1;background:none;border:none;color:rgba(255,255,255,0.65);
+              font-size:0.8125rem;padding:8px 2px;cursor:pointer;letter-spacing:.02em;white-space:nowrap;">Barcode</button>
             <button onclick="FCFCamera._tabTextInput()" style="
               flex:1;background:none;border:none;color:rgba(255,255,255,0.65);
-              font-size:0.875rem;padding:8px 4px;cursor:pointer;letter-spacing:.03em;">Text input</button>
+              font-size:0.8125rem;padding:8px 2px;cursor:pointer;letter-spacing:.02em;white-space:nowrap;">Text input</button>
             <button onclick="FCFCamera._tabRecentMeals()" style="
               flex:1;background:none;border:none;color:rgba(255,255,255,0.65);
-              font-size:0.875rem;padding:8px 4px;cursor:pointer;letter-spacing:.03em;">Recent meals</button>
+              font-size:0.8125rem;padding:8px 2px;cursor:pointer;letter-spacing:.02em;white-space:nowrap;">Recent</button>
             <button onclick="FCFCamera._tabLibrary()" style="
               flex:1;background:none;border:none;color:rgba(255,255,255,0.65);
-              font-size:0.875rem;padding:8px 4px;cursor:pointer;letter-spacing:.03em;">Library</button>
+              font-size:0.8125rem;padding:8px 2px;cursor:pointer;letter-spacing:.02em;white-space:nowrap;">Library</button>
           </div>
         </div>
       </div>
     `;
     _videoEl = document.getElementById('fcfCamVideo');
+    _live = false;
+  }
+
+  // BUG FIX (Chad, Dec 2 2026: "the camera stutters and resizes"). Opening the
+  // viewfinder went through three visible states in about 700ms: black, then
+  // the video drawn small and letterboxed in the middle of the screen, then a
+  // snap to full-bleed. The middle state is the element being painted before
+  // the stream's dimensions are known -- the CSS box is full-size either way,
+  // so rather than chase which WebKit rule produces it, the video simply is
+  // not shown until it is genuinely playing frames. Until then a steady black
+  // panel with a spinner holds the space, so nothing moves or resizes on
+  // screen. The shutter stays dimmed and inert over the same window, which
+  // also closes a real hole: tapping it early captured a blank frame.
+  function _markVideoLive() {
+    if (_live || !_videoEl) return;
+    if (!_videoEl.videoWidth || !_videoEl.videoHeight) return; // no frame yet
+    _live = true;
+    _videoEl.style.opacity = '1';
+    const warm = document.getElementById('fcfCamWarmup');
+    if (warm) warm.style.display = 'none';
+    const shutter = document.getElementById('fcfCamShutter');
+    if (shutter) shutter.style.opacity = '1';
+  }
+
+  function _markVideoWarming() {
+    _live = false;
+    if (_videoEl) _videoEl.style.opacity = '0';
+    const warm = document.getElementById('fcfCamWarmup');
+    if (warm) warm.style.display = 'flex';
+    const shutter = document.getElementById('fcfCamShutter');
+    if (shutter) shutter.style.opacity = '0.4';
   }
 
   // ── Start getUserMedia stream ──────────────────────────────────────────────
   async function _startStream() {
     _stopStream();
+    _markVideoWarming(); // before the await, so a flip hides the dead frame too
     try {
       _stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: _facingMode, width: { ideal: 1920 }, height: { ideal: 1080 } },
         audio: false
       });
-      if (_videoEl) _videoEl.srcObject = _stream;
+      if (_videoEl) {
+        _markVideoWarming();
+        _videoEl.srcObject = _stream;
+        // Several of these fire on iOS and several do not, depending on how
+        // the stream comes up, so listen for all of them; _markVideoLive is
+        // idempotent and checks videoWidth before it reveals anything.
+        ['loadedmetadata', 'loadeddata', 'canplay', 'playing', 'resize', 'timeupdate']
+          .forEach(ev => _videoEl.addEventListener(ev, _markVideoLive));
+        // autoplay alone is not always enough for a MediaStream in a
+        // standalone PWA; the explicit play() removes part of the black gap.
+        const pr = _videoEl.play();
+        if (pr && pr.catch) pr.catch(() => {});
+        // Backstop in case no event we listened for ever arrives.
+        setTimeout(_markVideoLive, 400);
+        setTimeout(_markVideoLive, 1200);
+      }
     } catch (err) {
       // getUserMedia failed — fall back to native input
       console.warn('FCFCamera getUserMedia failed:', err);
@@ -25823,12 +25910,20 @@ const FCFCamera = (() => {
       _stream.getTracks().forEach(t => t.stop());
       _stream = null;
     }
-    if (_videoEl) _videoEl.srcObject = null;
+    if (_videoEl) {
+      ['loadedmetadata', 'loadeddata', 'canplay', 'playing', 'resize', 'timeupdate']
+        .forEach(ev => _videoEl.removeEventListener(ev, _markVideoLive));
+      _videoEl.srcObject = null;
+    }
+    _live = false;
   }
 
   // ── Capture a frame from the video stream ─────────────────────────────────
   function capture() {
     if (!_videoEl || !_stream) return;
+    // Before the first frame there is nothing to draw, and canvas would hand
+    // back a blank JPEG that the analyzer then charges a scan to fail on.
+    if (!_live || !_videoEl.videoWidth) { haptic('light'); return; }
     haptic('medium');
     // Shutter animation
     const shutter = document.getElementById('fcfCamShutter');
@@ -25911,6 +26006,22 @@ const FCFCamera = (() => {
     analyzeFoodPhotoFromLibrary();
   }
 
+  // Barcode from the viewfinder (Chad, Dec 2 2026). This closes the overlay
+  // and hands off to scanFoodBarcode() rather than decoding off the stream
+  // already open: iOS has no BarcodeDetector, and the html5-qrcode fallback
+  // insists on running its own camera, so there is no way to share this one.
+  // On the iOS build scanFoodBarcode() goes to the native VisionKit scanner
+  // anyway, which is both faster and better at reading a barcode than the
+  // web decoder would be here.
+  function _tabBarcode() {
+    close();
+    if (!ST.mealBuilder) {
+      ST.mealBuilder = { mealType: autoMealTypeForTime(new Date()), items: [], frequentFoods: null, editingId: null, editingLoggedAt: null };
+      renderMealBuilder();
+    }
+    scanFoodBarcode();
+  }
+
   // ── Native fallback ───────────────────────────────────────────────────────
   function _fallbackToNativeCamera() {
     bindFoodPhotoInputs();
@@ -25918,7 +26029,7 @@ const FCFCamera = (() => {
     if (el) { el.value = ''; el.click(); }
   }
 
-  return { open, close, capture, toggleFlash, flipCamera, _tabTextInput, _tabRecentMeals, _tabLibrary };
+  return { open, close, capture, toggleFlash, flipCamera, _tabTextInput, _tabRecentMeals, _tabLibrary, _tabBarcode };
 })();
 
 // MUST stay synchronous through to .click(). iOS only allows a

@@ -47,6 +47,26 @@ t('no trainer label is built by splitting a name on a space',
 t('the client page does not split the roster name on a space',
   !/name\.split\(' '\)\[0\]/.test(src));
 
+// Setup prefill runs on the page whose fields it fills.
+//
+// Dec 2 2026: prefillSetupFromHealth was only ever called from the TRENDS
+// render, while every element it writes to (bmSex, bmFt, bmIn, bmDob,
+// bmWeight) lives on Profile. It ran where the targets do not exist and
+// never ran where they do, so Health prefill could not have worked in any
+// build. Nothing failed, nothing logged; the fields were simply blank.
+{
+  const profile = src.slice(src.indexOf('function renderProfile('));
+  const body = profile.slice(0, profile.indexOf('\n}\n'));
+  t('renderProfile calls the setup prefill', body.indexOf('prefillSetupFromHealth') > -1);
+  t('renderProfile asks for the Health reading', body.indexOf('requestHealthBody') > -1);
+  t('the fields it fills are rendered on this page',
+    ['bmSex', 'bmFt', 'bmIn', 'bmDob'].every(id => body.indexOf('id="' + id + '"') > -1));
+  t('a late Health reading refills Profile in place',
+    /ST\.tab === 'profile'[\s\S]{0,200}prefillSetupFromHealth/.test(src));
+  t('no setup field is prefilled into an element that is never rendered',
+    !/getElementById\('bmAge'\)[\s\S]{0,120}\.value = /.test(src));
+}
+
 // The owner of an in-progress workout is persisted, not held in memory only.
 t('the in-progress workout stores whose session it is', /trainingFor: ST\.trainingFor \|\| null/.test(src));
 t('the finish path re-reads the stored owner', /storedWorkoutOwner\(\)/.test(src));

@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.91.0 / 20261202_09
+ * Version/build: fcf-v5.91.1 / 20261202_10
  */
 
-const FCF_VERSION = 'fcf-v5.91.0';
-const FCF_BUILD   = '20261202_09';
+const FCF_VERSION = 'fcf-v5.91.1';
+const FCF_BUILD   = '20261202_10';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -10309,16 +10309,30 @@ function myTrainersHtml() {
     'onchange="setTrainerShare(\'' + tid + '\',\'' + field + '\',this.checked)">' +
     '<span style="min-width:0"><span style="font-size:0.8125rem;font-weight:600;display:block">' + label + '</span>' +
     '<span style="font-size:0.6875rem;color:var(--muted)">' + sub + '</span></span></label>';
-  return ST.myTrainers.map(t =>
-    '<div class="card mb12">' +
-    '<div style="font-size:0.875rem;font-weight:600;margin-bottom:2px">' + crewEsc(t.display_name) + ' is your trainer</div>' +
-    '<div style="font-size:0.6875rem;color:var(--muted);margin-bottom:6px">They can log sessions for you and see your workout history.</div>' +
-    tog(t.trainer_id, 'share_body',  'Weight and measurements', 'Weigh-ins and waist. Never blood pressure or anything medical.', t.share_body) +
-    tog(t.trainer_id, 'share_food',  'Food log',                'What you have been eating.', t.share_food) +
-    tog(t.trainer_id, 'share_sleep', 'Sleep and recovery',      'Hours slept and your readiness ratings.', t.share_sleep) +
-    '<button class="btn-ghost mt8" style="color:var(--red);font-size:0.75rem;padding:6px 0" ' +
-    'onclick="disconnectTrainer(\'' + t.trainer_id + '\',' + JSON.stringify(t.display_name).replace(/"/g, '&quot;') + ')">Disconnect</button>' +
-    '</div>').join('');
+  // Collapsed by default, like the rest of the menu: this is set once and
+  // then rarely touched, so it should not cost a screen of scrolling every
+  // time. The summary line says what is shared without opening it, because
+  // a collapsed privacy control that hides its own state is worse than no
+  // collapse at all.
+  const open = moreSectionOpen('trainer');
+  return ST.myTrainers.map(t => {
+    const on = [t.share_body && 'weight', t.share_food && 'food', t.share_sleep && 'sleep'].filter(Boolean);
+    const summary = 'Workouts' + (on.length ? ', ' + on.join(', ') : '') + ' shared';
+    return '<div class="card' + (open ? '' : ' mb12') + '" style="cursor:pointer;margin-bottom:' + (open ? '8px' : '12px') + '"' +
+      ' role="button" aria-expanded="' + open + '" onclick="toggleMoreSection(\'trainer\')"><div class="fb">' +
+      '<div style="min-width:0"><div style="font-size:0.875rem;font-weight:600">' + crewEsc(t.display_name) + ' is your trainer</div>' +
+      '<div style="font-size:0.6875rem;color:var(--muted);margin-top:2px">' + summary + '</div></div>' +
+      '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="flex-shrink:0;color:var(--muted);transition:transform .15s;transform:rotate(' + (open ? '180' : '0') + 'deg)"><path d="m6 9 6 6 6-6"/></svg>' +
+      '</div></div>' +
+      (open ? '<div class="card mb12">' +
+        '<div style="font-size:0.6875rem;color:var(--muted);margin-bottom:6px">They can log sessions for you and see your workout history.</div>' +
+        tog(t.trainer_id, 'share_body',  'Weight and measurements', 'Weigh-ins and waist. Never blood pressure or anything medical.', t.share_body) +
+        tog(t.trainer_id, 'share_food',  'Food log',                'What you have been eating.', t.share_food) +
+        tog(t.trainer_id, 'share_sleep', 'Sleep and recovery',      'Hours slept and your readiness ratings.', t.share_sleep) +
+        '<button class="btn-ghost mt8" style="color:var(--red);font-size:0.75rem;padding:6px 0" ' +
+        'onclick="disconnectTrainer(\'' + t.trainer_id + '\',' + JSON.stringify(t.display_name).replace(/"/g, '&quot;') + ')">Disconnect</button>' +
+        '</div>' : '');
+  }).join('');
 }
 
 // Shown to the CLIENT. Spells out what accepting actually gives away, because
@@ -21204,7 +21218,7 @@ function moreBackLink() {
 
 // Which menu sections are open. All closed on a fresh open of the app
 // (Chad, Nov 16 2026: the menu was too cluttered).
-const MORE_SECTIONS = ['mission', 'app', 'sub'];
+const MORE_SECTIONS = ['mission', 'app', 'sub', 'trainer'];
 function moreSectionOpen(key) { return !!(ST.moreOpen && ST.moreOpen[key]); }
 function toggleMoreSection(key) {
   if (!MORE_SECTIONS.includes(key)) return;

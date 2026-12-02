@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.83.0 / 20261201_28
+ * Version/build: fcf-v5.83.1 / 20261201_29
  */
 
-const FCF_VERSION = 'fcf-v5.83.0';
-const FCF_BUILD   = '20261201_28';
+const FCF_VERSION = 'fcf-v5.83.1';
+const FCF_BUILD   = '20261201_29';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -3642,6 +3642,25 @@ async function loadCrewProfile() {
   ST.crew.loaded = true;
 }
 function crewIsMember() { return !!(ST.crew && ST.crew.profile); }
+
+// The feed is fetched once per view+scope and then cached in ST.crew.feed for
+// the rest of the session: crewFeedHtml only reloads when loadedKey stops
+// matching. So ANY write that adds or changes a crew_activities row has to say
+// so here, or the new post stays invisible until the member happens to switch
+// scope, open a profile, or restart the app.
+//
+// Chad, Dec 1 2026: he finished a workout, opened Crew, and his Lower Body
+// post was not there. The row had been written correctly 7 minutes earlier.
+// crewShareAchievement cleared the cache; crewPostSession never did, so an
+// auto-posted workout, the single most common post in the app, was the one
+// kind that did not show up.
+//
+// If you add another path that writes to crew_activities, call this.
+function crewFeedInvalidate() {
+  if (!ST.crew) return;
+  ST.crew.feed = [];
+  ST.crew.loadedKey = null;
+}
 async function crewPostSession(session, sessionKey, opts) {
   if (!ST.user || !crewIsMember()) return null;
   if (!(opts && opts.force) && ST.crew.profile.auto_post === false) return null;
@@ -3649,6 +3668,7 @@ async function crewPostSession(session, sessionKey, opts) {
   try {
     const { error } = await withTimeout(SB.from('crew_activities').upsert(row, { onConflict: 'user_id,session_key' }), 15000);
     if (error) throw error;
+    crewFeedInvalidate();
     return row;
   } catch (e) { console.warn('crew post failed', e); return null; }
 }
@@ -3741,7 +3761,7 @@ async function crewShareAchievement(item, note) {
   try {
     const { error } = await withTimeout(SB.from('crew_activities').upsert(row, { onConflict: 'user_id,session_key' }), 15000);
     if (error) throw error;
-    ST.crew.feed = []; ST.crew.loadedKey = null;
+    crewFeedInvalidate();
     haptic('light');
     return row;
   } catch (e) { console.warn('crew share failed', e); return null; }

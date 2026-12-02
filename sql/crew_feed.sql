@@ -138,18 +138,36 @@ create policy crew_reports_ins on crew_reports for insert to authenticated with 
 -- the caller may see. scope: 'following' (people I follow plus me),
 -- 'base' (everyone at my base), 'all' (everyone visible to me),
 -- 'user' (one person, p_user).
+-- kudos_names added Dec 1 2026: the card showed a bare count, and the button
+-- it sits on toggles your own kudos, so there was nowhere for a name to live
+-- and no way to see who had given you one. Capped at 3; the card folds the
+-- rest into "+N others" using kudos_count, so a popular post never stretches.
+-- Blocked members are left out of the NAMES but still counted, so they land
+-- silently in the overflow rather than surfacing a callsign to someone who
+-- blocked them.
+-- Adding a column to the return type needs drop-then-create: create or
+-- replace cannot change a function's return type.
+drop function if exists crew_feed(text, uuid, timestamptz, int);
 create or replace function crew_feed(p_scope text default 'following', p_user uuid default null, p_before timestamptz default null, p_limit int default 30)
 returns table (
   id uuid, user_id uuid, callsign citext, base text, kind text, title text, muscle_group text, env text, airport text,
   miles numeric, seconds int, sets_logged int, note text, performed_at timestamptz, visibility text,
-  kudos_count bigint, my_kudos boolean, comment_count bigint
+  kudos_count bigint, my_kudos boolean, comment_count bigint, kudos_names text[]
 )
 language sql stable security invoker set search_path = public as $$
   select a.id, a.user_id, p.callsign, p.base, a.kind, a.title, a.muscle_group, a.env, a.airport,
          a.miles, a.seconds, a.sets_logged, a.note, a.performed_at, a.visibility,
          (select count(*) from crew_kudos k where k.activity_id = a.id) as kudos_count,
          exists (select 1 from crew_kudos k where k.activity_id = a.id and k.user_id = auth.uid()) as my_kudos,
-         (select count(*) from crew_comments c where c.activity_id = a.id) as comment_count
+         (select count(*) from crew_comments c where c.activity_id = a.id) as comment_count,
+         (select array_agg(n.callsign)
+            from (select kp.callsign::text as callsign
+                    from crew_kudos k
+                    join crew_profiles kp on kp.user_id = k.user_id
+                   where k.activity_id = a.id
+                     and not crew_blocked(auth.uid(), k.user_id)
+                   order by k.created_at desc
+                   limit 3) n) as kudos_names
   from crew_activities a
   join crew_profiles p on p.user_id = a.user_id
   where (p_before is null or a.performed_at < p_before)

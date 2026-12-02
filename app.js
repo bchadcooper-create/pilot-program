@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.81.0 / 20261201_26
+ * Version/build: fcf-v5.82.0 / 20261201_27
  */
 
-const FCF_VERSION = 'fcf-v5.81.0';
-const FCF_BUILD   = '20261201_26';
+const FCF_VERSION = 'fcf-v5.82.0';
+const FCF_BUILD   = '20261201_27';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -4097,16 +4097,42 @@ async function crewLeave() {
     ST.crew.profile = null; ST.crew.feed = []; ST.crew.view = 'feed'; ST.ranksSeg = 'boards'; showToast('You have left the crew feed.'); renderPage();
   } catch (e) { showBigToast('Could not leave: ' + (e.message || 'connection'), 'warn'); }
 }
+// Chad, Dec 1 2026: "How can I see who gave me the thumbs up just by looking
+// at the Crew page?" He could not. The card had a bare count, and the button
+// it sits on toggles your own kudos, so there was nowhere for a name to go.
+// crew_feed now returns up to 3 callsigns; the rest fold into "+N others"
+// using the count, so a popular post cannot stretch the card.
+//
+// Blocked members are excluded from the names server-side but still counted,
+// so they fall silently into the overflow rather than surfacing a callsign.
+function crewKudosWhoHtml(a) {
+  const names = Array.isArray(a.kudos_names) ? a.kudos_names.filter(Boolean) : [];
+  if (!names.length) return '';
+  const total = Number(a.kudos_count || names.length);
+  const extra = Math.max(0, total - names.length);
+  let who = names.map(crewEsc).join(', ');
+  if (extra > 0) who += ' and ' + extra + ' other' + (extra === 1 ? '' : 's');
+  return '<div style="font-size:0.75rem;color:var(--muted);margin-top:6px">' +
+         iconSvg('thumbs-up') + ' ' + who + '</div>';
+}
+
 async function crewKudos(id) {
   const a = ST.crew.feed.find(x => x.id === id); if (!a) return;
   const was = a.my_kudos;
+  const names0 = Array.isArray(a.kudos_names) ? a.kudos_names.slice() : [];
   a.my_kudos = !was; a.kudos_count = Number(a.kudos_count || 0) + (was ? -1 : 1);
+  // Keep the "who" line honest the instant it is tapped, instead of leaving
+  // your own name missing until the next feed load.
+  const me = ST.crew.profile?.callsign;
+  if (me) {
+    a.kudos_names = was ? names0.filter(n => n !== me) : [me].concat(names0).slice(0, 3);
+  }
   haptic('light'); crewRedrawCard(id);
   try {
     const q = was ? SB.from('crew_kudos').delete().eq('activity_id', id).eq('user_id', ST.user.id)
                   : SB.from('crew_kudos').insert({ activity_id: id, user_id: ST.user.id });
     const { error } = await withTimeout(q); if (error) throw error;
-  } catch (e) { a.my_kudos = was; a.kudos_count = Number(a.kudos_count) + (was ? 1 : -1); crewRedrawCard(id); }
+  } catch (e) { a.my_kudos = was; a.kudos_count = Number(a.kudos_count) + (was ? 1 : -1); a.kudos_names = names0; crewRedrawCard(id); }
 }
 async function crewToggleComments(id) {
   const c = ST.crew; c.open[id] = !c.open[id];
@@ -4319,6 +4345,7 @@ function crewCardHtml(a) {
     '<button class="btn-ghost" style="padding:6px 10px;font-size:0.8125rem;border:1px solid ' + (a.my_kudos ? 'var(--gold)' : 'var(--border)') + ';border-radius:8px;color:' + (a.my_kudos ? 'var(--gold)' : 'var(--text)') + '" onclick="crewKudos(\'' + a.id + '\')">👏 ' + (a.kudos_count || 0) + '</button>' +
     '<button class="btn-ghost" style="padding:6px 10px;font-size:0.8125rem;border:1px solid var(--border);border-radius:8px" onclick="crewToggleComments(\'' + a.id + '\')">💬 ' + (a.comment_count || 0) + '</button>' +
     (mine && (ST.crew.photos[a.id] || []).length < CREW_PHOTO_MAX ? '<button class="btn-ghost" style="padding:6px 10px;font-size:0.8125rem;border:1px solid var(--border);border-radius:8px;margin-left:auto" title="Add a photo of the gym or the gear" onclick="crewAddPhoto(\'' + a.id + '\')">📷 Photo</button>' : '') + '</div>';
+  h += crewKudosWhoHtml(a);
   if (open) {
     h += '<div style="margin-top:10px;border-top:1px solid var(--border);padding-top:8px">';
     if (!cmts) h += '<div style="font-size:0.75rem;color:var(--muted)">Loading…</div>';

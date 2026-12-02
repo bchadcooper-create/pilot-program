@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.98.0 / 20261202_18
+ * Version/build: fcf-v5.99.0 / 20261202_19
  */
 
-const FCF_VERSION = 'fcf-v5.98.0';
-const FCF_BUILD   = '20261202_18';
+const FCF_VERSION = 'fcf-v5.99.0';
+const FCF_BUILD   = '20261202_19';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -10044,8 +10044,12 @@ async function trainerSweepExpired() {
   try {
     const { data, error } = await withTimeout(SB.rpc('trainer_expired_media'), 10000);
     if (error || !(data || []).length) return;
-    const vids = data.filter(r => r.kind === 'video').map(r => r.path).filter(Boolean);
+    const r2 = data.filter(r => r.kind === 'video' && String(r.path).indexOf('trainer/') === 0);
+    const vids = data.filter(r => r.kind === 'video' && String(r.path).indexOf('trainer/') !== 0).map(r => r.path).filter(Boolean);
     const pics = data.filter(r => r.kind !== 'video').map(r => r.path).filter(Boolean);
+    for (const r of r2) {
+      await SB.functions.invoke('trainer-media-url', { body: { action: 'delete', path: r.path } }).catch(() => {});
+    }
     if (vids.length) await SB.storage.from('trainer-videos').remove(vids);
     if (pics.length) await SB.storage.from('trainer-photos').remove(pics);
     // Rows last: a row with no file still renders nothing, but a file with
@@ -10378,16 +10382,31 @@ async function loadTrainerShots(sessionKey, boxId) {
     const now = Date.now();
     const rows = (data || []).filter(r => r.path && (!r.expires_at || Date.parse(r.expires_at) > now));
     if (!rows.length) return;
-    // Signed per bucket: photos and video live in different ones because
-    // their size limits differ by twenty times.
+    // Photos are in Supabase storage. Video is in R2 behind the media
+    // Worker, so its links come from the edge function that holds the
+    // signing key. A clip uploaded before that move still has a Supabase
+    // path and is signed the old way, so nothing recorded today is lost.
     const out = [];
-    for (const bucket of ['trainer-photos', 'trainer-videos']) {
-      const want = rows.filter(r => (r.kind === 'video') === (bucket === 'trainer-videos'));
-      if (!want.length) continue;
-      const signed = await SB.storage.from(bucket).createSignedUrls(want.map(r => r.path), 3600);
-      if (signed.error) continue;           // one bucket failing must not lose the other
-      (signed.data || []).forEach((s, i) => {
-        if (s && s.signedUrl) out.push({ url: s.signedUrl, kind: want[i].kind });
+    const pics = rows.filter(r => r.kind !== 'video');
+    if (pics.length) {
+      const signed = await SB.storage.from('trainer-photos').createSignedUrls(pics.map(r => r.path), 3600);
+      if (!signed.error) (signed.data || []).forEach(sg => {
+        if (sg && sg.signedUrl) out.push({ url: sg.signedUrl, kind: 'photo' });
+      });
+    }
+    const vidsR2 = rows.filter(r => r.kind === 'video' && String(r.path).indexOf('trainer/') === 0);
+    const vidsOld = rows.filter(r => r.kind === 'video' && String(r.path).indexOf('trainer/') !== 0);
+    if (vidsR2.length) {
+      try {
+        const { data: got } = await withTimeout(
+          SB.functions.invoke('trainer-media-url', { body: { action: 'read', session_key: sessionKey } }), 12000);
+        ((got && got.videos) || []).forEach(v => { if (v.url) out.push({ url: v.url, kind: 'video' }); });
+      } catch (e) { /* the photos still show */ }
+    }
+    if (vidsOld.length) {
+      const signed = await SB.storage.from('trainer-videos').createSignedUrls(vidsOld.map(r => r.path), 3600);
+      if (!signed.error) (signed.data || []).forEach(sg => {
+        if (sg && sg.signedUrl) out.push({ url: sg.signedUrl, kind: 'video' });
       });
     }
     if (!out.length) return;
@@ -10487,11 +10506,25 @@ function trainerAddVideo() {
     }
     showToast('Uploading video…');
     try {
-      const ext = (file.name.split('.').pop() || 'mp4').toLowerCase().replace(/[^a-z0-9]/g, '') || 'mp4';
-      const path = ST.trainingFor.id + '/' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8) + '.' + ext;
-      const up = await SB.storage.from('trainer-videos').upload(path, file, { upsert: false, contentType: file.type || 'video/mp4' });
-      if (up.error) throw up.error;
-      (ST.trainerPhotos = ST.trainerPhotos || []).push({ path, kind: 'video' });
+      // Video goes to R2, not Supabase storage: the Supabase project is on
+      // the free plan with a 1 GB cap across every bucket, which a handful
+      // of clips would eat. R2 has the room and costs nothing to read back.
+      //
+      // The browser never holds the signing key. It asks the edge function
+      // for a link, which checks this really is the trainer's client before
+      // signing anything.
+      let ext = (file.name.split('.').pop() || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      if (ext !== 'mp4' && ext !== 'mov') ext = (file.type || '').indexOf('quicktime') > -1 ? 'mov' : 'mp4';
+      const { data: tok, error: tErr } = await withTimeout(
+        SB.functions.invoke('trainer-media-url', { body: { action: 'upload', client_id: ST.trainingFor.id, ext } }), 15000);
+      if (tErr || !tok || !tok.url) throw (tErr || new Error('no upload link'));
+      const put = await fetch(tok.url, {
+        method: 'PUT',
+        headers: { 'Content-Type': file.type || 'video/mp4' },
+        body: file,
+      });
+      if (!put.ok) throw new Error('upload rejected (' + put.status + ')');
+      (ST.trainerPhotos = ST.trainerPhotos || []).push({ path: tok.path, kind: 'video' });
       haptic('light'); renderPage(); showToast('Video added.');
     } catch (e) {
       console.warn('trainer video', e);
@@ -10531,7 +10564,7 @@ async function trainerRemovePhoto(i) {
   const shots = ST.trainerPhotos || [];
   const ph = shots[i]; if (!ph) return;
   if (!(await appConfirm('Remove this photo?', 'Remove'))) return;
-  SB.storage.from(ph.kind === 'video' ? 'trainer-videos' : 'trainer-photos').remove([ph.path]).then(() => {}, () => {});
+  trainerDeleteMedia(ph);
   if (ph.preview) { try { URL.revokeObjectURL(ph.preview); } catch (e) {} }
   ST.trainerPhotos = shots.filter((_, n) => n !== i);
   renderPage();
@@ -10540,13 +10573,27 @@ async function trainerRemovePhoto(i) {
 // A stopped session leaves uploaded files with no row pointing at them.
 // Nothing would ever read them again, so they are removed rather than left
 // to sit in the bucket costing storage and holding a client's photo.
+// Deletes one uploaded item wherever it actually lives. An R2 clip that has
+// no row yet (uploaded, then removed before the session was sent) still has
+// to go: nothing would ever point at it again and the thirty day sweep only
+// looks at rows, so it would sit in the bucket for good.
+function trainerDeleteMedia(ph) {
+  if (!ph || !ph.path) return;
+  if (ph.kind === 'video' && String(ph.path).indexOf('trainer/') === 0) {
+    SB.functions.invoke('trainer-media-url', { body: { action: 'delete', path: ph.path } })
+      .then(() => {}, () => {});
+    return;
+  }
+  SB.storage.from(ph.kind === 'video' ? 'trainer-videos' : 'trainer-photos')
+    .remove([ph.path]).then(() => {}, () => {});
+}
+
 function trainerDiscardPhotos() {
   const all = ST.trainerPhotos || [];
-  const pics = all.filter(p => p && p.path && p.kind !== 'video').map(p => p.path);
-  const vids = all.filter(p => p && p.path && p.kind === 'video').map(p => p.path);
-  all.forEach(p => { if (p.preview) { try { URL.revokeObjectURL(p.preview); } catch (e) {} } });
-  if (pics.length) SB.storage.from('trainer-photos').remove(pics).then(() => {}, () => {});
-  if (vids.length) SB.storage.from('trainer-videos').remove(vids).then(() => {}, () => {});
+  all.forEach(p => {
+    trainerDeleteMedia(p);
+    if (p && p.preview) { try { URL.revokeObjectURL(p.preview); } catch (e) {} }
+  });
   ST.trainerPhotos = [];
 }
 

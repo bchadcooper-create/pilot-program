@@ -69,13 +69,19 @@ drop trigger if exists meal_plan_ready_push on meal_plans;
 create trigger meal_plan_ready_push after update on meal_plans for each row execute function trg_meal_plan_ready();
 
 -- 2. Kudos on one of my activities.
+-- The body is deliberately plain description with no encouragement line in it.
+-- Dec 1 2026: it used to end "Keep it rolling", and because the comment push
+-- above puts the member's OWN words in this same body slot, a kudos read as
+-- though the sender had written a message. Chad went hunting the Crew feed for
+-- a comment that had never existed. Anything that could pass for a quoted
+-- human line does not belong in this field.
 create or replace function trg_crew_kudos_push() returns trigger language plpgsql security definer set search_path = public as $$
 declare owner uuid; who text; what text;
 begin
   select user_id, coalesce(title, 'your workout') into owner, what from crew_activities where id = new.activity_id;
   if owner is null or owner = new.user_id then return new; end if;
   select coalesce(callsign, 'A crew member') into who from crew_profiles where user_id = new.user_id;
-  perform enqueue_push(owner, 'crew_kudos', who || ' gave you kudos', 'On ' || what || '. Keep it rolling.', 'crew',
+  perform enqueue_push(owner, 'crew_kudos', who || ' gave you kudos', 'On your ' || what || ' post.', 'crew',
     'kudos:' || new.activity_id::text || ':' || date_trunc('hour', now())::text);
   return new;
 end $$;

@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.106.0 / 20261203_03
+ * Version/build: fcf-v5.107.0 / 20261203_04
  */
 
-const FCF_VERSION = 'fcf-v5.106.0';
-const FCF_BUILD   = '20261203_03';
+const FCF_VERSION = 'fcf-v5.107.0';
+const FCF_BUILD   = '20261203_04';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -25993,6 +25993,7 @@ const FCFCamera = (() => {
   let _onCapture = null; // callback(dataUrl, mimeType)
   let _live      = false; // true once the stream is actually painting frames
   let _fillWaits = 0;     // animation frames spent waiting for a full-bleed layout
+  let _revealPending = false; // a settle timer is already running
 
   // ── Public: open the camera overlay ────────────────────────────────────────
   function open(onCapture) {
@@ -26029,7 +26030,8 @@ const FCFCamera = (() => {
           <div id="fcfCamWarmup" style="
             position:absolute;top:0;left:0;right:0;bottom:0;
             display:flex;flex-direction:column;align-items:center;justify-content:center;
-            gap:14px;background:#000;pointer-events:none;">
+            gap:14px;background:#000;pointer-events:none;
+            opacity:1;transition:opacity 0.22s ease;">
             <div style="width:34px;height:34px;border-radius:50%;
               border:2px solid rgba(255,255,255,0.25);border-top-color:#fff;
               animation:fcf-spin 0.8s linear infinite;"></div>
@@ -26143,32 +26145,58 @@ const FCFCamera = (() => {
 
   function _revealVideo() {
     _live = true;
+    // The video sits under the warm-up panel, so it is made opaque first and
+    // the panel is faded off it. Hiding the panel outright while the video
+    // was still fading in left a flash of black between the two.
     _videoEl.style.opacity = '1';
     const warm = document.getElementById('fcfCamWarmup');
-    if (warm) warm.style.display = 'none';
+    if (warm) {
+      warm.style.opacity = '0';
+      setTimeout(() => { if (_live && warm) warm.style.display = 'none'; }, 260);
+    }
     const shutter = document.getElementById('fcfCamShutter');
     if (shutter) shutter.style.opacity = '1';
   }
 
+  // BUG FIX, third attempt (Chad, Dec 3 2026: "still not perfect"). Attempt
+  // one revealed as soon as a frame existed, which is the very start of the
+  // bad window. Attempt two waited for the element's box to fill the screen,
+  // but frame-by-frame shows the reveal still firing mid-glitch: the box is
+  // already full width, it is the picture painted inside it that is narrow
+  // and letterboxed for a few frames before WebKit settles on object-fit:
+  // cover. Measuring the box was measuring the wrong thing.
+  //
+  // So this stops trying to detect the moment it resolves. Both attempts
+  // failed at guessing which signal marks "ready", and a third guess is not
+  // worth Chad's time. The cover simply stays up for a set period after the
+  // first frame, which is longer than the settling has ever been measured
+  // to take, and the window is closed by construction rather than by a
+  // prediction about WebKit's internals.
+  //
+  // The cost is REVEAL_SETTLE_MS of extra spinner on a camera that already
+  // takes about half a second to start. That is a fair trade for never
+  // showing a half-sized picture, and if the settling turns out to be
+  // longer on some device, the number is the only thing that changes.
+  const REVEAL_SETTLE_MS = 420;
   function _markVideoLive() {
-    if (_live || !_videoEl) return;
+    if (_live || !_videoEl || _revealPending) return;
     if (!_videoEl.videoWidth || !_videoEl.videoHeight) return; // no frame yet
-    if (_videoFillsFrame()) { _fillWaits = 0; _revealVideo(); return; }
-    // Laid out at its intrinsic size still. Wait a frame and look again,
-    // but never wait forever: a viewfinder stuck on "Starting camera" is a
-    // worse bug than the snap this is avoiding, so after about a second it
-    // is shown regardless.
-    if (_fillWaits++ < 60) { requestAnimationFrame(_markVideoLive); return; }
-    _fillWaits = 0;
-    _revealVideo();
+    _revealPending = true;
+    setTimeout(() => {
+      _revealPending = false;
+      if (!_videoEl || _live) return;
+      if (!_videoEl.videoWidth) return; // stream dropped while we waited
+      _revealVideo();
+    }, REVEAL_SETTLE_MS);
   }
 
   function _markVideoWarming() {
     _live = false;
     _fillWaits = 0;
+    _revealPending = false;
     if (_videoEl) _videoEl.style.opacity = '0';
     const warm = document.getElementById('fcfCamWarmup');
-    if (warm) warm.style.display = 'flex';
+    if (warm) { warm.style.display = 'flex'; warm.style.opacity = '1'; }
     const shutter = document.getElementById('fcfCamShutter');
     if (shutter) shutter.style.opacity = '0.4';
   }

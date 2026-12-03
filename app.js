@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.102.0 / 20261202_22
+ * Version/build: fcf-v5.103.0 / 20261202_23
  */
 
-const FCF_VERSION = 'fcf-v5.102.0';
-const FCF_BUILD   = '20261202_22';
+const FCF_VERSION = 'fcf-v5.103.0';
+const FCF_BUILD   = '20261202_23';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -6795,6 +6795,32 @@ async function setBaseTimezone(value) {
 // independent priority checks that used to exist in different functions
 // (before being merged) are exactly how the app ended up showing two
 // different schedules on the same screen at once.
+// The next thing on the schedule after now, whatever it is. Used by the
+// Today page when a day has nothing on it at all, so that an empty day
+// still says what is coming rather than going blank.
+function nextScheduleEvent(events, nowMs) {
+  let best = null, bestStart = Infinity;
+  (events || []).forEach(e => {
+    if (!e || e.type === 'personal') return;
+    const st = new Date(e.start).getTime();
+    if (!isFinite(st) || st <= nowMs || st >= bestStart) return;
+    best = e; bestStart = st;
+  });
+  return best;
+}
+
+function scheduleGapLabel(ev, nowMs) {
+  if (!ev) return null;
+  const st = new Date(ev.start);
+  const days = Math.round((new Date(st.getFullYear(), st.getMonth(), st.getDate()) -
+    new Date(new Date(nowMs).getFullYear(), new Date(nowMs).getMonth(), new Date(nowMs).getDate())) / 86400000);
+  const when = days <= 0 ? 'later today' : days === 1 ? 'tomorrow' :
+    days < 7 ? st.toLocaleDateString('en-US', { weekday: 'long' }) :
+    st.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+  const what = ev.origin && ev.destination ? ev.origin + ' \u2192 ' + ev.destination : (ev.title || ev.summary || 'Next trip');
+  return what + ', ' + when;
+}
+
 function getActiveSchedule() {
   const r = getActiveScheduleInner();
   if (r.events === null) r.events = r.source === 'ics' ? (ST.flightSchedule || []) : (ST.calendarEvents || []);
@@ -24243,6 +24269,7 @@ function renderToday(p) {
   const todayEnd   = new Date(); todayEnd.setHours(23,59,59,999);
   const activeSchedule = getActiveSchedule();
 
+  let drewScheduleCard = false;
   if (activeSchedule.source === 'calendar') {
     const calLabel = e => e.origin && e.destination ? e.origin + '→' + e.destination : e.title;
     const calToday = dedupeDutyFreeEvents(mergeAdjacentEvents(
@@ -24276,6 +24303,7 @@ function renderToday(p) {
         parts.push('</div>');
       });
       parts.push('</div>');
+      drewScheduleCard = true;
     }
   } else if (ctx.sched.todayEvents.length) {
     parts.push('<div class="section-label">TODAY\'S SCHEDULE</div>');
@@ -24288,6 +24316,26 @@ function renderToday(p) {
       parts.push('<span style="font-size:0.75rem;text-align:right">'+e.summary+'</span>');
       parts.push('</div>');
     });
+    parts.push('</div>');
+    drewScheduleCard = true;
+  }
+
+  // BUG FIX (Chad, Dec 2 2026: "my Today page does not have a calendar ...
+  // did that card disappear?"). Both branches above only draw anything when
+  // the day has events on it, so a day the schedule says nothing about lost
+  // the card entirely, with no line to say why. His own export is the case
+  // in point: MobileCCI wrote a duty-free block for every day up to Nov 30,
+  // then nothing at all for Dec 1 or Dec 2, then Leave on Dec 3. Nothing
+  // was wrong with the app or the file; the day was simply blank, and a
+  // blank day and a missing feature looked identical from the outside.
+  if (!drewScheduleCard && (ST.flightSchedule?.length || ST.calendarEvents?.length)) {
+    const up = scheduleGapLabel(nextScheduleEvent(activeSchedule.events, Date.now()), Date.now());
+    parts.push('<div class="section-label">TODAY\'S SCHEDULE</div>');
+    parts.push('<div class="card mb12">');
+    parts.push('<div class="fb" style="padding:7px 0"><span style="font-size:0.8125rem">\ud83d\udcc5 Nothing on the schedule today</span></div>');
+    parts.push('<div style="font-size:0.6875rem;color:var(--muted);line-height:1.5">' +
+      (up ? 'Next up: ' + crewEsc(up) + '.' : 'Nothing further on your uploaded schedule.') +
+      '</div>');
     parts.push('</div>');
   }
 

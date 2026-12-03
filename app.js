@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.100.0 / 20261202_20
+ * Version/build: fcf-v5.101.0 / 20261202_21
  */
 
-const FCF_VERSION = 'fcf-v5.100.0';
-const FCF_BUILD   = '20261202_20';
+const FCF_VERSION = 'fcf-v5.101.0';
+const FCF_BUILD   = '20261202_21';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -10681,16 +10681,40 @@ async function loadMyTrainers(force) {
   } catch (e) { ST.myTrainers = []; }
 }
 
+// BUG FIX (Chad, Dec 2 2026: "I pressed the on button and then it turned
+// itself off about a half a second later ... and it finally stuck on").
+//
+// ST.myTrainers was only updated AFTER the round trip to the database, but
+// the checkbox is drawn from ST.myTrainers. So for as long as the request
+// was in flight the app still believed the old value, and ANY re-render in
+// that window repainted the box in its old state -- the tick visibly
+// undoing itself about half a second after the tap. Tapping again worked
+// because by then the first write had landed and the local value was true.
+//
+// The value is set locally first now and rolled back only if the write
+// actually fails, so what is on screen matches what was tapped from the
+// first frame. The summary line above the toggles reads the same state, so
+// it stops disagreeing with the boxes too.
+//
+// A privacy control that appears to refuse the setting is worse than most
+// bugs of this size: someone who means to share sleep can easily walk away
+// believing they did not, or the reverse.
 async function setTrainerShare(trainerId, field, on) {
+  const t = (ST.myTrainers || []).find(x => x.trainer_id === trainerId);
+  const prev = t ? t[field] : null;
+  if (t) t[field] = !!on;
   try {
     const patch = {}; patch[field] = !!on;
     const { error } = await withTimeout(SB.from('trainer_clients').update(patch)
       .eq('trainer_id', trainerId).eq('client_id', ST.user.id), 10000);
     if (error) throw error;
-    const t = (ST.myTrainers || []).find(x => x.trainer_id === trainerId);
-    if (t) t[field] = !!on;
     showToast(on ? 'Shared.' : 'No longer shared.');
-  } catch (e) { showToast('Could not change that.'); await loadMyTrainers(true); renderPage(); }
+  } catch (e) {
+    if (t) t[field] = prev;
+    showToast('Could not change that.');
+    await loadMyTrainers(true);
+    renderPage();
+  }
 }
 
 async function disconnectTrainer(trainerId, name) {

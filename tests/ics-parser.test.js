@@ -2798,10 +2798,13 @@ test('flight numbers are found wherever the schedule put them (reported Nov 27)'
   assertEqual(ctx.flightNumberOf(null), '');
 });
 
-test('rate this app: after 5 workouts, at most once every 4 months (build 9)', () => {
+// Threshold lowered from 5 to 2 on Dec 3 2026 at Chad's request: a member
+// who logs a second workout has come back, and that is the signal worth
+// asking on. The 4-month gap is unchanged.
+test('rate this app: after 2 workouts, at most once every 4 months', () => {
   const now = Date.parse('2026-12-01T12:00:00Z'), day = 86400000;
-  assertEqual(ctx.shouldAskForRating(4, 0, now), false, 'fewer than 5 workouts');
-  assertEqual(ctx.shouldAskForRating(5, 0, now), true, 'the fifth workout, never asked');
+  assertEqual(ctx.shouldAskForRating(1, 0, now), false, 'a single workout is not enough');
+  assertEqual(ctx.shouldAskForRating(2, 0, now), true, 'the second workout, never asked');
   assertEqual(ctx.shouldAskForRating(40, now - 30 * day, now), false, 'asked a month ago');
   assertEqual(ctx.shouldAskForRating(40, now - 121 * day, now), true, 'asked over 4 months ago');
   assertEqual(ctx.shouldAskForRating(null, 0, now), false, 'count unknown');

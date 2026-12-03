@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.101.0 / 20261202_21
+ * Version/build: fcf-v5.102.0 / 20261202_22
  */
 
-const FCF_VERSION = 'fcf-v5.101.0';
-const FCF_BUILD   = '20261202_21';
+const FCF_VERSION = 'fcf-v5.102.0';
+const FCF_BUILD   = '20261202_22';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -2950,6 +2950,10 @@ function switchTab(tab) {
   const prevTab = ST.tab;
   if (tab === 'preflight' && prevTab !== 'preflight') collapsePreflight();
   if (ST.tab === 'fuelplan' && tab !== 'fuelplan') { ST.fuelPlanDraftSynced = false; ST.manualTargetsOpen = false; ST.manualTargetsWarning = null; }
+  // Leaving the fuel log drops you back to today. Walking back three days,
+  // going elsewhere and returning an hour later to a page still headed
+  // FRI NOV 28 reads as stale data rather than as where you left off.
+  if (ST.tab === 'nutrition' && tab !== 'nutrition') { ST.fuelDay = null; ST.fuelDayMeals = null; }
   ST.tab = tab;
   const MORE_SUBVIEWS = ['profile','wisdom','devices','data','badges','superuser','medical','planner'];
   const hl = MORE_SUBVIEWS.includes(tab) ? 'more' : tab;
@@ -22663,9 +22667,70 @@ async function loadTodaysMeals() {
   }
 }
 
+// ─── FUEL LOG HISTORY ──────────────────────────────────────────────────────
+// Chad, Dec 2 2026: "I should be able to look back and see the history of my
+// meal logging without initially trying to log a meal." Until now the Fuel
+// page was hard-wired to today (loadTodaysMeals, filtered from midnight) and
+// the only way back through the log was Trends, which charts the calories
+// but never shows the meals. The rows were always there and already indexed
+// by date, so this is a view over them rather than anything new stored.
+//
+// ST.fuelDay === null means today and keeps the original path untouched, so
+// the common case still runs exactly the code it ran before. Only a day in
+// the past goes through loadMealsForDay.
+function fuelDayStart(dayStr) {
+  if (!dayStr) { const d = new Date(); d.setHours(0,0,0,0); return d; }
+  const [y, m, d] = dayStr.split('-').map(Number);
+  return new Date(y, m - 1, d, 0, 0, 0, 0); // local, not UTC: a log belongs to the day it felt like
+}
+
+function fuelDayShift(dayStr, deltaDays) {
+  const d = fuelDayStart(dayStr);
+  d.setDate(d.getDate() + deltaDays);
+  const today = fuelDayStart(null);
+  if (d > today) return null;          // never walk into the future
+  return d.getTime() === today.getTime() ? null : localDateStr(d);
+}
+
+function fuelDayLabel(dayStr) {
+  if (!dayStr) return 'TODAY';
+  const d = fuelDayStart(dayStr);
+  const yest = fuelDayStart(null); yest.setDate(yest.getDate() - 1);
+  if (d.getTime() === yest.getTime()) return 'YESTERDAY';
+  return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }).toUpperCase();
+}
+
+async function loadMealsForDay(dayStr) {
+  if (!ST.user) { ST.fuelDayMeals = []; return; }
+  const start = fuelDayStart(dayStr);
+  const end = new Date(start); end.setDate(end.getDate() + 1);
+  try {
+    const { data, error } = await SB.from('meal_logs')
+      .select('*').eq('user_id', ST.user.id)
+      .gte('logged_at', start.toISOString())
+      .lt('logged_at', end.toISOString())
+      .order('logged_at', { ascending: true });
+    if (error) throw error;
+    ST.fuelDayMeals = data || [];
+  } catch (e) {
+    ST.fuelDayMeals = [];
+  }
+}
+
+function fuelStepDay(delta) {
+  ST.fuelDay = fuelDayShift(ST.fuelDay, delta);
+  ST.fuelDayMeals = null; // force a re-read for the new day
+  renderPage();
+}
+
+function fuelBackToToday() { ST.fuelDay = null; ST.fuelDayMeals = null; renderPage(); }
+
 async function deleteMealLog(id) {
   try { await SB.from('meal_logs').delete().eq('id', id); } catch(e) { console.warn('Deleting meal log failed:', e); showToast('⚠️ Could not delete. Try again.'); }
   ST.todaysMeals = (ST.todaysMeals || []).filter(m => m.id !== id);
+  // Also the day being viewed, or a meal removed from a past day stays on
+  // screen until the page is rebuilt from scratch.
+  if (ST.fuelDayMeals) ST.fuelDayMeals = ST.fuelDayMeals.filter(m => m.id !== id);
   renderPage();
 }
 
@@ -24233,6 +24298,13 @@ function renderToday(p) {
     if (ST.trackNutrition) {
     parts.push('<div class="section-label">FUEL</div>');
     parts.push('<div class="card mb12">');
+    // Chad, Dec 2 2026: "Clicking the fuel card on the Today page should open
+    // up my nutrition history." The version of this card shown to someone
+    // with no calorie targets has been tappable for a while; this one, the
+    // card almost everyone actually sees, never was. The tap area stops
+    // before the hydration row on purpose, because that row has its own
+    // buttons and a tap meant for water must not navigate away instead.
+    parts.push('<div onclick="switchTab(\'nutrition\')" style="cursor:pointer" role="button" aria-label="Open the fuel log">');
     parts.push('<div class="fb" style="align-items:baseline;margin-bottom:10px"><span style="font-family:var(--mono);font-size:1.375rem">'+Math.round(n.consumed.calories).toLocaleString()+'</span><span style="font-family:var(--mono);font-size:0.625rem;color:var(--muted)">OF '+n.goals.calories.toLocaleString()+' CAL</span></div>');
     [['PROTEIN',n.consumed.protein,n.goals.protein,'var(--gold)'],['CARBS',n.consumed.carbs,n.goals.carbs,'var(--blue)'],['FAT',n.consumed.fat,n.goals.fat,'var(--teal)']].forEach(([lbl,have,goal,col]) => {
       const pct = goal > 0 ? Math.min(100,(have/goal)*100) : 0;
@@ -24243,6 +24315,7 @@ function renderToday(p) {
     // Hydration sits inside the Fuel card when both are tracked, but it is
     // gated separately — someone who wants water tracking without calorie
     // tracking must not lose it just because it happens to render here.
+    parts.push('</div>'); // close the tap area before the water controls
     if (ST.trackHydration) parts.push(hydrationRowHTML(ctx));
     parts.push('</div>');
     } // end nutrition tracking block
@@ -24441,12 +24514,32 @@ function renderNutritionGoalsSetup(p) {
 }
 
 async function renderNutrition(p) {
-  await loadTodaysMeals();
+  const viewingToday = !ST.fuelDay;
+  if (viewingToday) {
+    await loadTodaysMeals();
+  } else if (!ST.fuelDayMeals) {
+    await loadMealsForDay(ST.fuelDay);
+  }
   const parts = [moreBackLink()];
-  parts.push('<div class="section-label" style="margin-top:0">FUEL LOG · TODAY</div>');
+
+  // Day stepper. The forward arrow is dimmed and inert on today rather than
+  // removed, so the two arrows do not jump sideways as you walk back.
+  const atToday = viewingToday;
+  const arrow = (dir, label, disabled) =>
+    '<button class="btn-ghost" style="font-family:var(--mono);font-size:1rem;padding:2px 10px;' +
+    (disabled ? 'opacity:0.25;' : '') + '" ' + (disabled ? 'disabled' : 'onclick="fuelStepDay(' + dir + ')"') +
+    ' aria-label="' + label + '">' + (dir < 0 ? '\u2039' : '\u203a') + '</button>';
+  parts.push('<div class="fb" style="margin-top:0;margin-bottom:10px">' +
+    arrow(-1, 'Previous day', false) +
+    '<span class="section-label" style="margin:0">FUEL LOG \u00b7 ' + fuelDayLabel(ST.fuelDay) + '</span>' +
+    arrow(1, 'Next day', atToday) +
+    '</div>');
+  if (!atToday) {
+    parts.push('<button class="btn-ghost mb12" style="font-size:0.6875rem;padding:0" onclick="fuelBackToToday()">\u21a9 Back to today</button>');
+  }
 
   const g = ST.nutritionGoals;
-  const meals = ST.todaysMeals || [];
+  const meals = (viewingToday ? ST.todaysMeals : ST.fuelDayMeals) || [];
   const dayTotals = sumMealNutrients(meals.flatMap(m => m.meal_data.items));
 
   if (!g) {
@@ -24489,7 +24582,11 @@ async function renderNutrition(p) {
 
   // Moved up per direct feedback — this used to be the last thing on the
   // screen, after the full meal list, instead of the first action available.
-  parts.push('<button class="btn btn-gold mb12" onclick="openMealBuilder()">+ Log a Meal</button>');
+  // Logging always writes logged_at = now, so offering the button while a
+  // past day is on screen would quietly file the meal under today. Back-
+  // dating is a bigger feature than this one; until it exists a past day is
+  // a record to read, and the button is simply not there.
+  if (viewingToday) parts.push('<button class="btn btn-gold mb12" onclick="openMealBuilder()">+ Log a Meal</button>');
   // BUG FIX (Chad, Dec 2 2026: "because you added the meal prep above the
   // processing, I can't see what's going on if it even worked"). The builder
   // root -- where "Analyzing photo..." and the result card render -- used to
@@ -24498,7 +24595,7 @@ async function renderNutrition(p) {
   // done nothing. It belongs directly under the button that opens it. When no
   // meal is being logged this div renders empty, so the page is unchanged.
   parts.push('<div id="mealBuilderRoot"></div>');
-  if (g && g.mode !== 'none') parts.push(plannerEntryCardHtml('nutrition'));
+  if (viewingToday && g && g.mode !== 'none') parts.push(plannerEntryCardHtml('nutrition'));
   // ADDED (Sep 11, 2026): the free-tier AI photo-scan limit was previously
   // only ever mentioned reactively, in the paywall shown AFTER hitting it —
   // someone could scan 3 times, get blocked, and only then learn a limit
@@ -24508,7 +24605,8 @@ async function renderNutrition(p) {
   }
 
   if (!meals.length) {
-    parts.push('<div class="alert alert-info mb12"><div class="alert-icon">🍽️</div><div>Nothing logged yet today.</div></div>');
+    parts.push('<div class="alert alert-info mb12"><div class="alert-icon">🍽️</div><div>' +
+      (viewingToday ? 'Nothing logged yet today.' : 'Nothing logged on this day.') + '</div></div>');
   } else {
     // Manifest style: grouped by meal type, each item with its own line and
     // calories, a timestamp per meal, and a subtotal — replacing the flatter
@@ -25378,7 +25476,10 @@ function openMealBuilder() {
 // out of the builder never mutates the original until Save is actually
 // pressed.
 function editMealLog(id) {
-  const meal = (ST.todaysMeals || []).find(m => m.id === id);
+  // Look in the day on screen as well as today: the Edit button is on every
+  // meal row, and a meal from a past day is not in ST.todaysMeals.
+  const meal = (ST.todaysMeals || []).find(m => m.id === id)
+            || (ST.fuelDayMeals || []).find(m => m.id === id);
   if (!meal) return;
   ST.mealBuilder = {
     mealType: meal.meal_type,

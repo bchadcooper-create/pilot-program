@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.107.0 / 20261203_04
+ * Version/build: fcf-v5.108.0 / 20261203_05
  */
 
-const FCF_VERSION = 'fcf-v5.107.0';
-const FCF_BUILD   = '20261203_04';
+const FCF_VERSION = 'fcf-v5.108.0';
+const FCF_BUILD   = '20261203_05';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -26089,21 +26089,25 @@ const FCFCamera = (() => {
           <!-- Tab row. Chad, Dec 2 2026: barcode belongs here too, not only
                on the meal card further in -- a packaged item should be
                scannable straight from the viewfinder instead of taking a
-               photo of a label. Four buttons now, so the type is a step
-               smaller and the labels are single words where they can be. -->
+               photo of a label.
+               Dec 3 2026: Barcode and Library swapped ends. Barcode is the
+               one he reaches for most and he holds the phone right-handed,
+               so it sits under the thumb rather than across the screen from
+               it. Library is the rarest of the four, so it takes the far
+               corner. -->
           <div style="display:flex;gap:0;width:100%;padding:0 6px;">
-            <button onclick="FCFCamera._tabBarcode()" style="
+            <button onclick="FCFCamera._tabLibrary()" style="
               flex:1;background:none;border:none;color:rgba(255,255,255,0.65);
-              font-size:0.8125rem;padding:8px 2px;cursor:pointer;letter-spacing:.02em;white-space:nowrap;">Barcode</button>
+              font-size:0.8125rem;padding:8px 2px;cursor:pointer;letter-spacing:.02em;white-space:nowrap;">Library</button>
             <button onclick="FCFCamera._tabTextInput()" style="
               flex:1;background:none;border:none;color:rgba(255,255,255,0.65);
               font-size:0.8125rem;padding:8px 2px;cursor:pointer;letter-spacing:.02em;white-space:nowrap;">Text input</button>
             <button onclick="FCFCamera._tabRecentMeals()" style="
               flex:1;background:none;border:none;color:rgba(255,255,255,0.65);
               font-size:0.8125rem;padding:8px 2px;cursor:pointer;letter-spacing:.02em;white-space:nowrap;">Recent</button>
-            <button onclick="FCFCamera._tabLibrary()" style="
+            <button onclick="FCFCamera._tabBarcode()" style="
               flex:1;background:none;border:none;color:rgba(255,255,255,0.65);
-              font-size:0.8125rem;padding:8px 2px;cursor:pointer;letter-spacing:.02em;white-space:nowrap;">Library</button>
+              font-size:0.8125rem;padding:8px 2px;cursor:pointer;letter-spacing:.02em;white-space:nowrap;">Barcode</button>
           </div>
         </div>
       </div>

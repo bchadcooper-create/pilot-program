@@ -105,6 +105,20 @@ const tabRow = cam.slice(cam.indexOf('<!-- Tab row'), cam.indexOf('<!-- Tab row'
 t('the tab row holds four buttons', (tabRow.match(/<button/g) || []).length === 4);
 t('the tab labels are kept on one line', (tabRow.match(/white-space:nowrap/g) || []).length === 4);
 
+// Dec 3 2026: order matters, not just presence. Chad holds the phone
+// right-handed and reaches for Barcode most, so it sits at the right end
+// under the thumb; Library, the rarest, takes the far corner.
+const order = (tabRow.match(/>(Library|Text input|Recent|Barcode)</g) || []).map(x => x.slice(1, -1));
+t('the four tabs are in the expected order',
+  JSON.stringify(order) === JSON.stringify(['Library', 'Text input', 'Recent', 'Barcode']));
+t('Barcode is the right-hand tab', order[order.length - 1] === 'Barcode');
+t('Library is the left-hand tab', order[0] === 'Library');
+// Each label must still be wired to its own handler after the swap.
+const pairs = (tabRow.match(/FCFCamera\.(_tab\w+)\(\)[\s\S]*?>([^<]+)</g) || []).length;
+t('every button still has a handler', (tabRow.match(/FCFCamera\._tab/g) || []).length === 4);
+t('Barcode is wired to the barcode handler', /_tabBarcode\(\)[\s\S]{0,260}>Barcode</.test(tabRow));
+t('Library is wired to the library handler', /_tabLibrary\(\)[\s\S]{0,260}>Library</.test(tabRow));
+
 // ── 4. Version bookkeeping ───────────────────────────────────────────────
 const header = (src.match(/Version\/build: (fcf-v[\d.]+) \/ (\d+_\d+)/) || []);
 const vConst = (src.match(/const FCF_VERSION = '([^']+)'/) || [])[1];

@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.108.0 / 20261203_05
+ * Version/build: fcf-v5.109.0 / 20261203_06
  */
 
-const FCF_VERSION = 'fcf-v5.108.0';
-const FCF_BUILD   = '20261203_05';
+const FCF_VERSION = 'fcf-v5.109.0';
+const FCF_BUILD   = '20261203_06';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -18330,7 +18330,16 @@ function discardWorkout() {
 // shows it at most three times a year; the app only chooses when to ask:
 // after a saved workout (never during one), once the member has logged at
 // least 5 workouts, and not more than once every 4 months.
-const RATING_MIN_WORKOUTS = 5;
+// Chad, Dec 3 2026: "maybe after 1 or 2 workouts ... they're going to know
+// that it works after the first workout." Lowered from 5 to 2. Two rather
+// than one on purpose: a member who logs a second workout has come back,
+// and coming back is the signal worth asking on. One workout only proves
+// they tried it.
+//
+// This asks more often; it does not make the popup appear more often. iOS
+// decides whether to show it at all and caps it at three times a year per
+// app, so the gap below stays where it is.
+const RATING_MIN_WORKOUTS = 2;
 const RATING_GAP_MS = 120 * 24 * 60 * 60 * 1000;
 function shouldAskForRating(workoutCount, lastAskedMs, nowMs) {
   if (!(workoutCount >= RATING_MIN_WORKOUTS)) return false;

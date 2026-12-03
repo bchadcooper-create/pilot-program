@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.104.0 / 20261203_01
+ * Version/build: fcf-v5.105.0 / 20261203_02
  */
 
-const FCF_VERSION = 'fcf-v5.104.0';
-const FCF_BUILD   = '20261203_01';
+const FCF_VERSION = 'fcf-v5.105.0';
+const FCF_BUILD   = '20261203_02';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -9115,6 +9115,64 @@ function requestRecentHealthWorkout(exId) {
 }
 // What a reply does to one run/walk entry. Pure: returns the fields to
 // change and the message to show, and touches nothing.
+// DISTANCE FROM THE ROUTE (Chad, Dec 3 2026). Until now the distance field
+// was filled only by Apple Health. That leaves it empty whenever Health has
+// nothing to give: it classifies driving as driving and logs no walking
+// distance, and on a real walk it can take minutes to write the sample. But
+// the app has just recorded the route itself, so it can measure the distance
+// without asking anyone.
+//
+// Note this sums each consecutive pair of points along the path. Start-to-
+// finish displacement would be wrong: a loop around the block ends where it
+// began and would measure nothing.
+function haversineMiles(a, b) {
+  const R = 3958.7613; // mean radius of the Earth, miles
+  const toRad = d => d * Math.PI / 180;
+  const la1 = toRad(a[0]), la2 = toRad(b[0]);
+  const dLat = la2 - la1, dLon = toRad(b[1] - a[1]);
+  const h = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+          + Math.cos(la1) * Math.cos(la2) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+// Points closer than 5 metres apart are already filtered out by the recorder.
+// A gap larger than ROUTE_MAX_STEP_MI cannot happen on foot between two
+// consecutive fixes, so it is a GPS jump or a spell with no signal; counting
+// it would invent distance along a straight line the member never walked.
+const ROUTE_MAX_STEP_MI = 0.5;
+function routeDistanceMiles(pts) {
+  if (!Array.isArray(pts) || pts.length < 2) return 0;
+  let total = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i];
+    if (!Array.isArray(a) || !Array.isArray(b)) continue;
+    const ok = [a[0], a[1], b[0], b[1]].every(v => typeof v === 'number' && isFinite(v));
+    if (!ok) continue;
+    if (Math.abs(a[0]) > 90 || Math.abs(b[0]) > 90 || Math.abs(a[1]) > 180 || Math.abs(b[1]) > 180) continue;
+    const step = haversineMiles(a, b);
+    if (step > 0 && step <= ROUTE_MAX_STEP_MI) total += step;
+  }
+  return Math.round(total * 100) / 100;
+}
+
+// Fills the distance field from a route the app recorded itself. Never
+// overwrites a figure the member typed, nor one Apple Health measured:
+// Health fuses GPS with step data and is the better number for a walk when
+// it eventually arrives. Only a previous route-derived figure is replaced.
+function fillDistanceFromRoute(exId, pts) {
+  const miles = routeDistanceMiles(pts);
+  if (!(miles > 0)) return false;
+  ensureSetEntry(exId, 0);
+  const set = ST.sets[exId][0];
+  const has = set.miles !== undefined && set.miles !== null && set.miles !== '';
+  if (has && set.milesFrom !== 'route') return false;
+  set.miles = String(miles);
+  set.milesFrom = 'route';
+  persistWorkoutState();
+  updateExDoneIndicator(exId);
+  return true;
+}
+
 function healthDistanceUpdate(set, p) {
   const cur = set || {}, payload = p || {};
   const miles = Math.round((parseFloat(payload.miles) || 0) * 100) / 100;
@@ -9124,15 +9182,18 @@ function healthDistanceUpdate(set, p) {
     return { changed: false, set: {}, message: explicit ? 'No run or walk with a distance in Apple Health in the last 24 hours.' : '' };
   }
   if (explicit) {
-    const out = { miles: String(miles) };
+    const out = { miles: String(miles), milesFrom: 'health' };
     const secs = Math.round(parseFloat(payload.seconds) || 0);
     if (secs > 0) out.seconds = String(secs);
     return { changed: true, set: out, message: 'Filled from Apple Health: ' + (payload.activityType || 'Workout') + ', ' + distStr(miles)
       + (secs > 0 ? ' in ' + Math.round(secs / 60) + ' min' : '') + (payload.source ? ' (' + payload.source + ')' : '') + '.' };
   }
-  const typed = cur.miles !== undefined && cur.miles !== null && cur.miles !== '';
+  // A figure the app worked out from its own route is provisional: Health
+  // fuses GPS with step data and is the better number once it arrives. What
+  // the member typed is never touched.
+  const typed = cur.miles !== undefined && cur.miles !== null && cur.miles !== '' && cur.milesFrom !== 'route';
   if (typed) return { changed: false, set: {}, message: 'Apple Health measured ' + distStr(miles) + '. Your entry was kept.' };
-  return { changed: true, set: { miles: String(miles) }, message: 'Distance from Apple Health: ' + distStr(miles) + '.' };
+  return { changed: true, set: { miles: String(miles), milesFrom: 'health' }, message: 'Distance from Apple Health: ' + distStr(miles) + '.' };
 }
 window.addEventListener('fcf:healthDistance', (e) => {
   const p = e.detail || {};
@@ -9372,6 +9433,8 @@ window.addEventListener('fcf:healthRoute', (e) => {
   const d = healthRouteUpdate(routeDraft(p.exId), p);
   if (!d) return;
   routeDraftSet(p.exId, d);
+  // The route is in hand, so measure it rather than waiting on Health.
+  if (d.src === 'FCF') fillDistanceFromRoute(p.exId, d.pts);
   if (ST.tab === 'flight') renderFlight(document.getElementById('mainPage'));
 });
 // The block under a run or walk in the workout: the map and its switch.

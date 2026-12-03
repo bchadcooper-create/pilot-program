@@ -64,8 +64,14 @@ t('there is a function that re-hides it', cam.includes('function _markVideoWarmi
 const liveBody = cam.slice(cam.indexOf('function _markVideoLive'), cam.indexOf('function _markVideoWarming'));
 t('the reveal function was located', liveBody.length > 50);
 t('reveal is gated on a real frame', /videoWidth/.test(liveBody) && /return/.test(liveBody));
-t('reveal sets the video opaque', /opacity = '1'/.test(liveBody));
-t('reveal hides the warm-up panel', /fcfCamWarmup/.test(liveBody));
+// Dec 3 2026: the actual showing moved into _revealVideo when the reveal
+// gained a layout check, so these follow it there rather than asserting on
+// where the code happens to sit.
+const revealBody = cam.slice(cam.indexOf('function _revealVideo'), cam.indexOf('function _markVideoLive'));
+t('the show function was located', revealBody.length > 50);
+t('reveal sets the video opaque', /opacity = '1'/.test(revealBody));
+t('reveal hides the warm-up panel', /fcfCamWarmup/.test(revealBody));
+t('reveal arms the shutter', /fcfCamShutter/.test(revealBody));
 t('reveal is wired to stream events', /addEventListener\(ev, _markVideoLive\)/.test(cam));
 t('those listeners are removed when the stream stops', /removeEventListener\(ev, _markVideoLive\)/.test(cam));
 t('loadedmetadata is one of the events', cam.includes("'loadedmetadata'"));

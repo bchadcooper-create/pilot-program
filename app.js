@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.105.0 / 20261203_02
+ * Version/build: fcf-v5.106.0 / 20261203_03
  */
 
-const FCF_VERSION = 'fcf-v5.105.0';
-const FCF_BUILD   = '20261203_02';
+const FCF_VERSION = 'fcf-v5.106.0';
+const FCF_BUILD   = '20261203_03';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -25992,6 +25992,7 @@ const FCFCamera = (() => {
   let _facingMode = 'environment'; // start rear camera
   let _onCapture = null; // callback(dataUrl, mimeType)
   let _live      = false; // true once the stream is actually painting frames
+  let _fillWaits = 0;     // animation frames spent waiting for a full-bleed layout
 
   // ── Public: open the camera overlay ────────────────────────────────────────
   function open(onCapture) {
@@ -26119,9 +26120,28 @@ const FCFCamera = (() => {
   // panel with a spinner holds the space, so nothing moves or resizes on
   // screen. The shutter stays dimmed and inert over the same window, which
   // also closes a real hole: tapping it early captured a blank frame.
-  function _markVideoLive() {
-    if (_live || !_videoEl) return;
-    if (!_videoEl.videoWidth || !_videoEl.videoHeight) return; // no frame yet
+  // BUG FIX, second attempt (Chad, Dec 3 2026: "the camera still does a snap
+  // to frame"). The first attempt held the video hidden until videoWidth was
+  // non-zero, on the assumption that a frame existing meant the element was
+  // ready to show. Frame-by-frame of his recording says otherwise: for about
+  // a third of a second after the first frame arrives, WebKit still lays the
+  // element out at the video's own size, a narrow portrait box floating in
+  // the middle of a black screen, before it resolves to the full-bleed box
+  // the CSS asks for. Revealing on videoWidth revealed straight into that
+  // window, so the snap survived the fix and only the black flash went away.
+  //
+  // The test now is the one the eye actually makes: is the element as wide
+  // as the screen yet? The overlay is position:fixed inset 0, so the
+  // viewport width is what full-bleed means here, and it is known
+  // immediately, unlike the viewfinder's own height which is still settling
+  // while the bottom sheet lays out.
+  function _videoFillsFrame() {
+    if (!_videoEl) return false;
+    const w = _videoEl.getBoundingClientRect().width;
+    return w > 0 && w >= (window.innerWidth || 0) * 0.95;
+  }
+
+  function _revealVideo() {
     _live = true;
     _videoEl.style.opacity = '1';
     const warm = document.getElementById('fcfCamWarmup');
@@ -26130,8 +26150,22 @@ const FCFCamera = (() => {
     if (shutter) shutter.style.opacity = '1';
   }
 
+  function _markVideoLive() {
+    if (_live || !_videoEl) return;
+    if (!_videoEl.videoWidth || !_videoEl.videoHeight) return; // no frame yet
+    if (_videoFillsFrame()) { _fillWaits = 0; _revealVideo(); return; }
+    // Laid out at its intrinsic size still. Wait a frame and look again,
+    // but never wait forever: a viewfinder stuck on "Starting camera" is a
+    // worse bug than the snap this is avoiding, so after about a second it
+    // is shown regardless.
+    if (_fillWaits++ < 60) { requestAnimationFrame(_markVideoLive); return; }
+    _fillWaits = 0;
+    _revealVideo();
+  }
+
   function _markVideoWarming() {
     _live = false;
+    _fillWaits = 0;
     if (_videoEl) _videoEl.style.opacity = '0';
     const warm = document.getElementById('fcfCamWarmup');
     if (warm) warm.style.display = 'flex';

@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.103.0 / 20261202_23
+ * Version/build: fcf-v5.104.0 / 20261203_01
  */
 
-const FCF_VERSION = 'fcf-v5.103.0';
-const FCF_BUILD   = '20261202_23';
+const FCF_VERSION = 'fcf-v5.104.0';
+const FCF_BUILD   = '20261203_01';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -17616,7 +17616,22 @@ function stopStopwatch(exId, side) {
   persistWorkoutState();
   showToast('⏱ Recorded '+total+' seconds'+(multi?' for set '+(idx+1):'')+(side?' ('+side+' side)':'')+'.');
   // A run or walk timed here: ask Apple Health how far that was.
-  if (found && found.exItem.inputType === 'timed_distance' && startedTs) { requestHealthDistance(exId, startedTs, Date.now()); routeRecorderSend('stop', exId); requestHealthRoute(exId, startedTs, Date.now()); }
+  // BUG FIX (Chad, Dec 3 2026: "even after I removed the workout and
+  // discarded it, it was still recording"). The stop below used to sit
+  // inside this condition, so if the exercise had been removed from the
+  // workout while its stopwatch was running, findWorkoutEx returned null,
+  // no stop was ever sent, and RouteRecorder kept the GPS running with
+  // nothing on screen to show for it. It only ended when the app was
+  // killed or another run or walk stopwatch started. Stopping a stopwatch
+  // now always ends any recording: with the exercise, so the route can be
+  // attached to it, or discarded when the exercise is gone.
+  if (found && found.exItem.inputType === 'timed_distance' && startedTs) {
+    requestHealthDistance(exId, startedTs, Date.now());
+    routeRecorderSend('stop', exId);
+    requestHealthRoute(exId, startedTs, Date.now());
+  } else {
+    routeRecorderSend('stop', '', true);
+  }
   renderFlight(document.getElementById('mainPage'));
 }
 
@@ -17885,7 +17900,22 @@ function confirmRemoveExercise(exId, exName, isCustom) {
     '</div></div>';
 }
 
+// Taking an exercise out of the workout while its stopwatch is running has
+// to end the recording too. Waiting for the stopwatch to be stopped is not
+// enough: the member has no reason to go back and stop a timer on a card
+// that is no longer there, so the GPS would simply stay on.
+function endRecordingForRemovedExercise(exId) {
+  if (ST.stopwatch && ST.stopwatch.active && ST.stopwatch.exId === exId) {
+    if (ST.stopwatch.interval) clearInterval(ST.stopwatch.interval);
+    cancelTimerAlert('stopwatch');
+    ST.stopwatch = { active: false, seconds: 0, exId: null, side: null, interval: null, startTs: null, targetSec: null, chimed: false };
+    persistTimerState();
+  }
+  try { routeRecorderSend('stop', '', true); } catch (e) { /* no recorder */ }
+}
+
 function removeCatalogExercise(exId) {
+  endRecordingForRemovedExercise(exId);
   if (ST.workout) {
     ['taxi','takeoff','enroute','landing'].forEach(k => {
       ST.workout[k] = ST.workout[k].filter(e => e.id !== exId);
@@ -17899,6 +17929,7 @@ function removeCatalogExercise(exId) {
 }
 
 async function deleteCustomExercise(exId) {
+  endRecordingForRemovedExercise(exId); // same leak as removeCatalogExercise
   if (ST.workout) {
     ['taxi','takeoff','enroute','landing'].forEach(k => {
       ST.workout[k] = ST.workout[k].filter(e => e.id !== exId);

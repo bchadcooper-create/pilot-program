@@ -1,129 +1,139 @@
-// Dec 3 2026. Chad, after v5.100.0 supposedly fixed this: "the camera still
-// does a snap to frame, or the overlay or something's not right."
+// Dec 3 2026, third attempt. Chad: "still not perfect."
 //
-// He was right. The first fix held the video hidden until videoWidth was
-// non-zero, assuming a frame existing meant the element was ready to show.
-// Frame-by-frame of his recording at 15fps says otherwise:
+// Attempt 1 revealed as soon as videoWidth went non-zero, which is the very
+// start of the bad window. Attempt 2 waited for the element's box to fill
+// the viewport, but frame-by-frame of the retest shows the reveal still
+// firing mid-glitch: the shutter brightens one frame AFTER the narrow video
+// appears, and both happen in the same function. The box was already full
+// width; the picture painted inside it was not.
 //
-//   frames 1-7   black, "Starting camera" spinner   (the first fix working)
-//   frames 8-12  video visible but laid out NARROW and centred  <-- the snap
-//   frames 13+   full-bleed
-//
-// For about a third of a second after the first frame lands, WebKit still
-// lays the element out at the video's own size. Revealing on videoWidth
-// revealed straight into that window. The gate is now the rendered width
-// against the viewport, which is what "full-bleed" means for an overlay
-// pinned with position:fixed inset 0.
+// Two wrong guesses about which signal means "ready" was enough. The cover
+// now simply stays up for a fixed settle period after the first frame, so
+// the window is closed by construction rather than by predicting WebKit.
+// These tests pin that behaviour and the crossfade that replaced the hard
+// display:none swap.
 
 let pass = 0, fail = 0;
 const t = (label, cond) => { if (cond) { pass++; } else { fail++; console.log('FAIL: ' + label); } };
 
-function harness({ innerWidth = 390, frames = [] } = {}) {
-  // frames: per animation frame, the width the element reports.
-  let tick = 0, live = false, fillWaits = 0, revealedAt = null, rafCalls = 0;
-  const videoEl = { videoWidth: 0, videoHeight: 0, style: { opacity: '0' },
-                    getBoundingClientRect: () => ({ width: frames[Math.min(tick, frames.length - 1)] || 0 }) };
-  const warm = { style: { display: 'flex' } }, shutter = { style: { opacity: '0.4' } };
+const SETTLE = 420;
 
-  const fills = () => {
-    const w = videoEl.getBoundingClientRect().width;
-    return w > 0 && w >= innerWidth * 0.95;
+function harness() {
+  let now = 0, live = false, revealPending = false, revealedAt = null;
+  const timers = [];
+  const videoEl = { videoWidth: 0, videoHeight: 0, style: { opacity: '0' } };
+  const warm = { style: { display: 'flex', opacity: '1' } };
+  const shutter = { style: { opacity: '0.4' } };
+  const setTimeoutShim = (fn, ms) => timers.push({ at: now + ms, fn });
+  const advance = ms => {
+    const target = now + ms;
+    for (;;) {
+      const next = timers.filter(x => !x.done && x.at <= target).sort((a,b)=>a.at-b.at)[0];
+      if (!next) break;
+      now = next.at; next.done = true; next.fn();
+    }
+    now = target;
   };
   const reveal = () => {
-    live = true; videoEl.style.opacity = '1';
-    warm.style.display = 'none'; shutter.style.opacity = '1';
-    revealedAt = tick;
+    live = true; videoEl.style.opacity = '1'; revealedAt = now;
+    warm.style.opacity = '0';
+    setTimeoutShim(() => { if (live) warm.style.display = 'none'; }, 260);
+    shutter.style.opacity = '1';
   };
   function markLive() {
-    if (live || !videoEl) return;
+    if (live || !videoEl || revealPending) return;
     if (!videoEl.videoWidth || !videoEl.videoHeight) return;
-    if (fills()) { fillWaits = 0; reveal(); return; }
-    if (fillWaits++ < 60) { rafCalls++; return 'waiting'; }
-    fillWaits = 0; reveal();
+    revealPending = true;
+    setTimeoutShim(() => {
+      revealPending = false;
+      if (!videoEl || live) return;
+      if (!videoEl.videoWidth) return;
+      reveal();
+    }, SETTLE);
   }
-  // Drive it like requestAnimationFrame would.
-  const run = (ticks = 90) => {
-    for (let i = 0; i < ticks && !live; i++) { markLive(); if (!live) tick++; }
-    return { live, revealedAt, rafCalls, opacity: videoEl.style.opacity,
-             warm: warm.style.display, shutter: shutter.style.opacity };
-  };
-  return { videoEl, markLive, run, state: () => ({ live, revealedAt, rafCalls }) };
+  function markWarming() {
+    live = false; revealPending = false; videoEl.style.opacity = '0';
+    warm.style.display = 'flex'; warm.style.opacity = '1';
+    shutter.style.opacity = '0.4';
+  }
+  return { videoEl, warm, shutter, markLive, markWarming, advance,
+           state: () => ({ live, revealedAt, now, revealPending }) };
 }
 
-// ── Nothing shows before a frame exists ──────────────────────────────────
+// ── Nothing before a frame ───────────────────────────────────────────────
 {
-  const h = harness({ frames: [390] });
+  const h = harness();
+  h.markLive(); h.advance(2000);
+  t('no reveal without a frame', h.state().live === false);
+  t('the spinner is still up', h.warm.style.display === 'flex');
+  t('the shutter is still dim', h.shutter.style.opacity === '0.4');
+}
+
+// ── The settle period covers the whole glitch ────────────────────────────
+{
+  const h = harness();
+  h.videoEl.videoWidth = 1080; h.videoEl.videoHeight = 1920;
   h.markLive();
-  t('no reveal without videoWidth', h.state().live === false);
-  t('and no animation frames burned waiting', h.state().rafCalls === 0);
+  // Chad's recording: the narrow phase ran about 330ms after the first frame.
+  h.advance(330);
+  t('still covered while the picture is narrow', h.state().live === false);
+  t('the video is still transparent', h.videoEl.style.opacity === '0');
+  t('the cover is still opaque', h.warm.style.opacity === '1');
+  h.advance(100);
+  t('revealed once the settle period is up', h.state().live === true);
+  t('at the settle time, not before', h.state().revealedAt === SETTLE);
+  t('the settle period outlasts the measured glitch', SETTLE > 330);
 }
 
-// ── The bug: a frame exists but the element is still narrow ──────────────
+// ── Crossfade, not a hard swap ───────────────────────────────────────────
 {
-  // Chad's recording: ~5 frames narrow (about 130px of a 390pt screen), then full.
-  const h = harness({ innerWidth: 390, frames: [130, 130, 130, 130, 130, 390, 390] });
+  const h = harness();
   h.videoEl.videoWidth = 1080; h.videoEl.videoHeight = 1920;
-  const r = h.run();
-  t('it is revealed eventually', r.live === true);
-  t('it is NOT revealed while narrow', r.revealedAt >= 5);
-  t('it waited across the narrow frames', r.rafCalls === 5);
-  t('the warm-up panel covers the narrow window', r.warm === 'none');
-  t('the shutter arms at the same moment', r.shutter === '1');
-  t('the video ends up opaque', r.opacity === '1');
+  h.markLive(); h.advance(SETTLE);
+  t('the video goes opaque first', h.videoEl.style.opacity === '1');
+  t('the cover fades rather than vanishing', h.warm.style.opacity === '0');
+  t('and is still in the layout mid-fade', h.warm.style.display === 'flex');
+  h.advance(300);
+  t('it is taken out of the layout after the fade', h.warm.style.display === 'none');
 }
 
-// ── Already full-bleed on the first frame: no delay at all ───────────────
+// ── Repeated events must not stack timers ────────────────────────────────
 {
-  const h = harness({ innerWidth: 390, frames: [390] });
+  const h = harness();
   h.videoEl.videoWidth = 1080; h.videoEl.videoHeight = 1920;
-  const r = h.run();
-  t('a correct first frame reveals immediately', r.revealedAt === 0);
-  t('with no waiting', r.rafCalls === 0);
-}
-
-// ── Slightly under full width still counts (rounding, safe areas) ────────
-{
-  const h = harness({ innerWidth: 390, frames: [385] });
-  h.videoEl.videoWidth = 1080; h.videoEl.videoHeight = 1920;
-  t('98% of the viewport counts as full-bleed', h.run().revealedAt === 0);
-}
-{
-  const h = harness({ innerWidth: 390, frames: [300, 390] });
-  h.videoEl.videoWidth = 1080; h.videoEl.videoHeight = 1920;
-  t('77% does not count', h.run().revealedAt === 1);
-}
-
-// ── It must never hang on "Starting camera" forever ──────────────────────
-{
-  const h = harness({ innerWidth: 390, frames: [130] }); // never widens
-  h.videoEl.videoWidth = 1080; h.videoEl.videoHeight = 1920;
-  const r = h.run(200);
-  t('a never-widening element is still revealed', r.live === true);
-  t('after the capped wait, not sooner', r.revealedAt === 60);
-  t('and the spinner is cleared', r.warm === 'none');
-  t('and the shutter is armed', r.shutter === '1');
-}
-
-// ── A zero-width element (detached, hidden tab) does not count as full ───
-{
-  const h = harness({ innerWidth: 390, frames: [0, 0, 390] });
-  h.videoEl.videoWidth = 1080; h.videoEl.videoHeight = 1920;
-  t('zero width is not full-bleed', h.run().revealedAt === 2);
-}
-{
-  const h = harness({ innerWidth: 0, frames: [0] });
-  h.videoEl.videoWidth = 1080; h.videoEl.videoHeight = 1920;
-  t('a zero viewport does not reveal a zero-width video', h.run(5).live === false || h.state().revealedAt === null);
-}
-
-// ── Revealing twice must not happen ──────────────────────────────────────
-{
-  const h = harness({ innerWidth: 390, frames: [390] });
-  h.videoEl.videoWidth = 1080; h.videoEl.videoHeight = 1920;
-  h.run();
+  for (let i = 0; i < 20; i++) h.markLive();   // every stream event firing
+  h.advance(SETTLE);
+  t('many events still reveal exactly once', h.state().revealedAt === SETTLE);
   const before = h.state().revealedAt;
-  h.markLive(); h.markLive();
-  t('a second call is a no-op', h.state().revealedAt === before);
+  h.advance(1000); h.markLive();
+  t('and a later event changes nothing', h.state().revealedAt === before);
+}
+
+// ── A stream that drops during the settle must not reveal ────────────────
+{
+  const h = harness();
+  h.videoEl.videoWidth = 1080; h.videoEl.videoHeight = 1920;
+  h.markLive();
+  h.advance(200);
+  h.videoEl.videoWidth = 0;            // stream died mid-wait
+  h.advance(400);
+  t('a dropped stream is not revealed', h.state().live === false);
+  t('the cover stays up', h.warm.style.display === 'flex');
+}
+
+// ── Flipping the camera re-arms everything ───────────────────────────────
+{
+  const h = harness();
+  h.videoEl.videoWidth = 1080; h.videoEl.videoHeight = 1920;
+  h.markLive(); h.advance(SETTLE + 400);
+  t('revealed after the first stream', h.state().live === true);
+  h.markWarming();
+  t('flipping hides the video again', h.videoEl.style.opacity === '0');
+  t('and brings the cover back fully opaque', h.warm.style.opacity === '1' && h.warm.style.display === 'flex');
+  t('and disarms the shutter', h.shutter.style.opacity === '0.4');
+  t('and clears any pending reveal', h.state().revealPending === false);
+  h.markLive(); h.advance(SETTLE);
+  t('the new stream reveals on its own settle', h.state().live === true);
 }
 
 // ── The shipped source ───────────────────────────────────────────────────
@@ -133,18 +143,26 @@ function harness({ innerWidth = 390, frames = [] } = {}) {
   const { dirname, join } = await import('node:path');
   const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'app.js'), 'utf8');
 
-  t('the width test exists', src.includes('function _videoFillsFrame'));
-  const fills = src.slice(src.indexOf('function _videoFillsFrame'), src.indexOf('function _revealVideo'));
-  t('it measures the rendered box', /getBoundingClientRect\(\)\.width/.test(fills));
-  t('it compares against the viewport', /window\.innerWidth/.test(fills));
-  t('it rejects a zero-width element', /w > 0/.test(fills));
-
-  const live = src.slice(src.indexOf('function _markVideoLive'), src.indexOf('function _markVideoWarming'));
+  const live = src.slice(src.indexOf('const REVEAL_SETTLE_MS'), src.indexOf('function _markVideoWarming'));
+  t('the settle constant exists', /REVEAL_SETTLE_MS = \d+/.test(src));
+  const ms = +(src.match(/REVEAL_SETTLE_MS = (\d+)/)||[])[1];
+  t('the settle period outlasts the 330ms glitch measured on device', ms > 330);
+  t('but is not so long the camera feels broken', ms < 900);
   t('a frame is still required first', /videoWidth/.test(live));
-  t('the layout check gates the reveal', /_videoFillsFrame\(\)/.test(live));
-  t('it retries on an animation frame', /requestAnimationFrame\(_markVideoLive\)/.test(live));
-  t('the retry is capped', /_fillWaits\+\+ < 60/.test(live));
-  t('it reveals anyway once capped', /_fillWaits = 0;\s*_revealVideo\(\);/.test(live));
+  t('the reveal is deferred, not immediate', /setTimeout\(/.test(live));
+  t('it waits the settle period', /REVEAL_SETTLE_MS\)/.test(live));
+  // Both halves are needed: the guard alone still mentions the flag, so a
+  // missing assignment would slip past a test that only greps for the name.
+  t('a second call is refused while one is pending', /\|\| _revealPending\) return/.test(live));
+  t('and the flag is actually set before the wait', /_revealPending = true;/.test(live));
+  t('and cleared when the timer runs', /_revealPending = false;/.test(live));
+  t('a stream that drops mid-wait is not revealed', /if \(!_videoEl\.videoWidth\) return/.test(live));
+
+  const rev = src.slice(src.indexOf('function _revealVideo'), src.indexOf('const REVEAL_SETTLE_MS'));
+  t('the video is made opaque', /opacity = '1'/.test(rev));
+  t('the cover fades rather than vanishing', /warm\.style\.opacity = '0'/.test(rev));
+  t('and is removed only after the fade', /display = 'none'/.test(rev) && /setTimeout/.test(rev));
+  t('the shutter is armed', /fcfCamShutter/.test(rev));
 
   const warming = src.slice(src.indexOf('function _markVideoWarming'), src.indexOf('function _markVideoWarming') + 400);
   t('re-warming resets the wait counter', /_fillWaits = 0/.test(warming));

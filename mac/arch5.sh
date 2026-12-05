@@ -3,9 +3,17 @@
 # the first argument:
 #   curl -s --location --output e.sh flightcrew.fit/mac/arch5.sh; sh e.sh 13
 # Dec 2 2026. Build 13: verifies each build 13 addition arrived first.
+# Dec 5 2026: reads the archived app's own Info.plist before you upload and
+# blocks on a missing privacy string. Build 15 shipped an unexplained
+# location background mode and Apple rejected it under Guideline 2.5.4.
 set -u
-N="${1:-13}"
-V="${2:-1.3}"
+N="${1:-}"
+V="${2:-}"
+if [ -z "$N" ] || [ -z "$V" ]; then
+  echo "usage: sh e.sh <build> <version>    e.g.  sh e.sh 16 1.6"
+  echo "refusing to guess: the old default was 13 / 1.3 and 1.5 (15) has shipped."
+  exit 1
+fi
 P="$HOME/Desktop/flightcrewfitness"
 S="$HOME/Desktop/pilot-program/ios-scaffold"
 PBX="$P/FlightCrewFitness.xcodeproj/project.pbxproj"
@@ -68,9 +76,55 @@ grep 'error: ' "$XCB" | sed 's#.*/FlightCrewFitness/##; s#.*/flightcrewfitness/#
 APPB="$ARCH/Products/Applications/FlightCrewFitness.app"
 if [ -d "$APPB" ]; then
   echo "ARCHIVE OK: $ARCH"
-  echo "  version $($PB -c 'Print :CFBundleShortVersionString' "$APPB/Info.plist") build $($PB -c 'Print :CFBundleVersion' "$APPB/Info.plist")"
+  IP="$APPB/Info.plist"
+  echo "  version $($PB -c 'Print :CFBundleShortVersionString' "$IP") build $($PB -c 'Print :CFBundleVersion' "$IP")"
   echo "  extensions: $(ls "$APPB/PlugIns" 2>/dev/null | tr '\n' ' ')"
-  echo "  open this next: open ~/desktop/fcf-build-$N.xcarchive"
+  echo ""
+  echo "=== what Apple will actually review (read from inside the archive) ==="
+  # The pbxproj INFOPLIST_KEY_* settings override Info.plist, so the copy in
+  # the repo proves nothing. Only the built app's plist is the truth.
+  GATE=0
+  BGM=$($PB -c 'Print :UIBackgroundModes' "$IP" 2>/dev/null | tr -d ' ' | tr '\n' ',' | sed 's/Array{,//; s/,}.*//')
+  echo "  UIBackgroundModes ...... ${BGM:-(none)}"
+  for K in NSLocationWhenInUseUsageDescription NSHealthShareUsageDescription \
+           NSHealthUpdateUsageDescription NSCameraUsageDescription \
+           NSMicrophoneUsageDescription NSPhotoLibraryAddUsageDescription \
+           NSPhotoLibraryUsageDescription NSCalendarsFullAccessUsageDescription; do
+    VAL=$($PB -c "Print :$K" "$IP" 2>/dev/null)
+    if [ -z "$VAL" ]; then
+      echo "  *** MISSING  $K"
+      GATE=1
+    else
+      printf '  ok  %-42s %s\n' "$K" "$(echo "$VAL" | cut -c1-58)"
+    fi
+  done
+  case ",$BGM," in
+    *,location,*)
+      echo ""
+      echo "  !!! UIBackgroundModes contains 'location'."
+      echo "      Apple rejected build 15 over this on Dec 2 2026, Guideline 2.5.4."
+      echo "      Before uploading, the App Review notes must name the feature that"
+      echo "      needs it (Outdoor Run and Walking draw a route with the screen off)"
+      echo "      and state that the app asks for When In Use, not Always."
+      ;;
+    *)
+      echo ""
+      echo "  NOTE: no 'location' background mode. Route recording will stop as soon"
+      echo "        as the screen locks. Fine if that was deliberate; a silent"
+      echo "        regression if it was not."
+      ;;
+  esac
+  if [ "$GATE" = 1 ]; then
+    echo ""
+    echo "  ######################################################################"
+    echo "  DO NOT UPLOAD. A privacy string is missing from the built app."
+    echo "  Apple rejects on this. Check the INFOPLIST_KEY_ lines in project.pbxproj"
+    echo "  first: they override Info.plist and are the usual cause."
+    echo "  ######################################################################"
+  else
+    echo ""
+    echo "  all privacy strings present. open this next: open ~/desktop/fcf-build-$N.xcarchive"
+  fi
 else
   echo "ARCHIVE FAILED, last 15 lines:"
   tail -15 "$XCB" | sed 's/^/   /'

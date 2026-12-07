@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.109.0 / 20261203_06
+ * Version/build: fcf-v5.110.0 / 20261206_01
  */
 
-const FCF_VERSION = 'fcf-v5.109.0';
-const FCF_BUILD   = '20261203_06';
+const FCF_VERSION = 'fcf-v5.110.0';
+const FCF_BUILD   = '20261206_01';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -170,6 +170,121 @@ function renderUnitsControl() {
     row('Weight', 'weight', ['lb', 'Pounds (lb)'], ['kg', 'Kilograms (kg)']) +
     row('Water', 'water', ['L', 'Liters (L)'], ['oz', 'Ounces (fl oz)']) +
     row('Distance', 'distance', ['mi', 'Miles (mi)'], ['km', 'Kilometers (km)']) + '</div>';
+}
+
+// ─── CHANGE PASSWORD (Dec 6 2026) ────────────────────────────────────────────
+// Until now the only way to a new password was "Forgot password" and an
+// emailed link. A signed-in member can now change it in App Settings.
+//
+// The current password is checked first (signInWithPassword as the same
+// email) before updateUser runs. updateUser alone would accept a new password
+// from anyone holding an unlocked phone with the app open.
+//
+// Sign in with Apple members have no FCF password. Offering them a "change"
+// form would only fail, so they get one line saying how they sign in. A
+// member who has both an email identity and Apple gets the form.
+function passwordAccountKind(user) {
+  if (!user) return 'none';
+  const providers = new Set([
+    ...((user.app_metadata && user.app_metadata.providers) || []),
+    ...((user.identities || []).map(i => i && i.provider).filter(Boolean)),
+    ...(user.app_metadata && user.app_metadata.provider ? [user.app_metadata.provider] : []),
+  ]);
+  if (providers.has('email')) return 'email';
+  if (providers.size) return 'oauth';
+  // Nothing known (an old stored session): let the server decide.
+  return user.email ? 'email' : 'none';
+}
+// '' when the three fields are good to send, otherwise what to tell the member.
+function changePasswordProblem(current, next, confirm) {
+  if (!current) return 'Enter your current password.';
+  if (!next || next.length < 6) return 'New password must be at least 6 characters.';
+  if (next !== confirm) return 'The new passwords do not match.';
+  if (next === current) return 'The new password is the same as the current one.';
+  return '';
+}
+// stage 'verify' is the current-password check, 'update' is the change itself.
+function changePasswordErrorText(err, stage) {
+  const msg = String((err && (err.message || err.code)) || '');
+  const code = String((err && err.code) || '');
+  const status = err && err.status;
+  if (/offline|timeout|failed to fetch|network|load failed/i.test(msg) || err?.name === 'AuthRetryableFetchError')
+    return 'No connection. Your password was not changed. Try again when you are online.';
+  if (status === 429 || /rate limit|too many/i.test(msg) || code === 'over_request_rate_limit')
+    return 'Too many tries. Wait a few minutes, then try again.';
+  if (stage === 'verify') {
+    if (/invalid login|invalid_credentials|invalid credentials/i.test(msg + code))
+      return 'Current password is incorrect.';
+    return 'Could not check your current password. Your password was not changed.';
+  }
+  if (code === 'same_password' || /different from the old/i.test(msg))
+    return 'The new password is the same as the current one.';
+  if (code === 'weak_password' || /password should|weak/i.test(msg))
+    return 'That password is too weak. Use at least 6 characters; longer is better.';
+  if (code === 'reauthentication_needed' || /reauthenticat/i.test(msg))
+    return 'For security, sign out and use "Forgot password" on the sign-in screen to set a new one.';
+  return 'Could not change your password. It was not changed. Try again.';
+}
+function changePasswordCardHtml() {
+  const kind = passwordAccountKind(ST.user);
+  if (kind === 'none') return '';
+  const head = '<div style="font-size:0.875rem;font-weight:600;margin-bottom:4px">Password</div>';
+  if (kind === 'oauth') {
+    return '<div class="card mb12">' + head +
+      '<div style="font-size:0.75rem;color:var(--muted)">You sign in with Apple, so there is no Flight Crew Fitness password to change. Apple handles it.</div></div>';
+  }
+  if (!ST.pwOpen) {
+    return '<div class="card mb12">' + head +
+      '<div style="font-size:0.75rem;color:var(--muted);margin-bottom:10px">Change the password you use to sign in' + (ST.user.email ? ' as ' + sanitizeUserText(ST.user.email) : '') + '.</div>' +
+      '<button class="btn btn-outline" onclick="haptic(\'light\');ST.pwOpen=true;renderPage();setTimeout(()=>document.getElementById(\'pw_current\')?.focus(),60)">Change Password</button></div>';
+  }
+  const field = (id, label, ac, ph) => '<div class="field"><label for="' + id + '">' + label + '</label><input type="password" id="' + id + '" autocomplete="' + ac + '" placeholder="' + ph + '" onkeydown="if(event.key===\'Enter\')submitChangePassword()"></div>';
+  // The hidden username lets iOS Keychain and other password managers file
+  // the new password under the right account instead of asking which one.
+  return '<div class="card mb12">' + head +
+    '<form onsubmit="event.preventDefault();submitChangePassword()" autocomplete="on">' +
+    '<input type="text" name="username" autocomplete="username" value="' + sanitizeUserText(ST.user.email || '') + '" style="display:none" readonly>' +
+    field('pw_current', 'Current password', 'current-password', 'Your current password') +
+    field('pw_new', 'New password', 'new-password', 'At least 6 characters') +
+    field('pw_new2', 'Confirm new password', 'new-password', 'Type it again') +
+    '<div id="pw_msg" style="font-size:0.75rem;color:var(--red);min-height:1em;margin:2px 0 8px" role="alert" aria-live="polite"></div>' +
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">' +
+    '<button type="button" class="btn btn-outline" onclick="ST.pwOpen=false;renderPage()">Cancel</button>' +
+    '<button type="submit" class="btn btn-gold" id="pw_save">Save</button></div>' +
+    '<div style="font-size:0.6875rem;color:var(--muted);margin-top:10px">Forgot it? Sign out, then tap "Forgot password" on the sign-in screen.</div>' +
+    '</form></div>';
+}
+let _pwBusy = false;
+async function submitChangePassword() {
+  if (_pwBusy) return;
+  const val = id => document.getElementById(id)?.value || '';
+  const current = val('pw_current'), next = val('pw_new'), confirm = val('pw_new2');
+  const msgEl = document.getElementById('pw_msg'), btn = document.getElementById('pw_save');
+  // Messages are written into the card, never through renderPage(): a
+  // redraw would wipe what the member typed.
+  const say = t => { if (msgEl) msgEl.textContent = t; };
+  const problem = changePasswordProblem(current, next, confirm);
+  if (problem) { say(problem); haptic('error'); return; }
+  const email = ST.user?.email;
+  if (!email) { say('Could not find the email for this account. Sign out and back in, then try again.'); return; }
+  _pwBusy = true; say('');
+  if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
+  try {
+    const v = await withTimeout(SB.auth.signInWithPassword({ email, password: current }), 12000);
+    if (v?.error) { say(changePasswordErrorText(v.error, 'verify')); haptic('error'); return; }
+    const u = await withTimeout(SB.auth.updateUser({ password: next }), 12000);
+    if (u?.error) { say(changePasswordErrorText(u.error, 'update')); haptic('error'); return; }
+    if (u?.data?.user) ST.user = u.data.user;
+    ST.pwOpen = false;
+    haptic('success');
+    showToast('Password changed.');
+    renderPage();
+  } catch (e) {
+    say(changePasswordErrorText(e, 'update'));
+  } finally {
+    _pwBusy = false;
+    if (btn && document.body.contains(btn)) { btn.disabled = false; btn.textContent = 'Save'; }
+  }
 }
 
 // ─── ICONS ──────────────────────────────────────────────────────────────────
@@ -21912,6 +22027,7 @@ function renderMore(p) {
     parts.push(item('📊','Data & Import/Export','Flight schedule import, CSV export, AI prompt',"switchTab('data')"));
     parts.push(renderTextSizeControl());
     parts.push(renderUnitsControl());
+    parts.push(changePasswordCardHtml());
     // Apple has required in-app account deletion since 2022 for any app that
     // supports account creation; its absence is an automatic rejection.
     parts.push('<div class="card mb12">');
@@ -22285,9 +22401,121 @@ function usdaServingBasis(raw) {
 function usdaServingFields(raw) {
   const per100 = extractUSDANutrients(raw);
   const basis = usdaServingBasis(raw);
+  // per100, basisGrams and portions feed the portion picker (Dec 6 2026).
+  const extra = { per100, basisGrams: basis ? basis.grams : 100, portions: usdaPortionOptions(raw) };
   return basis
-    ? { nutrients: scaleNutrients(per100, basis.grams / 100), servingLabel: basis.label }
-    : { nutrients: per100, servingLabel: null };
+    ? { nutrients: scaleNutrients(per100, basis.grams / 100), servingLabel: basis.label, ...extra }
+    : { nutrients: per100, servingLabel: null, ...extra };
+}
+
+// ─── USDA PORTION PICKER (Dec 6 2026) ───────────────────────────────────────
+// From Paul's feedback: logging "1 cup of broccoli" meant working out what
+// fraction of 100 g a cup is. USDA already sends its own measures for most
+// foods (1 cup chopped = 91 g, 1 spear = 31 g, 1 large tortilla = 71 g) and
+// the app threw them away. A generic cups converter would be wrong, since a
+// cup of spinach and a cup of rice weigh very different amounts; these are
+// USDA's weights for this exact food.
+//
+// The three shapes USDA uses:
+//   Survey (FNDDS):      portionDescription / disseminationText "1 large", grams
+//   SR Legacy:           amount 1, modifier "cup chopped", unit "undetermined"
+//   Foundation:          amount 1, unit "cup", modifier "chopped"; "RACC" is
+//                        the FDA reference serving
+//   Branded:             no portions, only the label serving (servingSize g)
+// Weight units (oz, g) are added by the picker itself, not listed here.
+const OZ_GRAMS = 28.3495;
+function usdaFmtAmount(a) {
+  const n = parseFloat(a);
+  if (!(n > 0)) return '';
+  const whole = Math.floor(n), frac = Math.round((n - whole) * 100) / 100;
+  const f = { 0.25: '1/4', 0.33: '1/3', 0.5: '1/2', 0.67: '2/3', 0.75: '3/4' }[frac];
+  if (f) return whole ? whole + ' ' + f : f;
+  return String(Math.round(n * 100) / 100);
+}
+function usdaPortionOptions(raw) {
+  if (!raw) return [];
+  const out = [];
+  const seen = new Set();
+  const add = (label, grams, seq) => {
+    label = String(label || '').replace(/\s+/g, ' ').trim();
+    grams = Math.round(parseFloat(grams) * 10) / 10;
+    if (!label || !(grams > 0)) return;
+    const key = label.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push({ label, grams, seq: seq == null ? 999 : seq });
+  };
+  const list = (raw.foodPortions || raw.foodMeasures || []);
+  list.forEach(m => {
+    if (!m) return;
+    const g = m.gramWeight;
+    const text = String(m.disseminationText || m.portionDescription || '').trim();
+    if (text) {
+      // Survey foods. "Quantity not specified" is USDA's typical serving.
+      add(/quantity not specified/i.test(text) ? '1 typical serving' : text, g, m.sequenceNumber ?? m.rank);
+      return;
+    }
+    const unit = String((m.measureUnit && m.measureUnit.name) || '').trim();
+    const mod = typeof m.modifier === 'string' ? m.modifier.trim() : '';
+    if (/^racc$/i.test(unit)) { add('1 standard serving', g, 0); return; }
+    if (/^nlea serving$/i.test(mod)) { add('1 standard serving', g, 0); return; }
+    const amt = usdaFmtAmount(m.amount == null ? 1 : m.amount) || '1';
+    const realUnit = unit && !/^undetermined$/i.test(unit) ? unit : '';
+    const words = realUnit ? realUnit + (mod ? ', ' + mod : '') : mod;
+    if (!words) return;
+    add(amt + ' ' + words, g, m.sequenceNumber);
+  });
+  // Branded: the label serving. Only a weight-based one can be converted.
+  const size = parseFloat(raw.servingSize);
+  if (size > 0 && /^(g|grm|gm|ml|mlt)$/i.test(String(raw.servingSizeUnit || '').trim())) {
+    const house = String(raw.householdServingFullText || '').trim().toLowerCase();
+    add(house ? '1 serving (' + house + ')' : '1 serving', size, -1);
+  }
+  out.sort((a, b) => a.seq - b.seq || a.grams - b.grams);
+  return out.map(({ label, grams }) => ({ label, grams }));
+}
+// Every choice the picker offers: the food's own measures, then oz and g.
+// unit is a measure's index ('m0'...) or 'oz' / 'g'.
+// A drink labelled in ml has its numbers per 100 ml: it gets ml, not oz or g
+// (fluid ounces are not ounces of weight).
+function usdaPickerUnits(portions, isMl) {
+  const own = (portions || []).map((p, i) => ({ key: 'm' + i, label: p.label, grams: p.grams, ...(isMl ? { ml: true } : {}) }));
+  return own.concat(isMl ? [{ key: 'g', label: 'ml', grams: 1, ml: true }]
+    : [{ key: 'oz', label: 'oz', grams: OZ_GRAMS }, { key: 'g', label: 'g', grams: 1 }]);
+}
+function usdaPickerGrams(amount, unit) {
+  const a = parseFloat(String(amount == null ? '' : amount).replace(',', '.'));
+  if (!(a > 0) || !unit) return 0;
+  return Math.round(a * unit.grams * 10) / 10;
+}
+// Switching between oz and g keeps the weight already chosen; switching to a
+// household measure starts at 1 of it, since "2.7 slices" helps nobody.
+function usdaPickerConvert(amount, from, to) {
+  const grams = usdaPickerGrams(amount, from);
+  if (!grams || !to) return to && (to.key === 'g') ? 100 : 1;
+  if (to.key === 'g') return Math.round(grams);
+  if (to.key === 'oz') return Math.round(grams / OZ_GRAMS * 10) / 10;
+  return 1;
+}
+// What the meal row and Recent Meals say: "1 1/2 × 1 cup, chopped (137 g)".
+function usdaPickerText(amount, unit) {
+  const grams = usdaPickerGrams(amount, unit);
+  if (!grams) return '';
+  const a = parseFloat(String(amount).replace(',', '.'));
+  if (unit.key === 'g') return Math.round(grams) + (unit.ml ? ' ml' : ' g');
+  if (unit.key === 'oz') return (Math.round(a * 10) / 10) + ' oz (' + Math.round(grams) + ' g)';
+  const lead = a === 1 ? '' : usdaFmtAmount(a) + ' × ';
+  return lead + unit.label + ' (' + Math.round(grams) + (unit.ml ? ' ml)' : ' g)');
+}
+// The unit the picker opens on: whatever the search card quoted, so the next
+// screen cannot disagree with it. A food quoted per 100 g opens on 100 g.
+function usdaPickerDefault(food, units) {
+  if (food && food.servingLabel && food.basisGrams) {
+    const match = units.find(u => u.key[0] === 'm' && Math.abs(u.grams - food.basisGrams) < 0.6);
+    if (match) return { unit: match.key, amount: 1 };
+    return { unit: 'g', amount: Math.round(food.basisGrams) };
+  }
+  return { unit: 'g', amount: 100 };
 }
 // Every word of the search appears in the food's name.
 function usdaHasAllWords(description, q) {
@@ -25841,14 +26069,60 @@ async function selectUSDAFood(idx) {
   const detail = await getUSDAFoodDetail(picked.fdcId) || picked;
   // The card that was tapped named a serving and its calories; keep both so
   // the next screen cannot disagree with it.
-  if (picked.servingLabel) { detail.servingLabel = picked.servingLabel; detail.nutrients = picked.nutrients; }
-  window._usdaPendingFood = detail;
+  if (picked.servingLabel) { detail.servingLabel = picked.servingLabel; detail.nutrients = picked.nutrients; detail.basisGrams = picked.basisGrams; }
+  // Per-100 g numbers from the search card for the same reason. Measures
+  // from the full record, which has more of them than the search does.
+  if (picked.per100) detail.per100 = picked.per100;
+  if (!(detail.portions && detail.portions.length) && picked.portions) detail.portions = picked.portions;
+  const isMl = /^ml/i.test(String(detail.servingSizeUnit || picked.servingSizeUnit || '').trim());
+  const units = usdaPickerUnits(detail.portions, isMl);
+  const start = usdaPickerDefault(detail, units);
+  window._usdaPendingFood = Object.assign(detail, { pickerUnits: units, pickerUnit: start.unit });
+  const opts = units.map(u => '<option value="' + u.key + '"' + (u.key === start.unit ? ' selected' : '') + '>' +
+    sanitizeUserText(u.key[0] === 'm' ? u.label + ' (' + Math.round(u.grams) + (isMl ? ' ml)' : ' g)') : u.key === 'oz' ? 'ounces (oz)' : u.ml ? 'milliliters (ml)' : 'grams (g)') + '</option>').join('');
+  const chips = ['0.5', '1', '1.5', '2'].map(v => '<button type="button" class="btn-outline" style="flex:1;padding:6px 0;border-radius:16px;font-size:0.75rem" onclick="setUSDAAmount(' + v + ')">' + usdaFmtAmount(v) + '</button>').join('');
   if (box) box.innerHTML =
-    '<div class="card mt8"><div style="font-size:0.8125rem;margin-bottom:6px">'+detail.description+'</div>' +
-    '<div class="field"><label>Servings (1 = '+usdaReferenceLabel(detail)+')</label>' +
-    '<input type="text" inputmode="decimal" id="usdaServingMult" value="1" oninput="updateUSDAPreview()"></div>' +
-    '<div id="usdaPreviewNutrients" style="font-size:0.6875rem;color:var(--muted);margin:6px 0"></div>' +
+    '<div class="card mt8"><div style="font-size:0.8125rem;margin-bottom:8px">' + sanitizeUserText(detail.description) + '</div>' +
+    '<div style="display:grid;grid-template-columns:5.5em 1fr;gap:8px;align-items:end">' +
+    '<div class="field" style="margin:0"><label for="usdaServingMult">Amount</label>' +
+    '<input type="text" inputmode="decimal" id="usdaServingMult" value="' + start.amount + '" oninput="updateUSDAPreview()" onfocus="this.select()"></div>' +
+    '<div class="field" style="margin:0"><label for="usdaUnit">Portion</label>' +
+    '<select id="usdaUnit" onchange="changeUSDAUnit(this.value)">' + opts + '</select></div></div>' +
+    '<div id="usdaAmountChips" style="display:' + (start.unit[0] === 'm' ? 'flex' : 'none') + ';gap:6px;margin-top:8px">' + chips + '</div>' +
+    '<div id="usdaPreviewNutrients" style="font-size:0.6875rem;color:var(--muted);margin:8px 0"></div>' +
     '<button class="btn btn-outline" onclick="addUSDAFoodToMeal()">Add to Meal</button></div>';
+  updateUSDAPreview();
+}
+
+function usdaPendingUnit(food) {
+  return (food?.pickerUnits || []).find(u => u.key === food.pickerUnit) || null;
+}
+// Nutrients for what is in the picker now. Falls back to the old multiplier
+// on the quoted serving if the food somehow has no per-100 g numbers.
+function usdaPendingNutrients(food, amount) {
+  const unit = usdaPendingUnit(food);
+  const grams = usdaPickerGrams(amount, unit);
+  if (food.per100 && unit) return { grams, nutrients: scaleNutrients(food.per100, grams / 100), text: usdaPickerText(amount, unit) };
+  return { grams: 0, nutrients: scaleNutrients(food.nutrients, amount), text: '' };
+}
+
+function setUSDAAmount(v) {
+  const el = document.getElementById('usdaServingMult');
+  if (el) el.value = v;
+  haptic('light');
+  updateUSDAPreview();
+}
+
+function changeUSDAUnit(key) {
+  const food = window._usdaPendingFood;
+  if (!food) return;
+  const from = usdaPendingUnit(food);
+  const to = (food.pickerUnits || []).find(u => u.key === key);
+  const el = document.getElementById('usdaServingMult');
+  if (el) el.value = usdaPickerConvert(el.value, from, to);
+  food.pickerUnit = key;
+  const chips = document.getElementById('usdaAmountChips');
+  if (chips) chips.style.display = key[0] === 'm' ? 'flex' : 'none';
   updateUSDAPreview();
 }
 
@@ -25856,18 +26130,25 @@ function updateUSDAPreview() {
   const food = window._usdaPendingFood;
   const box = document.getElementById('usdaPreviewNutrients');
   if (!food || !box) return;
-  const mult = document.getElementById('usdaServingMult')?.value || 1;
-  const scaled = scaleNutrients(food.nutrients, mult);
-  box.innerHTML = scaled.calories+' cal · P'+scaled.protein+'g · C'+scaled.carbs+'g · F'+scaled.fat+'g · Fiber '+scaled.fiber+'g · Sugar '+scaled.sugar+'g';
+  const amount = document.getElementById('usdaServingMult')?.value || '';
+  const r = usdaPendingNutrients(food, amount);
+  if (!(parseFloat(String(amount).replace(',', '.')) > 0)) { box.textContent = 'Enter an amount.'; return; }
+  const n = r.nutrients;
+  box.innerHTML = (r.grams ? Math.round(r.grams) + (usdaPendingUnit(food)?.ml ? ' ml · ' : ' g · ') : '') + n.calories + ' cal · P' + n.protein + 'g · C' + n.carbs + 'g · F' + n.fat + 'g · Fiber ' + n.fiber + 'g · Sugar ' + n.sugar + 'g';
 }
 
 function addUSDAFoodToMeal() {
   const food = window._usdaPendingFood;
   if (!food || !ST.mealBuilder) return;
-  const mult = document.getElementById('usdaServingMult')?.value || 1;
+  const amount = document.getElementById('usdaServingMult')?.value || '';
+  if (!(parseFloat(String(amount).replace(',', '.')) > 0)) { updateUSDAPreview(); haptic('error'); return; }
+  const r = usdaPendingNutrients(food, amount);
   ST.mealBuilder.items.push({
-    description: sanitizeUserTextLong(food.description) + (parseFloat(mult) !== 1 ? ' ('+mult+'x)' : ''),
-    nutrients: scaleNutrients(food.nutrients, mult),
+    // The amount now lives in servingDescription, which the meal row and
+    // Recent Meals both show, instead of a "(2x)" tacked onto the name.
+    description: sanitizeUserTextLong(food.description) + (r.text ? '' : (parseFloat(amount) !== 1 ? ' (' + amount + 'x)' : '')),
+    servingDescription: r.text || null,
+    nutrients: r.nutrients,
     source: 'usda', fdcId: food.fdcId,
   });
   document.getElementById('foodSearchInput').value = '';

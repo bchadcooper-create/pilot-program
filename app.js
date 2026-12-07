@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.110.0 / 20261206_01
+ * Version/build: fcf-v5.110.1 / 20261207_01
  */
 
-const FCF_VERSION = 'fcf-v5.110.0';
-const FCF_BUILD   = '20261206_01';
+const FCF_VERSION = 'fcf-v5.110.1';
+const FCF_BUILD   = '20261207_01';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -2407,6 +2407,39 @@ const PROFILE_CACHE_KEY = 'fcf_profile_cache';
 // can actually parse. The trailing Z means UTC per the ICS spec — comparing
 // two Date objects afterward is timezone-safe regardless of what timezone
 // the device happens to be in, since Date stores an absolute instant.
+// A route written anywhere in an event: "PHX-SEA", "PHX > SEA", "PHX to SEA",
+// and the arrow MobileCCI actually writes, "Stations: PHX→SEA".
+// BUG FIX (Chad, Dec 7 2026: "Previously the schedule would provide the
+// route. PHX-SEA. Can we bring that back?"). This pattern had no "→", so
+// every MobileCCI flight came out with no origin or destination. It went
+// unnoticed while Apple Calendar fed the Today card (its classifier reads the
+// route itself); once the upload became the source on Dec 1, the card was
+// left with the bare "FLT 4078".
+const ROUTE_RE = /\b([A-Z]{3})\s*(?:-|\u2013|\u2014|>|\u2192|\u2794|\u279d|\u27f6|\/|to)\s*([A-Z]{3})\b/;
+
+// Schedules saved before that fix were parsed without routes and are stored
+// parsed, so fill the routes in from the raw file kept beside them. Matched
+// by UID and nothing else: times stay exactly as they were parsed, under the
+// base timezone in force at upload.
+function backfillIcsRoutes(events, raw) {
+  if (!Array.isArray(events) || !events.length || !raw) return events;
+  if (!events.some(e => e && e.type === 'flight' && !e.origin)) return events;
+  const routes = {};
+  String(raw).replace(/\r?\n[ \t]/g, '').split(/BEGIN:VEVENT/).forEach(block => {
+    const uid = (block.match(/^UID:(.*)$/m) || [])[1];
+    if (!uid) return;
+    const text = ['SUMMARY', 'DESCRIPTION', 'LOCATION'].map(k => (block.match(new RegExp('^' + k + '[^:\\r\\n]*:(.*)$', 'm')) || [])[1] || '').join(' ');
+    const m = text.match(ROUTE_RE);
+    if (m) routes[uid.trim()] = { origin: m[1], destination: m[2] };
+  });
+  events.forEach(e => {
+    if (!e || e.origin || !e.uid) return;
+    const r = routes[String(e.uid).trim()];
+    if (r) { e.origin = r.origin; e.destination = r.destination; }
+  });
+  return events;
+}
+
 function parseICSDateTime(raw) {
   if (!raw) return null;
   const m = raw.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z?)$/);
@@ -2557,7 +2590,7 @@ function parseFlightScheduleICS(icsText) {
     // description, or LOCATION). Many exports only have the flight number;
     // then these stay empty and the body clock falls back to trip structure.
     const rm = ((e.summary || '') + ' ' + (e.description || '') + ' ' + (e.location || ''))
-      .match(/\b([A-Z]{3})\s*(?:-|–|>|\/|to)\s*([A-Z]{3})\b/);
+      .match(ROUTE_RE);
     return { uid: e.uid, start: e.start.toISOString(), end: e.end.toISOString(), summary: e.summary, type, airport,
              origin: rm ? rm[1] : '', destination: rm ? rm[2] : '',
              localFromDescription: !!e.localFromDescription };
@@ -5377,6 +5410,7 @@ function applyProfileToState(profile) {
   // single fresh load regardless of what had been uploaded.
   if (profile.flightSchedule)               ST.flightSchedule = profile.flightSchedule;
   if (profile.flightScheduleRaw)            ST.flightScheduleRaw = profile.flightScheduleRaw;
+  if (ST.flightSchedule && ST.flightScheduleRaw) backfillIcsRoutes(ST.flightSchedule, ST.flightScheduleRaw);
   if (profile.scheduleSource)               ST.scheduleSource = profile.scheduleSource;
   // BUG FIX (Dec 1 2026): goalPicked was set in memory by saveGoalLevel and
   // never saved or hydrated, so step 2 of the setup card un-ticked itself on
@@ -24266,8 +24300,18 @@ function flightRoute(e) {
   if (e?.origin || e?.destination) {
     return { origin: String(e.origin || '').toUpperCase(), destination: String(e.destination || '').toUpperCase() };
   }
-  const m = String(e?.summary || e?.title || '').match(/\b([A-Z]{3})\s*(?:-|–|>|\/|to)\s*([A-Z]{3})\b/);
+  const m = String(e?.summary || e?.title || '').match(ROUTE_RE);
   return m ? { origin: m[1], destination: m[2] } : { origin: '', destination: '' };
+}
+
+// One row of Today's Schedule for an uploaded-file event.
+function icsTodayLabel(e) {
+  if (!e) return '';
+  if (e.type === 'flight') {
+    const r = flightRoute(e), no = flightNumberOf(e);
+    if (r.origin && r.destination) return '\u2708\ufe0f ' + (no ? no + ' \u00b7 ' : '') + r.origin + ' \u2192 ' + r.destination;
+  }
+  return String(e.summary || e.title || '');
 }
 
 // UTC offset in hours for an IANA zone at a given instant (DST-correct).
@@ -24639,12 +24683,15 @@ function renderToday(p) {
   } else if (ctx.sched.todayEvents.length) {
     parts.push('<div class="section-label">TODAY\'S SCHEDULE</div>');
     parts.push('<div class="card mb12">');
-    mergeAdjacentEvents(todayScheduleTidy(ctx.sched.todayEvents)).slice(0,6).forEach(e => {
+    // Same wording as the Apple Calendar rows above: "✈️ 4078 · PHX → SEA".
+    // Merging goes by this label too, so two legs of one flight number
+    // (PHX→SEA, SEA→PHX) can never fold into a single row.
+    mergeAdjacentEvents(todayScheduleTidy(ctx.sched.todayEvents), icsTodayLabel).slice(0,6).forEach(e => {
       const s = new Date(e.start), en = new Date(e.end);
       const isNow = ctx.sched.current && e.uids.includes(ctx.sched.current.uid);
       parts.push('<div class="fb" style="padding:7px 0;'+(isNow?'':'opacity:.72')+'">');
       parts.push('<span style="font-family:var(--mono);font-size:0.6875rem;color:'+(isNow?'var(--gold)':'var(--muted)')+'">'+s.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',hour12:false})+'–'+en.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',hour12:false})+'</span>');
-      parts.push('<span style="font-size:0.75rem;text-align:right">'+e.summary+'</span>');
+      parts.push('<span style="font-size:0.75rem;text-align:right">'+crewEsc(icsTodayLabel(e))+'</span>');
       parts.push('</div>');
     });
     parts.push('</div>');

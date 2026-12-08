@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.110.1 / 20261207_01
+ * Version/build: fcf-v5.110.2 / 20261207_02
  */
 
-const FCF_VERSION = 'fcf-v5.110.1';
-const FCF_BUILD   = '20261207_01';
+const FCF_VERSION = 'fcf-v5.110.2';
+const FCF_BUILD   = '20261207_02';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -200,7 +200,11 @@ function changePasswordProblem(current, next, confirm) {
   if (!current) return 'Enter your current password.';
   if (!next || next.length < 6) return 'New password must be at least 6 characters.';
   if (next !== confirm) return 'The new passwords do not match.';
-  if (next === current) return 'The new password is the same as the current one.';
+  // "Same as current" is NOT checked here. Chad, Dec 7 2026: he did not know
+  // his current password, typed the new one in every box, and was told it
+  // was "the same as the current one", which read as the server confirming
+  // it. Nothing had been sent. The current password is checked first now,
+  // so a wrong one says "incorrect" (see submitChangePassword).
   return '';
 }
 // stage 'verify' is the current-password check, 'update' is the change itself.
@@ -272,7 +276,8 @@ async function submitChangePassword() {
   try {
     const v = await withTimeout(SB.auth.signInWithPassword({ email, password: current }), 12000);
     if (v?.error) { say(changePasswordErrorText(v.error, 'verify')); haptic('error'); return; }
-    const u = await withTimeout(SB.auth.updateUser({ password: next }), 12000);
+    if (next === current) { say('The new password is the same as the current one.'); haptic('error'); return; }
+    const u =await withTimeout(SB.auth.updateUser({ password: next }), 12000);
     if (u?.error) { say(changePasswordErrorText(u.error, 'update')); haptic('error'); return; }
     if (u?.data?.user) ST.user = u.data.user;
     ST.pwOpen = false;
@@ -2933,6 +2938,7 @@ async function handlePasswordRecovery() {
   try {
     const { error } = await withTimeout(SB.auth.updateUser({ password: pass }));
     if (error) throw error;
+    markRecovery(false);
     // The recovery link already establishes a valid session — carry straight
     // into the app instead of bouncing back to a sign-in form.
     ST.authView = 'default';
@@ -8679,7 +8685,10 @@ let swRegistration = null;
 let _reloadedForUpdate = false;
 let _updateReloadPending = false;
 function appBusyWithSession() {
-  return !!(typeof ST !== 'undefined' && ST && (ST.workout || ST.trainingFor));
+  // The set-a-new-password screen counts too: a reload there lost the reset
+  // link's hash and opened Today instead (Dec 7 2026).
+  if (typeof recoveryMarked === 'function' && recoveryMarked()) return true;
+  return !!(typeof ST !== 'undefined' && ST && (ST.workout || ST.trainingFor || ST.authView === 'recovery'));
 }
 function reloadForUpdateWhenSafe() {
   if (_reloadedForUpdate) return;
@@ -8846,14 +8855,37 @@ async function initApp() {
 // care whether the URL survived. Registered during module evaluation, which is
 // before any async session detection can finish, so the event cannot be missed.
 // The hash check stays as a second signal.
-let _recoveryEventSeen = false;
-function shouldShowRecovery(recoveryEventSeen, hash) {
-  return !!recoveryEventSeen || String(hash || '').includes('type=recovery');
+//
+// Chad, Dec 7 2026: it happened again, in Chrome on his phone. The startup log
+// showed two page loads 0.4 s apart. The first showed the recovery screen.
+// Then the service worker found a newer build and reloaded the page, and by
+// then supabase-js had already cleared the hash, so the second load saw a
+// plain signed-in session and opened Today. Any browser with an older copy of
+// the app hits this, and deploys happen many times a day.
+//
+// Two changes: a recovery is remembered for the tab (sessionStorage) so any
+// reload comes back to the recovery screen, and the update reload waits while
+// that screen is up (appBusyWithSession). The mark is cleared once the new
+// password is saved.
+const RECOVERY_MARK = 'fcf_pw_recovery';
+function markRecovery(on) {
+  try { on ? sessionStorage.setItem(RECOVERY_MARK, '1') : sessionStorage.removeItem(RECOVERY_MARK); } catch (e) { /* private mode */ }
 }
+function recoveryMarked() {
+  try { return sessionStorage.getItem(RECOVERY_MARK) === '1'; } catch (e) { return false; }
+}
+let _recoveryEventSeen = false;
+function shouldShowRecovery(recoveryEventSeen, hash, marked) {
+  return !!recoveryEventSeen || !!marked || String(hash || '').includes('type=recovery');
+}
+// Read now, during module evaluation: supabase-js clears the hash as soon as
+// its token check returns, which can be before startup gets to look.
+try { if (String(window.location.hash || '').includes('type=recovery')) markRecovery(true); } catch (e) { /* no location (tests) */ }
 try {
   SB.auth.onAuthStateChange((event) => {
     if (event !== 'PASSWORD_RECOVERY') return;
     _recoveryEventSeen = true;
+    markRecovery(true);
     try {
       ST.authView = 'recovery';
       ST.showLanding = false;
@@ -8867,13 +8899,19 @@ async function initAppInner() {
   // Password recovery. Either signal will do: the PASSWORD_RECOVERY auth event
   // above, or 'type=recovery' still in the hash. Neither can collide with the
   // Oura OAuth callback below, which uses a ?code= query parameter instead.
-  if (shouldShowRecovery(_recoveryEventSeen, window.location.hash)) {
+  if (shouldShowRecovery(_recoveryEventSeen, window.location.hash, recoveryMarked())) {
+    ST.authView = 'recovery'; // set before the wait, so an update reload holds off
     ST.user = await checkAuth(); // establishes the temporary recovery session
     ST.authed = !!ST.user;
-    ST.showLanding = false;
-    ST.authView = 'recovery';
-    renderRoot();
-    return;
+    if (ST.user) {
+      ST.showLanding = false;
+      renderRoot();
+      return;
+    }
+    // No session behind the mark (link expired, or signed out since): forget
+    // it and start up normally rather than show a form that cannot save.
+    markRecovery(false);
+    ST.authView = 'default';
   }
 
   // Check for Oura OAuth callback before anything else

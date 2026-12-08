@@ -14,8 +14,8 @@
 //
 // Copy of the real helper in app.js. Keep in step.
 
-function shouldShowRecovery(recoveryEventSeen, hash) {
-  return !!recoveryEventSeen || String(hash || '').includes('type=recovery');
+function shouldShowRecovery(recoveryEventSeen, hash, marked) {
+  return !!recoveryEventSeen || !!marked || String(hash || '').includes('type=recovery');
 }
 
 let pass = 0, fail = 0;
@@ -47,6 +47,13 @@ t('an Oura callback is not a recovery', shouldShowRecovery(false, '') === false)
 t('undefined hash does not throw', shouldShowRecovery(false, undefined) === false);
 t('null hash does not throw', shouldShowRecovery(false, null) === false);
 t('a non-string hash does not throw', shouldShowRecovery(false, 12345) === false);
+
+// Dec 7 2026: a service-worker update reloaded the page after supabase-js had
+// cleared the hash and before the event landed. The tab's own mark covers it.
+t('after a reload with no hash and no event, the tab mark is enough',
+  shouldShowRecovery(false, '', true) === true);
+t('no mark, no hash, no event is still a normal boot',
+  shouldShowRecovery(false, '', false) === false);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

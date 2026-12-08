@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.110.2 / 20261207_02
+ * Version/build: fcf-v5.110.3 / 20261207_03
  */
 
-const FCF_VERSION = 'fcf-v5.110.2';
-const FCF_BUILD   = '20261207_02';
+const FCF_VERSION = 'fcf-v5.110.3';
+const FCF_BUILD   = '20261207_03';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -3095,7 +3095,26 @@ document.addEventListener('visibilitychange', () => {
     if (ST.tab === 'preflight' && ST._preflightDay && ST._preflightDay !== new Date().toDateString()) { collapsePreflight(); renderPage(); }
   } catch (e) { /* not ready yet */ }
 });
+// Names some callers use for a page whose real tab name differs.
+// BUG FIX (Chad, Dec 7 2026: tapped the "check your readiness and hydration
+// before wheels up" notification, saw "Picked your meal back up where you
+// left off", then a blank page). The meal restore, the logmeal deep link and
+// the shared-photo path all called switchTab('fuel'), and the widget/Siri
+// crew link called switchTab('crew'). Neither is a tab renderPage() knows:
+// the fuel log is 'nutrition' and Crew is 'leaderboard'. renderPage cleared
+// the page and drew nothing. Every such name now resolves here, and
+// renderPage falls back to Today for anything it does not recognise.
+// 'biometrics': the Apple Health card's "Use these in Biometrics" button;
+// weight, BP and glucose are logged on Trends.
+const TAB_ALIASES = { fuel: 'nutrition', crew: 'leaderboard', biometrics: 'trends' };
+const KNOWN_TABS = ['today','trends','preflight','flight','wisdom','profile','leaderboard','more','devices','data',
+  'nutrition','fuelplan','planner','badges','trainer','superuser','medical','debrief'];
+function resolveTab(tab) {
+  const t = TAB_ALIASES[tab] || tab;
+  return KNOWN_TABS.includes(t) ? t : 'today';
+}
 function switchTab(tab) {
+  tab = resolveTab(tab);
   haptic('light');
   // A deferred update takes effect at the first navigation after the workout
   // ends, which is the first moment it costs nobody their place.
@@ -5373,6 +5392,8 @@ function renderPage() {
   // now rebuilt off-screen and only swapped in if something changed; see
   // renderTrendsOnce.
   if (ST.tab === 'trends') return renderTrendsOnce(p);
+  // Never leave a blank page: an unknown tab name draws Today.
+  if (resolveTab(ST.tab) !== ST.tab) { ST.tab = resolveTab(ST.tab); if (ST.tab === 'today') return renderPage(); }
   if (ST.tab === 'flight' && typingInSetBox()) { holdFlightRender(); return; } // see typingInSetBox
   p.innerHTML = '';
   if (ST.tab === 'preflight') {
@@ -5940,6 +5961,7 @@ async function bootAppInner() {
   const tapTab = _pendingPushTapTab.current || pushTapCarriedOverReload();
   if (tapTab) {
     _pendingPushTapTab.current = null;
+    _bootTabFromTap = true;
     switchTab(tapTab);
   }
 
@@ -8949,11 +8971,15 @@ async function initAppInner() {
       // endAll() is cheap and does nothing when there is nothing to end.
       liveActivity('end');
     }
-    if (!restored && restoreMealBuilder()) {
+    if (!restored && restoreMealBuilder() && _bootTabFromTap) {
+      // A notification tap picked the screen. The meal is back in memory and
+      // is waiting under Log a Meal; say so instead of moving them.
+      setTimeout(() => { try { showToast('Your meal in progress is saved. Open Log a Meal to finish it.'); } catch (e) {} }, 600);
+    } else if (!restored && ST.mealBuilder) {
       // Only when no workout is being restored, so two restores never fight
       // over which tab to land on. The meal keeps for six hours, so it is
       // still there on the next launch if a workout wins this one.
-      switchTab('fuel');
+      switchTab('nutrition');
       // renderPage() is async, so mealBuilderRoot does not exist yet; the
       // same wait the logmeal deep link uses.
       setTimeout(() => {
@@ -9104,6 +9130,10 @@ window.addEventListener('fcf:siwa:error', (e) => {
 // requested tab if auth isn't ready yet, and applies it once boot
 // actually completes, instead of losing it.
 let _pendingPushTapTab = { current: null };
+// True once a notification tap has chosen the first screen of this launch.
+// The half-entered meal is still restored, but it no longer takes the
+// person somewhere other than where the notification said.
+var _bootTabFromTap = false;
 // BUG FIX (reported: the weekly summary notification opened Today, not
 // Trends). The page can be reloaded moments after a tap is handled, by a
 // new version installing or by iOS restarting the web view, and the reload
@@ -9775,7 +9805,7 @@ function openNativeTab(tab, d) {
     } else { setTimeout(() => { try { openWaterGoalSheet(); } catch (e) {} }, 300); }
     return;
   }
-  if (tab === 'logmeal') { switchTab('fuel'); setTimeout(() => { try { if (!ST.mealBuilder) openMealBuilder(); } catch (e) {} }, 300); return; }
+  if (tab === 'logmeal') { switchTab('nutrition'); setTimeout(() => { try { if (!ST.mealBuilder) openMealBuilder(); } catch (e) {} }, 300); return; }
   // Build 11: the Today's session widget and the Siri "start a workout"
   // intent both point at tab=flight, but the Flight tab only has anything to
   // show once a session has been configured and engaged. With no active
@@ -9784,7 +9814,7 @@ function openNativeTab(tab, d) {
   // is where a muscle group is actually chosen, and it is where every in-app
   // "start a workout" button already goes. Send them there instead.
   if (tab === 'flight') { switchTab(ST.workout ? 'flight' : 'preflight'); return; }
-  if (tab === 'crew') { switchTab('crew'); return; }
+  if (tab === 'crew') { switchTab('leaderboard'); return; }
   if (tab) { try { switchTab(tab); } catch (e) { switchTab('today'); } }
 }
 
@@ -9793,7 +9823,7 @@ window.addEventListener('fcf:sharedMeal', async (e) => {
   const dataUrl = e.detail && e.detail.dataUrl;
   if (!dataUrl || !ST.user) return;
   nativePost('widgets', { action: 'sharedMealDone' });
-  switchTab('fuel');
+  switchTab('nutrition');
   if (!ST.mealBuilder) {
     ST.mealBuilder = { mealType: autoMealTypeForTime(new Date()), items: [], frequentFoods: null, editingId: null, editingLoggedAt: null };
     getFrequentFoodsForMealBuilder().then(foods => { if (ST.mealBuilder) { ST.mealBuilder.frequentFoods = foods; renderMealBuilder(); } });

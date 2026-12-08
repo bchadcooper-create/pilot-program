@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.110.3 / 20261207_03
+ * Version/build: fcf-v5.110.4 / 20261208_01
  */
 
-const FCF_VERSION = 'fcf-v5.110.3';
-const FCF_BUILD   = '20261207_03';
+const FCF_VERSION = 'fcf-v5.110.4';
+const FCF_BUILD   = '20261208_01';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -461,14 +461,45 @@ function isPro() {
   return true;
 }
 
+// BUG FIX (Chad, Dec 8 2026, airplane mode, first open of the day: "I have
+// pro, it's indicated I don't"). The subscription row was only ever read from
+// the server, and any failure set it to null, so every offline or slow start
+// showed a Pro member the locked, blurred cards. The last row the server sent
+// is now kept on the device, per account, and used until a fresh read
+// arrives. It can only ever show what the server last said: it is written
+// only from a successful read, isPro() still ends it at current_period_end,
+// and every paid action is checked again server-side.
+const SUB_CACHE_PREFIX = 'fcf_sub_';
+function readCachedSubscription(userId, store) {
+  try {
+    const raw = (store || localStorage).getItem(SUB_CACHE_PREFIX + userId);
+    if (!raw) return null;
+    const v = JSON.parse(raw);
+    return v && v.user_id === userId ? v : null;
+  } catch (e) { return null; }
+}
+function writeCachedSubscription(userId, row, store) {
+  try {
+    const st = store || localStorage;
+    if (row) st.setItem(SUB_CACHE_PREFIX + userId, JSON.stringify(row));
+    else st.removeItem(SUB_CACHE_PREFIX + userId);
+  } catch (e) { /* storage full or blocked: the live value still applies */ }
+}
 async function loadSubscription() {
   if (!ST.user) { ST.subscription = null; return; }
+  const uid = ST.user.id;
+  // Show the last known answer at once, so a slow or offline start is right.
+  if (!ST.subscription || ST.subscription.user_id !== uid) ST.subscription = readCachedSubscription(uid);
   try {
     const { data, error } = await SB.from('subscriptions')
-      .select('*').eq('user_id', ST.user.id).maybeSingle();
+      .select('*').eq('user_id', uid).maybeSingle();
     if (error) throw error;
     ST.subscription = data || null;
-  } catch(e) { ST.subscription = null; }
+    writeCachedSubscription(uid, ST.subscription);
+  } catch(e) {
+    // No answer from the server: keep the last one it gave.
+    ST.subscription = readCachedSubscription(uid);
+  }
 }
 
 

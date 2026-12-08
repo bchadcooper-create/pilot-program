@@ -62,7 +62,7 @@ t('the current password is checked before updateUser',
   t('current required', /current/i.test(P('', 'abcdef', 'abcdef')));
   t('too short', /6 characters/.test(P('old', 'abc', 'abc')));
   t('mismatch', /do not match/.test(P('old', 'abcdef', 'abcdeg')));
-  t('same as current', /same/.test(P('abcdef', 'abcdef', 'abcdef')));
+  t('same as current is not judged before the server check', P('abcdef', 'abcdef', 'abcdef') === '');
   t('good', P('oldpass', 'newpass1', 'newpass1') === '');
 }
 
@@ -124,6 +124,20 @@ const user = { email: 'a@b.c', app_metadata: { providers: ['email'] } };
   w.el('pw_current').value = 'oldpass'; w.el('pw_new').value = 'newpass1'; w.el('pw_new2').value = 'newpass1';
   await w.api.submitChangePassword();
   t('server refusal is shown and the form stays open', /same/.test(w.el('pw_msg').textContent) && w.env.ST.pwOpen === true);
+}
+{
+  // Dec 7 2026: the same text in every box, current password wrong. Must say
+  // "incorrect", not "same as the current one".
+  const w = world({ user, signIn: () => ({ data: {}, error: { message: 'Invalid login credentials', status: 400 } }) });
+  w.el('pw_current').value = 'newpass1'; w.el('pw_new').value = 'newpass1'; w.el('pw_new2').value = 'newpass1';
+  await w.api.submitChangePassword();
+  t('same text everywhere with a wrong current password says incorrect', w.el('pw_msg').textContent === 'Current password is incorrect.');
+}
+{
+  const w = world({ user });
+  w.el('pw_current').value = 'oldpass1'; w.el('pw_new').value = 'oldpass1'; w.el('pw_new2').value = 'oldpass1';
+  await w.api.submitChangePassword();
+  t('a verified current password reused says same, and is never sent', /same/.test(w.el('pw_msg').textContent) && !w.calls.some(c => c[0] === 'update'));
 }
 {
   const w = world({ user, signIn: () => { throw new Error('offline'); } });

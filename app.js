@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.110.4 / 20261208_01
+ * Version/build: fcf-v5.110.5 / 20261208_02
  */
 
-const FCF_VERSION = 'fcf-v5.110.4';
-const FCF_BUILD   = '20261208_01';
+const FCF_VERSION = 'fcf-v5.110.5';
+const FCF_BUILD   = '20261208_02';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -11383,15 +11383,50 @@ async function saveHealthSnapshot() {
 }
 
 // Called after login, after calendar sync, and after prefs change.
+// The flight-eve notification, one per flying day.
+// BUG FIX (Chad, Dec 8 2026: two "Flight tomorrow" notifications at 8 PM,
+// "PHX → RDM" and "RDM → PHX"). Every leg was sent to iOS, and iOS fires
+// each leg's notice at 8 PM the evening before its date, so a two-leg day
+// gave two identical reminders at once. Legs are now grouped by the local
+// date they depart, and the day's first leg carries the whole route:
+// "Flight tomorrow: PHX → RDM → PHX". The native code builds the title from
+// origin and destination, so no app build is needed.
+function preflightNotifyFlights(events, nowMs) {
+  const now = nowMs == null ? Date.now() : nowMs;
+  const legs = (events || [])
+    .filter(e => e && e.type === 'flight' && isFinite(new Date(e.start).getTime()) && new Date(e.start).getTime() > now)
+    .sort((a, b) => new Date(a.start) - new Date(b.start));
+  const days = new Map();
+  for (const e of legs) {
+    const key = new Date(e.start).toDateString();
+    if (!days.has(key)) days.set(key, []);
+    days.get(key).push(e);
+  }
+  const out = [];
+  for (const dayLegs of days.values()) {
+    const first = dayLegs[0];
+    const stops = [];
+    for (const l of dayLegs) {
+      const o = String(l.origin || '').toUpperCase(), d = String(l.destination || '').toUpperCase();
+      if (o && stops[stops.length - 1] !== o) stops.push(o);
+      if (d) stops.push(d);
+    }
+    // Native writes "origin → destination", so the rest of the route rides in destination.
+    // A missing route is left out so the native side says "your departure".
+    const item = { start: first.start };
+    if (stops[0]) item.origin = stops[0];
+    if (stops.length > 1) item.destination = stops.slice(1).join(' \u2192 ');
+    out.push(item);
+  }
+  return out.slice(0, 10);
+}
+
 async function scheduleNotifications(justTrainedNow) {
   if (typeof FCFBridge === 'undefined' || !FCFBridge.isNative) return;
   const pro = isPro();
 
   // Build upcoming flights list from classified calendar events
-  const upcomingFlights = (ST.calendarEvents || [])
-    .filter(e => e.type === 'flight' && new Date(e.start) > new Date())
-    .map(e => ({ start: e.start, origin: e.origin || '', destination: e.destination || '' }))
-    .slice(0, 10);
+  const upcomingFlights = preflightNotifyFlights(ST.calendarEvents || []);
 
   // BUG FIX (reported: "HRV below baseline" notification fired when the
   // user's own Oura app showed HRV as completely normal). Root cause was

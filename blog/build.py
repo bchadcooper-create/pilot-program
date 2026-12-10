@@ -83,6 +83,16 @@ h1{font-size:2.125rem;line-height:1.18;font-weight:800;color:#fff;margin:8px 0 1
 .byline b{color:var(--text);font-weight:600}
 .hero{border-radius:16px;overflow:hidden;margin:0 0 28px;border:1px solid var(--border);background:var(--bg2)}
 .hero img{display:block;width:100%;height:auto}
+.video{margin:0 auto 28px;border-radius:16px;overflow:hidden;border:1px solid var(--border);background:#000;position:relative}
+.video.v{max-width:340px;aspect-ratio:9/16}
+.video.h{aspect-ratio:16/9}
+.video button,.video video,.video iframe{display:block;width:100%;height:100%;border:0;padding:0;margin:0;background:#000}
+.video button{cursor:pointer;position:relative}
+.video button img{width:100%;height:100%;object-fit:cover;display:block}
+.video .play{position:absolute;left:50%;top:50%;width:72px;height:72px;margin:-36px 0 0 -36px;border-radius:50%;background:var(--gold-grad);box-shadow:0 4px 24px rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center}
+.video .play::after{content:'';border-style:solid;border-width:13px 0 13px 22px;border-color:transparent transparent transparent #080d17;margin-left:5px}
+.video button:hover .play{filter:brightness(1.1)}
+.vcap{font-size:.8125rem;color:var(--muted);text-align:center;margin:-18px auto 28px;max-width:520px}
 .takeaways{background:var(--panel);border:1px solid var(--border);border-left:3px solid var(--gold);border-radius:0 12px 12px 0;padding:18px 20px;margin:0 0 28px}
 .takeaways h2{font-family:var(--mono);font-size:.6875rem;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin:0 0 10px}
 .takeaways ul{margin:0;padding-left:20px}
@@ -152,7 +162,8 @@ footer.bottom{border-top:1px solid var(--border);margin-top:50px;padding:28px 0 
 footer.bottom a{color:var(--muted);text-decoration:none;margin-right:16px}
 footer.bottom a:hover{color:var(--gold)}
 .intro{font-size:1.125rem;color:var(--text)}
-@media (max-width:600px){.logo{font-size:.8125rem;letter-spacing:.08em}h1{font-size:1.75rem}body{font-size:1rem}nav.topnav a:not(.cta){display:none}.card.feat h3{font-size:1.375rem}}
+
+@media (max-width:600px){.video.v{max-width:300px}.logo{font-size:.8125rem;letter-spacing:.08em}h1{font-size:1.75rem}body{font-size:1rem}nav.topnav a:not(.cta){display:none}.card.feat h3{font-size:1.375rem}}
 """
 
 HEAD = """<!DOCTYPE html>
@@ -214,6 +225,95 @@ def esc(s):
     return html.escape(str(s), quote=True)
 
 
+YT_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
+
+
+def check_video(path, v):
+    """Optional front matter block:
+    video:
+      youtube: zYVMaVb0gFs        # a YouTube video id, OR
+      src: https://...mp4          # a self-hosted MP4 (under 10 MB)
+      poster: https://...jpg       # required for src; optional for youtube
+      title: ...                   # what the video shows
+      description: ...
+      duration: 32                 # seconds
+      upload_date: 2026-12-04
+      vertical: true               # 9:16 Short (default true)
+      caption: ...                 # optional line under the player
+    """
+    if not isinstance(v, dict):
+        sys.exit(f"{path}: video must be a mapping")
+    if bool(v.get("youtube")) == bool(v.get("src")):
+        sys.exit(f"{path}: video needs exactly one of youtube or src")
+    if v.get("youtube") and not YT_ID.match(str(v["youtube"])):
+        sys.exit(f"{path}: video.youtube must be an 11 character id")
+    if v.get("src") and not (str(v["src"]).startswith("https://") and str(v["src"]).lower().endswith(".mp4")):
+        sys.exit(f"{path}: video.src must be an https .mp4 URL")
+    if v.get("src") and not v.get("poster"):
+        sys.exit(f"{path}: video.poster is required with src")
+    for k in ("title", "description", "duration", "upload_date"):
+        if not v.get(k):
+            sys.exit(f"{path}: video.{k} is required")
+    if not isinstance(v["duration"], int) or v["duration"] <= 0:
+        sys.exit(f"{path}: video.duration must be whole seconds")
+    date.fromisoformat(str(v["upload_date"]))
+    for k in ("title", "description", "caption"):
+        if "—" in str(v.get(k, "")):
+            sys.exit(f"{path}: video.{k} contains an em dash")
+
+
+def video_poster(v):
+    return v.get("poster") or f"https://i.ytimg.com/vi/{v['youtube']}/hqdefault.jpg"
+
+
+def iso_duration(sec):
+    m, s = divmod(int(sec), 60)
+    return f"PT{m}M{s}S" if m else f"PT{s}S"
+
+
+def render_video(meta):
+    v = meta.get("video")
+    if not v:
+        return ""
+    shape = "v" if v.get("vertical", True) else "h"
+    poster = esc(video_poster(v))
+    title = esc(v["title"])
+    if v.get("src"):
+        player = (f'<video controls playsinline preload="none" poster="{poster}" aria-label="{title}">'
+                  f'<source src="{esc(v["src"])}" type="video/mp4"></video>')
+    else:
+        # Lite YouTube embed: only a poster image loads until the reader taps play.
+        yid = esc(v["youtube"])
+        player = (f'<button type="button" aria-label="Play video: {title}" '
+                  f'onclick="var f=document.createElement(\'iframe\');'
+                  f'f.src=\'https://www.youtube-nocookie.com/embed/{yid}?autoplay=1&amp;playsinline=1&amp;rel=0\';'
+                  f'f.title=this.getAttribute(\'aria-label\');f.allow=\'autoplay; encrypted-media; picture-in-picture; fullscreen\';'
+                  f'f.allowFullscreen=true;this.replaceWith(f)">'
+                  f'<img src="{poster}" alt="" loading="eager" decoding="async"><span class="play"></span></button>')
+    cap = f'<p class="vcap">{esc(v["caption"])}</p>' if v.get("caption") else ""
+    return f'<figure class="video {shape}">{player}</figure>{cap}'
+
+
+def jsonld_video(meta, url):
+    v = meta["video"]
+    obj = {
+        "@type": "VideoObject",
+        "@id": url + "#video",
+        "name": v["title"],
+        "description": v["description"],
+        "thumbnailUrl": [video_poster(v)],
+        "uploadDate": str(v["upload_date"]) + "T12:00:00-07:00",
+        "duration": iso_duration(v["duration"]),
+        "inLanguage": "en-US",
+    }
+    if v.get("src"):
+        obj["contentUrl"] = v["src"]
+    else:
+        obj["embedUrl"] = f"https://www.youtube.com/embed/{v['youtube']}"
+        obj["contentUrl"] = f"https://www.youtube.com/watch?v={v['youtube']}"
+    return obj
+
+
 def read_articles():
     arts = []
     for path in sorted(glob.glob(os.path.join(SRC, "*.md"))):
@@ -235,6 +335,8 @@ def read_articles():
                 sys.exit(f"{path}: missing {k}")
         if "—" in raw:
             sys.exit(f"{path}: contains an em dash")
+        if meta.get("video"):
+            check_video(path, meta["video"])
         arts.append(meta)
     arts.sort(key=lambda a: str(a["date"]), reverse=True)
     return arts
@@ -305,6 +407,9 @@ def jsonld_article(meta, url, og):
         },
         {"@type": "FAQPage", "mainEntity": faq},
     ]
+    if meta.get("video"):
+        graph[0]["video"] = {"@id": url + "#video"}
+        graph.append(jsonld_video(meta, url))
     return json.dumps({"@context": "https://schema.org", "@graph": graph}, ensure_ascii=False)
 
 
@@ -337,6 +442,7 @@ def render_article(meta, arts):
     out.append(f'<h1>{esc(meta["title"])}</h1>')
     upd = f' · Updated {fmt_date(meta["updated"])}' if meta.get("updated") else ""
     out.append(f'<div class="byline"><span>By <b>{AUTHOR}</b>, airline captain</span><span>{fmt_date(meta["date"])}{upd}</span><span>{meta["minutes"]} min read</span></div>')
+    out.append(render_video(meta))
     out.append('<div class="takeaways"><h2>Key takeaways</h2><ul>' + "".join(f"<li>{esc(t)}</li>" for t in meta["takeaways"]) + "</ul></div>")
     if toc:
         out.append('<div class="toc"><h2>In this article</h2><ol>' + "".join(f'<li><a href="#{h}">{esc(t)}</a></li>' for h, t in toc) + '<li><a href="#faq">Questions pilots ask</a></li></ol></div>')
@@ -479,12 +585,24 @@ def render_tools_index():
 
 def write_sitemap(arts):
     today = date.today().isoformat()
+    # Keep any later lastmod already in sitemap.xml (some dates were set by hand).
+    prev = {}
+    try:
+        prev = dict(re.findall(r"<loc>([^<]+)</loc><lastmod>([^<]+)</lastmod>", open(os.path.join(ROOT, "sitemap.xml")).read()))
+    except OSError:
+        pass
+
+    def lm(loc, d):
+        d = str(d)
+        return max(d, prev.get(loc, d))
+
     rows = [
         f"  <url><loc>{SITE}/</loc><lastmod>{today}</lastmod><changefreq>weekly</changefreq><priority>1.0</priority></url>",
         f"  <url><loc>{SITE}/blog/</loc><lastmod>{today}</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>",
     ]
     for a in arts:
-        rows.append(f"  <url><loc>{SITE}/blog/{a['slug']}.html</loc><lastmod>{a.get('updated', a['date'])}</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>")
+        loc = f"{SITE}/blog/{a['slug']}.html"
+        rows.append(f"  <url><loc>{loc}</loc><lastmod>{lm(loc, a.get('updated', a['date']))}</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>")
     # Free tools (hand-written pages, not built from Markdown).
     rows.append(f"  <url><loc>{SITE}/tools/</loc><lastmod>{TOOLS_INDEX_DATE}</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>")
     for t, mod in TOOLS:
@@ -492,6 +610,16 @@ def write_sitemap(arts):
     rows.append(f"  <url><loc>{SITE}/support.html</loc><lastmod>2026-10-14</lastmod><changefreq>monthly</changefreq><priority>0.4</priority></url>")
     rows.append(f"  <url><loc>{SITE}/privacy.html</loc><lastmod>2026-10-13</lastmod><changefreq>yearly</changefreq><priority>0.2</priority></url>")
     rows.append(f"  <url><loc>{SITE}/terms.html</loc><lastmod>2026-10-13</lastmod><changefreq>yearly</changefreq><priority>0.2</priority></url>")
+    # Apply the later-date rule to every row, and keep hand-added URLs (like /planner/).
+    rows = [re.sub(r"<loc>([^<]+)</loc><lastmod>([^<]+)</lastmod>", lambda m: f"<loc>{m.group(1)}</loc><lastmod>{lm(m.group(1), m.group(2))}</lastmod>", r) for r in rows]
+    have = {re.search(r"<loc>([^<]+)</loc>", r).group(1) for r in rows}
+    try:
+        for line in open(os.path.join(ROOT, "sitemap.xml")).read().splitlines():
+            m = re.search(r"<loc>([^<]+)</loc>", line)
+            if m and m.group(1) not in have:
+                rows.append(line)
+    except OSError:
+        pass
     xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "\n".join(rows) + "\n</urlset>\n"
     open(os.path.join(ROOT, "sitemap.xml"), "w").write(xml)
 

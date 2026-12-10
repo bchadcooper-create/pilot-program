@@ -67,3 +67,15 @@ Elite HRV, when shift workers should measure HRV: take the reading after your ma
 AOPA Fit to fly, avoid injuries (2023): long cockpit sitting leaves the body stiff; bodyweight warm-ups before moving aircraft. https://aopa.org/news-and-media/all-news/2023/january/pilot/fit-to-fly-avoid-injuries
 Mayo Clinic, sitting risks: prolonged sitting linked to higher blood pressure, blood sugar and waist circumference. https://www.mayoclinic.org/healthy-lifestyle/adult-health/expert-answers/sitting/faq-20058005
 Flight Crew Fitness related articles for internal links: /blog/hotel-gym-workout-for-pilots.html (hotel gym improvisation). Link to other articles in this batch by their slug once you know it.
+Schoenfeld and Contreras 2013, Strength Cond J: soreness appears about 6 to 8 hours after hard exercise and peaks near 48 hours; lengthening (lowering) actions cause the most; soreness should not be used as a definitive gauge of results; high soreness is a sign the muscle's repair capacity was exceeded. https://bretcontreras.com/wp-content/uploads/Is-Postexercise-Muscle-Soreness-a-Valid-Indicator-of-Muscular-Adaptations.pdf
+Nosaka, Newton and Sacco 2002, Scand J Med Sci Sports: poor correlations between soreness and other markers of muscle damage; soreness is a poor reflector of damage. https://pubmed.ncbi.nlm.nih.gov/12453160/
+McHugh 2003, Scand J Med Sci Sports: the repeated bout effect, a single bout of eccentric exercise protects against damage from later bouts. https://pubmed.ncbi.nlm.nih.gov/12641640/
+Nosaka et al. 2001, Eur J Appl Physiol: a first bout of 6 maximal eccentric reps gave a repeated bout effect two weeks later similar to a first bout of 24. https://pubmed.ncbi.nlm.nih.gov/11513318/
+Nosaka and Newton 2002, J Strength Cond Res: repeating eccentric exercise 2 and 4 days after the first bout did not worsen muscle damage or slow recovery. https://pubmed.ncbi.nlm.nih.gov/11834116/
+Dupuy et al. 2018, Front Physiol meta-analysis of 99 studies: massage reduced soreness most; active recovery, compression garments, immersion, contrast water and cryotherapy also reduced it; stretching did not. https://pmc.ncbi.nlm.nih.gov/articles/PMC5932411/
+
+New sources: when an article needs a fact that is not above, open the source, confirm the number on the page, and add one line here in the same format in the same commit. Never cite a source you have not opened.
+
+## Video (optional front matter)
+Every daily article carries one video, placed under the byline as a tap-to-play player with VideoObject structured data. Use exactly one of `youtube` (an 11 character id of a live Short on our channel) or `src` (an https MP4 under 10 MB in our R2 media storage, which then also needs `poster`). Fields: title, description (what the video shows, plain words), duration (whole seconds), upload_date (YYYY-MM-DD), vertical (true for 9:16), optional poster and caption. For a vertical Short, set `poster` to a JPEG frame from the clip (720x1280), because YouTube's default thumbnail is letterboxed. Example: blog/src/muscle-soreness-after-workout-pilots.md.
+

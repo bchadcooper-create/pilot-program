@@ -25,6 +25,16 @@ h1{font-size:2.125rem;line-height:1.18;font-weight:800;color:#fff;margin:8px 0 1
 .byline b{color:var(--text);font-weight:600}
 .hero{border-radius:16px;overflow:hidden;margin:0 0 28px;border:1px solid var(--border);background:var(--bg2)}
 .hero img{display:block;width:100%;height:auto}
+.video{margin:0 auto 28px;border-radius:16px;overflow:hidden;border:1px solid var(--border);background:#000;position:relative}
+.video.v{max-width:340px;aspect-ratio:9/16}
+.video.h{aspect-ratio:16/9}
+.video button,.video video,.video iframe{display:block;width:100%;height:100%;border:0;padding:0;margin:0;background:#000}
+.video button{cursor:pointer;position:relative}
+.video button img{width:100%;height:100%;object-fit:cover;display:block}
+.video .play{position:absolute;left:50%;top:50%;width:72px;height:72px;margin:-36px 0 0 -36px;border-radius:50%;background:var(--gold-grad);box-shadow:0 4px 24px rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center}
+.video .play::after{content:'';border-style:solid;border-width:13px 0 13px 22px;border-color:transparent transparent transparent #080d17;margin-left:5px}
+.video button:hover .play{filter:brightness(1.1)}
+.vcap{font-size:.8125rem;color:var(--muted);text-align:center;margin:-18px auto 28px;max-width:520px}
 .takeaways{background:var(--panel);border:1px solid var(--border);border-left:3px solid var(--gold);border-radius:0 12px 12px 0;padding:18px 20px;margin:0 0 28px}
 .takeaways h2{font-family:var(--mono);font-size:.6875rem;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin:0 0 10px}
 .takeaways ul{margin:0;padding-left:20px}
@@ -94,4 +104,5 @@ footer.bottom{border-top:1px solid var(--border);margin-top:50px;padding:28px 0 
 footer.bottom a{color:var(--muted);text-decoration:none;margin-right:16px}
 footer.bottom a:hover{color:var(--gold)}
 .intro{font-size:1.125rem;color:var(--text)}
-@media (max-width:600px){.logo{font-size:.8125rem;letter-spacing:.08em}h1{font-size:1.75rem}body{font-size:1rem}nav.topnav a:not(.cta){display:none}.card.feat h3{font-size:1.375rem}}
+
+@media (max-width:600px){.video.v{max-width:300px}.logo{font-size:.8125rem;letter-spacing:.08em}h1{font-size:1.75rem}body{font-size:1rem}nav.topnav a:not(.cta){display:none}.card.feat h3{font-size:1.375rem}}

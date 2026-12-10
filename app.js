@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.110.6 / 20261209_01
+ * Version/build: fcf-v5.110.7 / 20261209_02
  */
 
-const FCF_VERSION = 'fcf-v5.110.6';
-const FCF_BUILD   = '20261209_01';
+const FCF_VERSION = 'fcf-v5.110.7';
+const FCF_BUILD   = '20261209_02';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -6040,6 +6040,7 @@ async function bootAppInner() {
 
   scheduleEntitlementRefresh();
   syncPendingBioEntries().catch(e => console.warn('syncPendingBioEntries failed at boot:', e));
+  syncPendingMeals().catch(e => console.warn('syncPendingMeals failed at boot:', e));
   // BUG FIX (regression from a prior edit pass — this whole block was
   // silently deleted, not intentionally removed): returning from Stripe
   // Checkout. The webhook may land a moment after the redirect, so this
@@ -8637,6 +8638,7 @@ async function refreshOnReconnect() {
   } catch(e) { console.warn('Refreshing profile/sessions on reconnect failed:', e); }
   checkDB();
   syncPendingBioEntries().catch(e => console.warn('syncPendingBioEntries failed:', e));
+  syncPendingMeals().catch(e => console.warn('syncPendingMeals failed:', e));
   if (ST.ouraConnected && ST.ouraAccessToken) syncOuraData().catch(() => {});
   renderPage();
 }
@@ -18800,8 +18802,9 @@ async function loadRecentMealLogs(days) {
       .gte('logged_at', since)
       .order('logged_at', { ascending: true }));
     if (error) throw error;
-    mealCacheReplaceRange(sinceMs, Infinity, data || []);
-    return data || [];
+    const rows = applyPendingMeals(data || [], sinceMs, Infinity);
+    mealCacheReplaceRange(sinceMs, Infinity, rows);
+    return rows;
   } catch(e) { return mealCacheInRange(sinceMs, Infinity); }
 }
 
@@ -23146,12 +23149,22 @@ function sumMealNutrients(items) {
 
 async function saveMealLog(mealType, items, loggedAt) {
   if (!items || !items.length) return null;
-  const mealData = { mealType, items, totals: sumMealNutrients(items) };
+  const mealData = { mealType, items, totals: sumMealNutrients(items), clientId: newMealClientId() };
   const row = { user_id: ST.user?.id || null, logged_at: loggedAt || new Date().toISOString(), meal_type: mealType, meal_data: mealData };
+  let saved;
   try {
-    const { data, error } = await SB.from('meal_logs').insert([row]).select();
+    const { data, error } = await netQuery(SB.from('meal_logs').insert([row]).select(), 10000);
     if (error) throw error;
-    const saved = data?.[0] || { ...row, id: 'local_'+Date.now() };
+    saved = data?.[0] || { ...row, id: 'local_' + mealData.clientId };
+    syncPendingMeals();   // connection is up: send anything queued earlier
+  } catch (e) {
+    if (!mealNetFailure(e)) { console.warn('Saving meal failed:', e); return null; }
+    // No connection: keep it on the phone and send it later.
+    saved = { ...row, id: 'local_' + mealData.clientId, _pending: true };
+    mealPendingSet(mealPendingGet().concat([{ op: 'insert', localId: saved.id, row }]));
+    try { showToast('Saved on your phone. It syncs when you are back online.'); } catch (e2) {}
+  }
+  try {
     ST.todaysMeals = ST.todaysMeals || [];
     ST.todaysMeals.push(saved);
     mealCacheUpsert(saved);
@@ -23170,17 +23183,30 @@ async function saveMealLog(mealType, items, loggedAt) {
 // lunch doesn't quietly move it to "now" in the timeline.
 async function updateMealLog(id, mealType, items, loggedAt) {
   if (!id || !items || !items.length) return null;
-  const mealData = { mealType, items, totals: sumMealNutrients(items) };
+  const prev = (ST.todaysMeals || []).concat(ST.fuelDayMeals || []).find(m => m.id === id) || mealCacheRows().find(m => m.id === id);
+  const mealData = { mealType, items, totals: sumMealNutrients(items), clientId: (prev && prev.meal_data && prev.meal_data.clientId) || undefined };
   const row = { meal_type: mealType, meal_data: mealData };
-  try {
-    const { data, error } = await SB.from('meal_logs').update(row).eq('id', id).select();
-    if (error) throw error;
-    const saved = data?.[0] || { id, user_id: ST.user?.id || null, logged_at: loggedAt || new Date().toISOString(), meal_type: mealType, meal_data: mealData };
+  const local = (extra) => ({ ...(prev || { id, user_id: ST.user?.id || null, logged_at: loggedAt || new Date().toISOString() }), ...row, ...extra });
+  const put = saved => {
     ST.todaysMeals = (ST.todaysMeals || []).map(m => m.id === id ? saved : m);
+    if (ST.fuelDayMeals) ST.fuelDayMeals = ST.fuelDayMeals.map(m => m.id === id ? saved : m);
     mealCacheUpsert(saved);
     return saved;
+  };
+  // A meal that has not reached the server yet: change the queued copy.
+  if (isLocalMealId(id)) {
+    mealPendingSet(mealPendingGet().map(o => o.op === 'insert' && o.localId === id ? { ...o, row: { ...o.row, ...row } } : o));
+    return put(local({ _pending: true }));
+  }
+  try {
+    const { data, error } = await netQuery(SB.from('meal_logs').update(row).eq('id', id).select(), 10000);
+    if (error) throw error;
+    return put(data?.[0] || local({}));
   } catch(e) {
-    return null;
+    if (!mealNetFailure(e)) return null;
+    mealPendingSet(mealPendingGet().filter(o => !(o.op === 'update' && o.id === id)).concat([{ op: 'update', id, row }]));
+    try { showToast('Saved on your phone. It syncs when you are back online.'); } catch (e2) {}
+    return put(local({ _pending: true }));
   }
 }
 
@@ -23240,6 +23266,104 @@ function mealCacheUpsert(row) {
 }
 function mealCacheRemove(id) { mealCacheStore(mealCacheRows().filter(r => r.id !== id)); }
 
+// ─── MEALS LOGGED OFFLINE (Dec 9 2026) ──────────────────────────────────────
+// Chad: meals should work like workouts on a plane. Until now a meal saved
+// without a connection failed, and the meal builder then cleared the draft
+// anyway, so the meal was simply gone.
+//
+// Now a save, edit or delete that cannot reach the server is kept in a
+// per-account queue on the phone and shows straight away. The queue is sent
+// in order when the connection returns (reconnect, launch, or the next save
+// that gets through). Each new meal carries a clientId in meal_data; before
+// inserting a queued meal the server is asked whether that clientId is
+// already there, so a save that landed but whose answer was lost is never
+// stored twice. Only network failures are queued: anything the server itself
+// refuses still reports an error and keeps the draft.
+const MEAL_PENDING = 'meal_pending';
+const MEAL_PENDING_MAX_TRIES = 8;
+function mealPendingGet() { const v = devCacheGet(MEAL_PENDING); return Array.isArray(v) ? v : []; }
+function mealPendingSet(list) { devCacheSet(MEAL_PENDING, list); }
+function isLocalMealId(id) { return typeof id === 'string' && id.indexOf('local_') === 0; }
+function mealNetFailure(e) {
+  if (deviceOffline()) return true;
+  const m = String((e && (e.message || e.details || e)) || '');
+  return (e && e.name === 'AuthRetryableFetchError') || /offline|timeout|failed to fetch|load failed|network|internet connection/i.test(m);
+}
+function newMealClientId() { return 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+// Server rows for a time range, with this phone's unsent changes laid on top.
+function applyPendingMeals(rows, fromMs, toMs) {
+  const q = mealPendingGet();
+  const deleted = new Set(q.filter(o => o.op === 'delete').map(o => o.id));
+  const updates = {}; q.filter(o => o.op === 'update').forEach(o => { updates[o.id] = o.row; });
+  let out = (rows || []).filter(r => !deleted.has(r.id)).map(r => updates[r.id] ? { ...r, ...updates[r.id], _pending: true } : r);
+  q.filter(o => o.op === 'insert').forEach(o => {
+    const t = new Date(o.row.logged_at).getTime();
+    if (t >= fromMs && t < toMs && !out.some(r => r.id === o.localId)) out.push({ ...o.row, id: o.localId, _pending: true });
+  });
+  return out.sort((a, b) => new Date(a.logged_at) - new Date(b.logged_at));
+}
+function mealSwapLocalId(localId, real) {
+  const swap = list => (list || []).map(m => m.id === localId ? real : m);
+  ST.todaysMeals = swap(ST.todaysMeals);
+  if (ST.fuelDayMeals) ST.fuelDayMeals = swap(ST.fuelDayMeals);
+  mealCacheRemove(localId); mealCacheUpsert(real);
+}
+let _mealSyncRunning = null;
+function syncPendingMeals() {
+  if (_mealSyncRunning) return _mealSyncRunning;
+  _mealSyncRunning = (async () => {
+    if (!ST.user || deviceOffline()) return 0;
+    const list = mealPendingGet();
+    if (!list.length) return 0;
+    const remaining = [];
+    let synced = 0, stop = false;
+    for (const op of list) {
+      if (stop) { remaining.push(op); continue; }
+      try {
+        if (op.op === 'insert') {
+          const cid = op.row.meal_data && op.row.meal_data.clientId;
+          let real = null;
+          if (cid) {
+            const { data: ex, error: e1 } = await netQuery(SB.from('meal_logs').select('*').eq('user_id', ST.user.id).eq('meal_data->>clientId', cid).limit(1), 10000);
+            if (e1) throw e1;
+            real = ex && ex[0];
+          }
+          if (!real) {
+            const { data, error } = await netQuery(SB.from('meal_logs').insert([{ ...op.row, user_id: ST.user.id }]).select(), 10000);
+            if (error) throw error;
+            real = data && data[0];
+          }
+          if (real) mealSwapLocalId(op.localId, real);
+        } else if (op.op === 'update') {
+          const { error } = await netQuery(SB.from('meal_logs').update(op.row).eq('id', op.id).select(), 10000);
+          if (error) throw error;
+        } else if (op.op === 'delete') {
+          const { error } = await netQuery(SB.from('meal_logs').delete().eq('id', op.id), 10000);
+          if (error) throw error;
+        }
+        synced++;
+      } catch (e) {
+        if (mealNetFailure(e)) { remaining.push(op); stop = true; continue; }
+        // Refused by the server: retry a few times in case it was passing,
+        // then drop it rather than block every meal behind it forever.
+        const tries = (op.tries || 0) + 1;
+        if (tries < MEAL_PENDING_MAX_TRIES) remaining.push({ ...op, tries });
+        else console.warn('Dropping a queued meal change the server keeps refusing:', op, e);
+      }
+    }
+    // Anything queued while this ran (a save mid-sync) is kept after it.
+    const added = mealPendingGet().slice(list.length);
+    mealPendingSet(remaining.concat(added));
+    if (synced) {
+      (ST.todaysMeals || []).forEach(m => { if (!isLocalMealId(m.id)) delete m._pending; });
+      try { showToast('Synced ' + synced + (synced === 1 ? ' meal change' : ' meal changes') + ' made offline.'); } catch (e) {}
+      try { if (ST.tab === 'nutrition' || ST.tab === 'today') renderPage(); } catch (e) {}
+    }
+    return synced;
+  })().finally(() => { _mealSyncRunning = null; });
+  return _mealSyncRunning;
+}
+
 async function loadTodaysMeals() {
   if (!ST.user) { ST.todaysMeals = []; return; }
   const dayStart = new Date(); dayStart.setHours(0,0,0,0);
@@ -23250,7 +23374,7 @@ async function loadTodaysMeals() {
       .gte('logged_at', dayStart.toISOString())
       .order('logged_at', { ascending: true }));
     if (error) throw error;
-    ST.todaysMeals = data || [];
+    ST.todaysMeals = applyPendingMeals(data || [], dayStart.getTime(), Infinity);
     mealCacheReplaceRange(dayStart.getTime(), Infinity, ST.todaysMeals);
   } catch(e) {
     const local = mealCacheInRange(dayStart.getTime(), dayEnd.getTime());
@@ -23302,7 +23426,7 @@ async function loadMealsForDay(dayStr) {
       .lt('logged_at', end.toISOString())
       .order('logged_at', { ascending: true }));
     if (error) throw error;
-    ST.fuelDayMeals = data || [];
+    ST.fuelDayMeals = applyPendingMeals(data || [], start.getTime(), end.getTime());
     mealCacheReplaceRange(start.getTime(), end.getTime(), ST.fuelDayMeals);
   } catch (e) {
     ST.fuelDayMeals = mealCacheInRange(start.getTime(), end.getTime());
@@ -23318,7 +23442,23 @@ function fuelStepDay(delta) {
 function fuelBackToToday() { ST.fuelDay = null; ST.fuelDayMeals = null; renderPage(); }
 
 async function deleteMealLog(id) {
-  try { await SB.from('meal_logs').delete().eq('id', id); mealCacheRemove(id); } catch(e) { console.warn('Deleting meal log failed:', e); showToast('⚠️ Could not delete. Try again.'); }
+  if (isLocalMealId(id)) {
+    // Never reached the server: drop it from the queue and that is all.
+    mealPendingSet(mealPendingGet().filter(o => !(o.op === 'insert' && o.localId === id)));
+    mealCacheRemove(id);
+  } else {
+    try {
+      const { error } = await netQuery(SB.from('meal_logs').delete().eq('id', id), 10000);
+      if (error) throw error;
+      mealCacheRemove(id);
+    } catch(e) {
+      if (mealNetFailure(e)) {
+        mealPendingSet(mealPendingGet().filter(o => o.id !== id).concat([{ op: 'delete', id }]));
+        mealCacheRemove(id);
+        showToast('Removed on your phone. It syncs when you are back online.');
+      } else { console.warn('Deleting meal log failed:', e); showToast('⚠️ Could not delete. Try again.'); }
+    }
+  }
   ST.todaysMeals = (ST.todaysMeals || []).filter(m => m.id !== id);
   // Also the day being viewed, or a meal removed from a past day stays on
   // screen until the page is rebuilt from scratch.
@@ -25244,7 +25384,7 @@ async function renderNutrition(p) {
       typeMeals.forEach(m => {
         const t = m.meal_data.totals;
         const timeStr = m.logged_at ? new Date(m.logged_at).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}) : '';
-        parts.push('<div class="fb" style="margin:14px 0 6px"><span style="font-family:var(--mono);font-size:0.625rem;letter-spacing:.13em;color:var(--muted)">'+type.toUpperCase()+'</span>'+(timeStr?'<span style="font-family:var(--mono);font-size:0.625rem;color:var(--gold)">'+timeStr+'</span>':'')+'</div>');
+        parts.push('<div class="fb" style="margin:14px 0 6px"><span style="font-family:var(--mono);font-size:0.625rem;letter-spacing:.13em;color:var(--muted)">'+type.toUpperCase()+(m._pending?' <span style="color:var(--amber)">· WAITING TO SYNC</span>':'')+'</span>'+(timeStr?'<span style="font-family:var(--mono);font-size:0.625rem;color:var(--gold)">'+timeStr+'</span>':'')+'</div>');
         parts.push('<div class="card" style="padding:12px 16px">');
         m.meal_data.items.forEach(item => {
           parts.push('<div style="padding:6px 0;border-bottom:1px solid var(--border)">');
@@ -26276,14 +26416,18 @@ async function finishMealBuilder() {
     return;
   }
   const mb = ST.mealBuilder;
+  let ok = null;
   await withDialogSpinner(mb.editingId ? 'Saving changes…' : 'Logging meal…', async () => {
     if (mb.editingId) {
-      await updateMealLog(mb.editingId, mb.mealType, mb.items, mb.editingLoggedAt);
+      ok = await updateMealLog(mb.editingId, mb.mealType, mb.items, mb.editingLoggedAt);
     } else {
-      await saveMealLog(mb.mealType, mb.items);
+      ok = await saveMealLog(mb.mealType, mb.items);
     }
   });
-  clearMealBuilderState(); // saved for real now, so the draft goes
+  // A real refusal keeps the draft so nothing typed is lost. (Before Dec 9
+  // 2026 the draft was cleared even when the save failed.)
+  if (!ok) { showBigToast('Could not save that meal. Your entries are still here; try again.', 'error'); return; }
+  clearMealBuilderState(); // saved (or queued on the phone), so the draft goes
   ST.mealBuilder = null;
   renderPage();
 }

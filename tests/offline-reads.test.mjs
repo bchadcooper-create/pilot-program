@@ -7,7 +7,7 @@ let pass = 0, fail = 0;
 const t = (n, c, got) => { c ? (pass++, console.log('  ok   ' + n)) : (fail++, console.log('  FAIL ' + n + (got !== undefined ? '  got ' + JSON.stringify(got) : ''))); };
 
 const fns = ['deviceOffline', 'netQuery', 'devCacheGet', 'devCacheSet', 'mealCacheRows', 'mealCacheStore', 'mealCacheReplaceRange',
-  'mealCacheInRange', 'mealCacheUpsert', 'mealCacheRemove', 'loadTodaysMeals', 'loadRecentMealLogs', 'fuelDayStart', 'loadMealsForDay',
+  'mealCacheInRange', 'mealCacheUpsert', 'mealCacheRemove', 'mealPendingGet', 'mealPendingSet', 'isLocalMealId', 'mealNetFailure', 'applyPendingMeals', 'loadTodaysMeals', 'loadRecentMealLogs', 'fuelDayStart', 'loadMealsForDay',
   'deleteMealLog', 'loadSessionCache', 'sessionsFromRows'];
 function world({ online = true, rows = [], hang = false, sessions = [] } = {}) {
   const mem = {};
@@ -27,7 +27,7 @@ function world({ online = true, rows = [], hang = false, sessions = [] } = {}) {
   // Object.keys(localStorage) in loadSessionCache: give it a real-looking object.
   const lsProxy = new Proxy(localStorage, { ownKeys: () => Object.keys(mem), getOwnPropertyDescriptor: (o, k) => ({ enumerable: true, configurable: true, value: mem[k] }) });
   env.localStorage = lsProxy;
-  const code = [liftConst('MEAL_CACHE_DAYS'), liftConst('SESSION_CACHE_KEY'), 'let _sessionRetryTimer = null;', ...fns.map(lift)].join('\n\n');
+  const code = [liftConst('MEAL_CACHE_DAYS'), liftConst('MEAL_PENDING'), liftConst('SESSION_CACHE_KEY'), 'let _sessionRetryTimer = null;', ...fns.map(lift)].join('\n\n');
   const api = new Function(...Object.keys(env), code + '\nreturn {' + fns.join(',') + '};')(...Object.values(env));
   return { api, ST, mem, navigator, calls, set: o => { if ('rows' in o) rows = o.rows; if ('hang' in o) hang = o.hang; } };
 }

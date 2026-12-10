@@ -130,7 +130,7 @@ function makeHelpers(todayIso) {
   t('the empty state distinguishes a past day', fn.includes('Nothing logged on this day.'));
 
   // Edit and Remove are on every meal row, past days included.
-  const del = src.slice(src.indexOf('async function deleteMealLog'), src.indexOf('async function deleteMealLog') + 700);
+  const del = src.slice(src.indexOf('async function deleteMealLog'), src.indexOf('async function deleteMealLog') + 2500);
   t('delete also clears the viewed day', /ST\.fuelDayMeals = ST\.fuelDayMeals\.filter/.test(del));
   const edit = src.slice(src.indexOf('function editMealLog'), src.indexOf('function editMealLog') + 700);
   t('edit looks in the viewed day too', /ST\.fuelDayMeals \|\| \[\]\)\.find/.test(edit));

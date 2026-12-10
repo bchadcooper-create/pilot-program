@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.110.7 / 20261209_02
+ * Version/build: fcf-v5.110.8 / 20261210_01
  */
 
-const FCF_VERSION = 'fcf-v5.110.7';
-const FCF_BUILD   = '20261209_02';
+const FCF_VERSION = 'fcf-v5.110.8';
+const FCF_BUILD   = '20261210_01';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -1268,8 +1268,16 @@ WORKOUTS.hotel['Cardio'] = {
 };
 
 WORKOUTS.room = {};
+// Hotel room warm-ups used to borrow the gym session's first few, which put
+// a kettlebell squat, a band pull-apart, a scapular pullup (needs a bar) and a
+// pullup-bar hang in a room with no equipment (Chad, Dec 10 2026, mid-workout
+// with no band). Each slot now holds a move that needs only the floor, a wall,
+// a chair or a door.
 WORKOUTS.room['Lower Body'] = {
-  taxi: WORKOUTS.comm['Lower Body'].taxi.slice(0,3),
+  taxi: [
+    ...WORKOUTS.comm['Lower Body'].taxi.slice(0,2),
+    ex('r_lb_t3','Leg Swings (Front & Side)','10/direction',1,'Hold a wall or door frame. Swing each leg front to back, then side to side. Loosens the hips before squatting.',false,'reps_only'),
+  ],
   takeoff: [
     ex('r_lb_to1','Single Leg Squat (Pistol)','4×5/leg',4,'Assisted or full. Best bodyweight lower body exercise.',false,'reps_only'),
     ex('r_lb_to2','Hamstring Raise (Nordic Curl)','3×5',3,'Feet anchored under bed or door. Lower as slowly as possible.',false,'reps_only'),
@@ -1284,7 +1292,11 @@ WORKOUTS.room['Lower Body'] = {
   landing: WORKOUTS.comm['Lower Body'].landing,
 };
 WORKOUTS.room['Upper Push'] = {
-  taxi: WORKOUTS.comm['Upper Push'].taxi.slice(0,2),
+  taxi: [
+    WORKOUTS.comm['Upper Push'].taxi[0],
+    ex('r_up_t2','Prone Y-T-W (Floor)','2×10 each',2,'Face down on the floor, forehead resting on a towel, thumbs up. Lift your arms into a Y, then a T, then a W. Squeeze your shoulder blades. No weight needed.',false,'reps_only'),
+    WORKOUTS.comm['Upper Push'].taxi[2],
+  ],
   takeoff: [
     ex('r_up_to1','Archer Pushup','4×5/side',4,'One arm supports, one extends.',false,'reps_only'),
     ex('r_up_to2','Pike Pushup','4×10',4,'Hips high, head toward floor.',false,'reps_only'),
@@ -1299,7 +1311,10 @@ WORKOUTS.room['Upper Push'] = {
   landing: WORKOUTS.comm['Upper Push'].landing,
 };
 WORKOUTS.room['Upper Pull'] = {
-  taxi: WORKOUTS.comm['Upper Pull'].taxi.slice(0,2),
+  taxi: [
+    WORKOUTS.comm['Upper Pull'].taxi[0],
+    ex('r_ul_t2','Prone Y-T-W (Floor)','2×10 each',2,'Face down on the floor, forehead resting on a towel, thumbs up. Lift your arms into a Y, then a T, then a W. Squeeze your shoulder blades. No weight needed.',false,'reps_only'),
+  ],
   takeoff: [
     ex('r_ul_to1','Pullups (bar if available)','5×max',5,'Every rep near-failure.',false,'reps_only'),
     ex('r_ul_to2','Table / Inverted Row','4×12',4,'Heels on floor under table, pull chest to edge.'),
@@ -1310,7 +1325,10 @@ WORKOUTS.room['Upper Pull'] = {
     ex('r_ul_er3','Door Frame Row','3×12',3,'Hold frame, lean back, pull chest to hands.'),
     ex('r_ul_er4','Superman Hold','3×30s',3,'Lie face down, extend arms and legs, hold.',true,'timed'),
   ],
-  landing: WORKOUTS.comm['Upper Pull'].landing,
+  landing: [
+    WORKOUTS.comm['Upper Push'].landing.find(e => e.name === 'Lat Overhead Stretch'),
+    ...WORKOUTS.comm['Upper Pull'].landing.filter(e => e.name !== 'Lat Hang Stretch'),
+  ],
 };
 WORKOUTS.room['Power / Plyo'] = {
   taxi: WORKOUTS.comm['Power / Plyo'].taxi,
@@ -1746,6 +1764,7 @@ const EX_REGION_TAGS = {
   "Pogo Hop": 'K A',
   "Preacher Curl": 'E',
   "Prone Y-T-W Raises": 'S',
+  "Prone Y-T-W (Floor)": 'S',
   "Pullover (Machine)": 'S',
   "Pullups": 'S E',
   "Pullups (bar if available)": 'S E',
@@ -1917,7 +1936,9 @@ const INJURY_PHASE_POOLS = {
 // honest swap for a lateral raise on a flagged shoulder. `used` holds names
 // already in the workout so a swap never doubles an exercise.
 function findInjurySafeSwap(exItem, phase, used) {
-  const safe = n => n !== exItem.name && !(used && used.has(n)) && !exerciseRegionTags(n).some(t => ST.injuries.includes(t));
+  const roomOnly = ST.env === 'room';
+  const safe = n => n !== exItem.name && !(used && used.has(n)) && !exerciseRegionTags(n).some(t => ST.injuries.includes(t))
+    && (!roomOnly || roomOkNames().has(n));
   const alts = getAlternates(exItem.name);
   const first = alts.find(a => safe(a.name));
   if (first) return first;
@@ -16166,6 +16187,11 @@ const ALTERNATES_ADDED_2026_12_01 = {
     {name:'Banded Upright Row',target:'3×15',note:'Stand on the band. Travel version.',inputType:'reps_only'},
     {name:'DB Lateral Raise',target:'3×15',note:'Safer shoulder option that trains the same delts.'},
   ],
+  'Prone Y-T-W (Floor)': [
+    {name:'Band Pull-Apart',target:'3×20',note:'Same rear delts and upper back, if you have a band.',inputType:'reps_only'},
+    {name:'Prone Y-T-W Raises',target:'3×8 each',note:'Same shapes on a bench with light plates.',inputType:'reps_only'},
+    {name:'Superman Hold',target:'3×30s',note:'Face down, arms and legs lifted. Upper back and spine, no equipment.',inputType:'timed'},
+  ],
   'Wall Slide': [
     {name:'Prone Y-T-W Raises',target:'3×8 each',note:'Face down on a bench or floor. Lower traps and rear delts.',inputType:'reps_only'},
     {name:'Banded Face Pull',target:'3×15',note:'Band at eye height, pull to the forehead.',inputType:'reps_only'},
@@ -16346,13 +16372,32 @@ const ALTERNATES_ADDED_2026_12_01 = {
   ],
 };
 
+// Dec 10 2026: three hotel room exercises had only gym alternates, so in a
+// room the Alternate sheet came up empty for them. These give each one a
+// swap that needs no equipment.
+const ALTERNATES_ROOM_2026_12_10 = {
+  'Push-Up': [
+    {name:'Wall Push-Up',target:'3×15',note:'Easier: hands on the wall.',inputType:'reps_only'},
+    {name:'Decline Pushup',target:'3×12',note:'Harder: feet on the bed.',inputType:'reps_only'},
+    {name:'Slow Pushup',target:'3×8',note:'4 seconds down, 2 second pause. Same muscles, more time under tension.',inputType:'reps_only'},
+  ],
+  'Chinups': [
+    {name:'Table / Inverted Row',target:'4×12',note:'No bar: lie under a sturdy table and pull your chest to the edge.',inputType:'reps_only'},
+    {name:'Door Frame Row',target:'3×12',note:'Hold the frame, lean back, pull your chest to your hands.',inputType:'reps_only'},
+  ],
+  'Russian Twist': [
+    {name:'Bicycle Crunch',target:'3×20',note:'Same obliques, lying on your back.',inputType:'reps_only'},
+    {name:'Dead Bug',target:'3×10/side',note:'Core control without the twist. Easier on the lower back.',inputType:'reps_only'},
+  ],
+};
+
 // Merged by concatenation, never replacement: if a key somehow exists in both,
 // the curated list above keeps its order and the new suggestions follow it.
-Object.keys(ALTERNATES_ADDED_2026_12_01).forEach(k => {
-  const incoming = ALTERNATES_ADDED_2026_12_01[k];
+[ALTERNATES_ADDED_2026_12_01, ALTERNATES_ROOM_2026_12_10].forEach(extra => Object.keys(extra).forEach(k => {
+  const incoming = extra[k];
   if (!ALTERNATES[k]) { ALTERNATES[k] = incoming; return; }
   incoming.forEach(it => { if (!ALTERNATES[k].some(x => x.name === it.name)) ALTERNATES[k].push(it); });
-});
+}));
 
 // Chad, Dec 1 2026: he swapped a Back Squat for a Hack Squat, then tried to
 // swap back and the Hack Squat had no alternates at all, even though it had
@@ -16408,6 +16453,54 @@ function getAlternates(exName) {
   return _altIndex[exName] || [];
 }
 
+// Chad, Dec 10 2026, in a hotel room with no band: "it says to do band pull
+// aparts, I don't have a band, and when I choose alternate the only
+// alternates that pop up are commercial gym alternates." The alternates list
+// knew nothing about where you are. In a hotel room it now offers only moves
+// that need nothing but the floor, a wall, a chair, a bed, a door or a towel:
+// every exercise the room workouts use, plus the reviewed list below. An
+// unknown name counts as needing equipment, so a new gym exercise can never
+// leak into the room list by default.
+const ROOM_OK_EXTRA = [
+  '90/90 Hip Switch', 'Achilles / Calf Stretch', 'Ankle Circles', 'Ankle Circles + Dorsiflexion', 'Ankle Hop',
+  'Arm Circles (progressive)', 'Bicycle Crunch', 'Bird Dog', 'Bodyweight Squat', 'Brisk Walk Ramp-Up', 'Burpee',
+  'Calf Raise (step)', 'Cat-Cow', 'Chair Dips', 'Chest Doorway Stretch', "Child's Pose", "Child's Pose + Reach",
+  'Cool-Down Walk', 'Couch Stretch', 'Cross-Body Shoulder Stretch', 'Dead Bug', 'Decline Pushup',
+  'Diaphragmatic Breathing', 'Door Frame Row', 'Doorframe Chest Stretch', 'Downward Dog Calf Pumps',
+  'Explosive Pushup', 'Flutter Kicks', 'Full Body Stretch', 'Full Body Stretch Circuit', 'Full Mobility Circuit',
+  'Glute Bridge', 'Hamstring Raise (Nordic Curl)', 'Hip 90/90', 'Hip 90/90 Rotation Drill', 'Hip 90/90 Stretch',
+  'Hip Flexor Lunge Stretch', 'Hip Flexor Stretch', 'Inverted Row / Door Row', 'Jump Lunge', 'Jumping Jacks',
+  'Kneeling Hip Flexor Stretch', 'Lat Overhead Stretch', 'Leg Raise', 'Leg Swings (Front & Side)', 'Legs Up the Wall',
+  'Light Squat Jumps', 'Lunge (Walking)', 'March in Place', 'Mountain Climbers', 'Neck Mobility Protocol', 'Neck Rolls',
+  'Non-Sleep Deep Rest (NSDR)', 'Physiological Sigh', 'Pigeon Pose', 'Pike Pushup', 'Plank', 'Pogo Hop',
+  'Prone Y-T-W (Floor)', 'Push-Up', 'Pushup Variations', 'Quad Stretch', 'Reverse Lunge', 'Russian Twist',
+  'Scissor Kicks', 'Seated Arm Circles', 'Seated Calf Stretch (Strap or Towel)', 'Seated Figure-4 Stretch',
+  'Seated Forward Fold', 'Shoulder Rolls', 'Single Leg Split Squat', 'Single Leg Squat (Pistol)',
+  'Single-Leg Calf Raise', 'Single-Leg Glute Bridge', 'Single-Leg Hip Thrust', 'Sit-Up', 'Sit-to-Stand',
+  'Slow Bodyweight Squat', 'Slow Pushup', 'Split Jump', 'Split Squat', 'Squat Jump', 'Standing Calf Stretch',
+  'Standing Hamstring Stretch', 'Standing Hip Flexor Stretch', 'Step-Up', 'Superman Hold', 'Supine Hamstring Stretch',
+  'Table / Inverted Row', 'Thoracic Extension (chair)', 'Thoracic Rotation (seated)', 'Thread the Needle',
+  'Towel Curl', 'Triceps Overhead Stretch', 'Walking', 'Walking High Knees', 'Wall Push-Up', 'Wall Slide',
+  "World's Greatest Stretch", 'Zone 2 Walk',
+];
+let _roomOk = null;
+function roomOkNames() {
+  if (_roomOk) return _roomOk;
+  const s = new Set(ROOM_OK_EXTRA);
+  Object.values((typeof WORKOUTS !== 'undefined' && WORKOUTS.room) || {}).forEach(w => {
+    ['taxi', 'takeoff', 'enroute', 'landing'].forEach(ph => ((w && w[ph]) || []).forEach(e => { if (e && e.name) s.add(e.name); }));
+  });
+  return (_roomOk = s);
+}
+// The alternates to offer for the place you're working out. Only a hotel
+// room is narrowed; a gym or band session keeps the full list.
+function alternatesFor(exName, env) {
+  const all = getAlternates(exName);
+  if (env !== 'room') return all;
+  const ok = roomOkNames();
+  return all.filter(a => ok.has(a.name));
+}
+
 // BUG FIX (reported: tapping Swap In on an AI substitute threw "JS ERROR:
 // SyntaxError: Unexpected EOF"). Three buttons on this sheet carried a whole
 // exercise as JSON inside a single-quoted onclick='...' attribute. The first
@@ -16427,7 +16520,7 @@ function findWorkoutExById(exId) {
 }
 function swapCuratedAlternate(exId, i) {
   const exItem = findWorkoutExById(exId);
-  const alt = exItem ? getAlternates(exItem.name)[i] : null;
+  const alt = exItem ? alternatesFor(exItem.name, ST.env)[i] : null;
   if (!alt) { showToast('Could not find that alternate. Close this sheet and try again.'); return; }
   swapExercise(exId, alt);
   closeModal();
@@ -16437,7 +16530,8 @@ function showAlternates(exId, exName, phaseKey) {
   if (root) root.innerHTML = alternatesSheetHtml(exId, exName, phaseKey);
 }
 function alternatesSheetHtml(exId, exName, phaseKey) {
-  const alts = getAlternates(exName);
+  const alts = alternatesFor(exName, ST.env);
+  const hiddenForRoom = ST.env === 'room' ? getAlternates(exName).length - alts.length : 0;
   const parts = [];
   parts.push('<div class="modal-bg" onclick="if(event.target===this)closeModal()">');
   parts.push('<div class="modal-sheet" style="max-height:85vh;overflow-y:auto">');
@@ -16447,7 +16541,7 @@ function alternatesSheetHtml(exId, exName, phaseKey) {
     parts.push('<div class="alert alert-warn" style="margin-bottom:12px"><div>You have sets logged for this one. Swapping replaces the exercise and clears those sets.</div></div>');
   }
   if (alts.length) {
-    parts.push('<div style="font-size:0.75rem;color:var(--muted);margin-bottom:14px">Same muscle group, different movement. Tap to swap in.</div>');
+    parts.push('<div style="font-size:0.75rem;color:var(--muted);margin-bottom:14px">Same muscle group, different movement.'+(hiddenForRoom ? ' Showing only moves that need no equipment.' : '')+' Tap to swap in.</div>');
     alts.forEach((alt, altIdx) => {
       parts.push('<div style="background:var(--bg3);border:1.5px solid var(--border);border-radius:10px;padding:14px;margin-bottom:10px">');
       parts.push('<div style="font-weight:700;font-size:0.875rem;margin-bottom:3px">'+alt.name+'</div>');
@@ -16457,7 +16551,7 @@ function alternatesSheetHtml(exId, exName, phaseKey) {
       parts.push('</div>');
     });
   } else {
-    parts.push('<div style="font-size:0.75rem;color:var(--muted);margin-bottom:14px">No alternates specifically curated for this exercise yet. Search the catalog or create your own below.</div>');
+    parts.push('<div style="font-size:0.75rem;color:var(--muted);margin-bottom:14px">'+(hiddenForRoom ? 'None of the alternates for this one work without equipment. Search the catalog or create your own below.' : 'No alternates specifically curated for this exercise yet. Search the catalog or create your own below.')+'</div>');
   }
 
   parts.push('<div style="border-top:1px solid var(--border);margin-top:6px;padding-top:14px">');
@@ -16510,7 +16604,7 @@ const WARMUP_MOBILITY_NAMES = new Set([
   'Cable Shoulder External Rotation', 'Cable Shoulder Internal Rotation',
   'Brisk Walk Ramp-Up', 'Cat-Cow', 'Dead Bug', 'Full Mobility Circuit',
   'Hip 90/90', 'Jump Rope / Ankle Bouncing', 'Lateral Band Walk',
-  'Leg Swings (Front & Side)', 'Prone Y-T-W Raises', 'Scapular Pullup',
+  'Leg Swings (Front & Side)', 'Prone Y-T-W Raises', 'Prone Y-T-W (Floor)', 'Scapular Pullup',
   'Thoracic Extension (chair)', 'Walking High Knees', 'Wall Slide',
   'Kettlebell Goblet Squat (Warmup)',
 ]);

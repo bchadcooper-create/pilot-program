@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.110.5 / 20261208_02
+ * Version/build: fcf-v5.110.6 / 20261209_01
  */
 
-const FCF_VERSION = 'fcf-v5.110.5';
-const FCF_BUILD   = '20261208_02';
+const FCF_VERSION = 'fcf-v5.110.6';
+const FCF_BUILD   = '20261209_01';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -12372,8 +12372,7 @@ async function loadCalendarRange() {
     // just hang. Race against a timeout so we always fall through to the
     // local fallback below within a few seconds instead of leaving the caller
     // waiting on a promise that may never settle.
-    const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 6000));
-    const { data, error } = await Promise.race([query, timeout]);
+    const { data, error } = await netQuery(query, 6000);
     if (error) throw error;
     const sessions = (data||[]).map(r => r.session_data ? {...r.session_data, _key: r.session_key} : null).filter(Boolean);
     // Mirror the fetched window locally so a future cold offline launch can
@@ -15359,6 +15358,8 @@ async function loadSessionCache(isRetry) {
   let fresh = null;
   if (ST.user) {
     try {
+      // Offline: straight to the phone's copy (see OFFLINE READS).
+      if (deviceOffline()) throw new Error('offline');
       const { data, error } = await withTimeout(SB.from('workout_sessions')
         .select('session_key,session_data,started_at').eq('user_id', ST.user.id)
         .order('started_at', { ascending: true }), 20000);
@@ -18791,15 +18792,17 @@ async function setTheChocks() {
 // the fuel trend, which classifyTrend can't do anything with off a single day.
 async function loadRecentMealLogs(days) {
   if (!ST.user) return [];
-  const since = new Date(Date.now() - (days||14)*86400000).toISOString();
+  const sinceMs = Date.now() - (days||14)*86400000;
+  const since = new Date(sinceMs).toISOString();
   try {
-    const { data, error } = await SB.from('meal_logs')
+    const { data, error } = await netQuery(SB.from('meal_logs')
       .select('*').eq('user_id', ST.user.id)
       .gte('logged_at', since)
-      .order('logged_at', { ascending: true });
+      .order('logged_at', { ascending: true }));
     if (error) throw error;
+    mealCacheReplaceRange(sinceMs, Infinity, data || []);
     return data || [];
-  } catch(e) { return []; }
+  } catch(e) { return mealCacheInRange(sinceMs, Infinity); }
 }
 
 // ─── RECENT MEALS ─────────────────────────────────────────────────────
@@ -19338,11 +19341,13 @@ async function loadAndDrawCharts() {
   let data = [];
   try {
     const filter = ST.user ? SB.from('weight_log').select('*').eq('user_id', ST.user.id) : SB.from('weight_log').select('*');
-    const { data: d, error } = await filter.order('logged_at', { ascending: true });
+    const { data: d, error } = await netQuery(filter.order('logged_at', { ascending: true }), 8000);
     if (error) throw error;
     data = d || [];
+    devCacheSet('weight_log', data);
   } catch(e) {
-    data = JSON.parse(localStorage.getItem('fcf_bio')||'[]');
+    const kept = devCacheGet('weight_log');
+    data = Array.isArray(kept) && kept.length ? kept : JSON.parse(localStorage.getItem('fcf_bio')||'[]');
   }
   const bodyBox = document.getElementById('trendsBody_body');
   const oldNote = document.getElementById('trendsBodyEmpty'); if (oldNote) oldNote.remove();
@@ -23149,6 +23154,7 @@ async function saveMealLog(mealType, items, loggedAt) {
     const saved = data?.[0] || { ...row, id: 'local_'+Date.now() };
     ST.todaysMeals = ST.todaysMeals || [];
     ST.todaysMeals.push(saved);
+    mealCacheUpsert(saved);
     try { const t = mealData.totals || {}; healthWrite('nutrition', { kcal: t.calories || 0, protein: t.protein || 0, carbs: t.carbs || 0, fat: t.fat || 0, atMs: new Date(row.logged_at).getTime(), name: (items[0] && items[0].description) || mealType }); } catch (e) {}
     scheduleWidgetPush();
     return saved;
@@ -23171,24 +23177,84 @@ async function updateMealLog(id, mealType, items, loggedAt) {
     if (error) throw error;
     const saved = data?.[0] || { id, user_id: ST.user?.id || null, logged_at: loggedAt || new Date().toISOString(), meal_type: mealType, meal_data: mealData };
     ST.todaysMeals = (ST.todaysMeals || []).map(m => m.id === id ? saved : m);
+    mealCacheUpsert(saved);
     return saved;
   } catch(e) {
     return null;
   }
 }
 
+// ─── OFFLINE READS (Dec 9 2026) ─────────────────────────────────────────────
+// Chad, on a flight in airplane mode: "none of my food displayed ... none of
+// my workouts, history, trends." Two causes:
+//  1. Meals were never kept on the phone at all. Every Fuel view and the Fuel
+//     trend read the server and showed nothing when it could not.
+//  2. Offline, every Supabase call first tries to refresh the sign-in token.
+//     Once the token has expired (an hour after the last online use) that
+//     refresh retries with backoff for about 25 seconds before giving up, so
+//     reads that did have a phone copy (workout history, calendar, weight)
+//     sat empty for that long, and a read with no time limit never came back.
+// Now: when the phone says it is offline, no server read is attempted; when
+// it says online but the network hangs (aircraft wifi not paid for), reads
+// give up after a few seconds. Either way the phone's copy is used.
+function deviceOffline() {
+  return typeof navigator !== 'undefined' && navigator.onLine === false;
+}
+// Runs a Supabase query only when it can succeed in time. Throws 'offline'
+// straight away when the phone is offline, 'timeout' after ms otherwise.
+function netQuery(query, ms) {
+  if (deviceOffline()) return Promise.reject(new Error('offline'));
+  return Promise.race([Promise.resolve(query), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms || 6000))]);
+}
+// A per-account copy on the phone of something read from the server.
+function devCacheGet(name) {
+  if (!ST.user) return null;
+  try { const v = JSON.parse(localStorage.getItem('fcf_dc_' + name + '_' + ST.user.id) || 'null'); return v; } catch (e) { return null; }
+}
+function devCacheSet(name, value) {
+  if (!ST.user) return;
+  try { localStorage.setItem('fcf_dc_' + name + '_' + ST.user.id, JSON.stringify(value)); } catch (e) { /* full: the live data still shows */ }
+}
+
+// Meals on the phone: the last MEAL_CACHE_DAYS days of rows. A server read of
+// a time range replaces that range in the copy (so meals deleted on another
+// device go too); saves, edits and deletes here update it straight away.
+const MEAL_CACHE_DAYS = 35;
+function mealCacheRows() { const v = devCacheGet('meals'); return Array.isArray(v) ? v : []; }
+function mealCacheStore(rows) {
+  const cutoff = Date.now() - MEAL_CACHE_DAYS * 86400000;
+  const kept = rows.filter(r => r && new Date(r.logged_at).getTime() >= cutoff);
+  kept.sort((a, b) => new Date(a.logged_at) - new Date(b.logged_at));
+  devCacheSet('meals', kept);
+}
+function mealCacheReplaceRange(fromMs, toMs, serverRows) {
+  const outside = mealCacheRows().filter(r => { const t = new Date(r.logged_at).getTime(); return !(t >= fromMs && t < toMs); });
+  mealCacheStore(outside.concat(serverRows || []));
+}
+function mealCacheInRange(fromMs, toMs) {
+  return mealCacheRows().filter(r => { const t = new Date(r.logged_at).getTime(); return t >= fromMs && t < toMs; });
+}
+function mealCacheUpsert(row) {
+  if (!row || !row.id) return;
+  mealCacheStore(mealCacheRows().filter(r => r.id !== row.id).concat([row]));
+}
+function mealCacheRemove(id) { mealCacheStore(mealCacheRows().filter(r => r.id !== id)); }
+
 async function loadTodaysMeals() {
   if (!ST.user) { ST.todaysMeals = []; return; }
   const dayStart = new Date(); dayStart.setHours(0,0,0,0);
+  const dayEnd = new Date(dayStart); dayEnd.setDate(dayEnd.getDate() + 1);
   try {
-    const { data, error } = await SB.from('meal_logs')
+    const { data, error } = await netQuery(SB.from('meal_logs')
       .select('*').eq('user_id', ST.user.id)
       .gte('logged_at', dayStart.toISOString())
-      .order('logged_at', { ascending: true });
+      .order('logged_at', { ascending: true }));
     if (error) throw error;
     ST.todaysMeals = data || [];
+    mealCacheReplaceRange(dayStart.getTime(), Infinity, ST.todaysMeals);
   } catch(e) {
-    ST.todaysMeals = ST.todaysMeals || [];
+    const local = mealCacheInRange(dayStart.getTime(), dayEnd.getTime());
+    ST.todaysMeals = (ST.todaysMeals && ST.todaysMeals.length) ? ST.todaysMeals : local;
   }
 }
 
@@ -23230,15 +23296,16 @@ async function loadMealsForDay(dayStr) {
   const start = fuelDayStart(dayStr);
   const end = new Date(start); end.setDate(end.getDate() + 1);
   try {
-    const { data, error } = await SB.from('meal_logs')
+    const { data, error } = await netQuery(SB.from('meal_logs')
       .select('*').eq('user_id', ST.user.id)
       .gte('logged_at', start.toISOString())
       .lt('logged_at', end.toISOString())
-      .order('logged_at', { ascending: true });
+      .order('logged_at', { ascending: true }));
     if (error) throw error;
     ST.fuelDayMeals = data || [];
+    mealCacheReplaceRange(start.getTime(), end.getTime(), ST.fuelDayMeals);
   } catch (e) {
-    ST.fuelDayMeals = [];
+    ST.fuelDayMeals = mealCacheInRange(start.getTime(), end.getTime());
   }
 }
 
@@ -23251,7 +23318,7 @@ function fuelStepDay(delta) {
 function fuelBackToToday() { ST.fuelDay = null; ST.fuelDayMeals = null; renderPage(); }
 
 async function deleteMealLog(id) {
-  try { await SB.from('meal_logs').delete().eq('id', id); } catch(e) { console.warn('Deleting meal log failed:', e); showToast('⚠️ Could not delete. Try again.'); }
+  try { await SB.from('meal_logs').delete().eq('id', id); mealCacheRemove(id); } catch(e) { console.warn('Deleting meal log failed:', e); showToast('⚠️ Could not delete. Try again.'); }
   ST.todaysMeals = (ST.todaysMeals || []).filter(m => m.id !== id);
   // Also the day being viewed, or a meal removed from a past day stays on
   // screen until the page is rebuilt from scratch.

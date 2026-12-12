@@ -1,0 +1,38 @@
+# Runs on every push to main and every morning. Added Dec 12 2026 so bugs
+# are found by a machine instead of by Chad on a trip.
+#   1. The unit tests (./run-tests.sh)
+#   2. The weak-signal run: the real app in Safari's engine (WebKit) against
+#      a fake server, through an expired sign-in, a slow connection and a
+#      workout swap. Needs no account and no password.
+# A failure here is read by the daily problem check, which fixes it.
+name: checks
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '41 11 * * *'   # 4:41 AM Phoenix, before the daily problem check
+  workflow_dispatch:
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Unit tests
+        run: ./run-tests.sh
+      - name: Install WebKit
+        run: |
+          npm install --no-save --no-package-lock playwright@1
+          npx playwright install --with-deps webkit
+      - name: Weak-signal run (WebKit)
+        run: node tests/e2e/weak-signal.js
+      - name: Keep the screenshot of a failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: weak-signal-failure
+          path: tests/e2e/*.png
+          if-no-files-found: ignore

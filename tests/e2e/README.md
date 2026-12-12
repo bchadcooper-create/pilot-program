@@ -1,3 +1,19 @@
+# Weak-signal run (no account needed)
+
+    npm run e2e:weak         # serves this folder on :4329 itself
+    BASE_URL=https://flightcrew.fit npm run e2e:weak   # the live site
+
+The real app in Safari's engine (WebKit) against a fake server
+(`fake-backend.js`, data in `fixtures/weak-signal.js`). The fake server
+answers like the real one, including the part behind the Dec 12 2026
+bugs: a read sent without a signed-in token gets zero rows, not an error.
+It goes through a good connection, an expired sign-in that cannot refresh,
+the signal coming back, a 5 second connection, a workout swap and a hotel
+room. It runs on GitHub on every push and every morning
+(`.github/workflows/checks.yml`), and the daily problem check reads the
+result. Add a phase here for every bug that only shows up under real-world
+conditions.
+
 # End-to-end crawler
 
 A robot that uses Flight Crew Fitness the way a person does, then writes a

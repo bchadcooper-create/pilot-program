@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.110.12 / 20261212_04
+ * Version/build: fcf-v5.110.13 / 20261212_05
  */
 
-const FCF_VERSION = 'fcf-v5.110.12';
-const FCF_BUILD   = '20261212_04';
+const FCF_VERSION = 'fcf-v5.110.13';
+const FCF_BUILD   = '20261212_05';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -422,11 +422,58 @@ function sbGuardedFetch(input, init) {
     const dataPath = url.indexOf('/rest/v1/') >= 0 || url.indexOf('/storage/v1/') >= 0;
     if (dataPath && sbAuthHeader(init) === 'Bearer ' + SB_ANON_KEY && sbSignedInOnDevice()) {
       try { problemNote('signin_not_refreshed', { where: url.indexOf('/storage/') >= 0 ? 'storage' : 'database' }); } catch (e) {}
-      return Promise.reject(new TypeError('Failed to fetch: sign-in not refreshed yet'));
+      // Named AbortError on purpose: postgrest-js retries a failed read up to
+      // three more times with growing waits (about 7 seconds), and each try
+      // would wait for the token again. It never retries an abort, so the
+      // caller gets its answer at once and uses the phone's copy.
+      const err = new Error('Failed to fetch: sign-in not refreshed yet');
+      err.name = 'AbortError';
+      return Promise.reject(err);
     }
   } catch (e) { /* never block a request because the check itself broke */ }
   return fetch(input, init);
 }
+// BUG FIX (found Dec 12 2026 by the new weak-signal browser run, and the
+// likely cause of slow first opens after the phone sat for a while): with
+// an expired token and a connection too weak to refresh it, supabase-js
+// retries the refresh with growing waits for up to about 30 seconds, and
+// every database read waits behind it. Startup's own 20 second guard then
+// reloaded the page and the member saw the signed-out homepage. A read now
+// waits at most SB_TOKEN_WAIT_MS for the token; past that it goes without
+// one, sbGuardedFetch turns that into a dropped-connection failure, and the
+// screen draws from the phone's copy at once. The refresh carries on in the
+// background and later reads use the fresh token.
+// Patched on the class before the client is made, because the client binds
+// this method once, at creation.
+const SB_TOKEN_WAIT_MS = 3000;
+const SB_TOKEN_WAIT_STRUGGLING_MS = 300;
+// Set when a token wait has run out (here or in checkAuth); cleared by the
+// first token that arrives.
+let _sbTokenStruggling = false;
+(function capSessionTokenWait() {
+  try {
+    const P = supabase.SupabaseClient && supabase.SupabaseClient.prototype;
+    if (!P || P.__fcfTokenWaitCapped || typeof P._getSessionToken !== 'function') return;
+    const original = P._getSessionToken;
+    // Once one read has waited the full time for nothing, the refresh is
+    // struggling: the next reads wait only briefly instead of 3 seconds
+    // each, until a token comes back. Startup makes a dozen reads.
+    P._getSessionToken = function () {
+      const answer = original.call(this);
+      answer.then(tok => {
+        if (!tok || !_sbTokenStruggling) return;
+        // The sign-in came back: reload what was drawn from the phone's copy.
+        _sbTokenStruggling = false;
+        setTimeout(() => { try { if (ST.authed) { _wasEverOffline = true; ST.authOffline = false; refreshOnReconnect(); } } catch (e) {} }, 0);
+      }, () => {});
+      let timer;
+      const wait = _sbTokenStruggling ? SB_TOKEN_WAIT_STRUGGLING_MS : SB_TOKEN_WAIT_MS;
+      return Promise.race([answer, new Promise(r => { timer = setTimeout(() => { _sbTokenStruggling = true; r(null); }, wait); })])
+        .finally(() => clearTimeout(timer));
+    };
+    P.__fcfTokenWaitCapped = true;
+  } catch (e) { /* the library changed shape: leave it as it is */ }
+})();
 const SB = supabase.createClient(
   'https://dnxkydxbyihgsictbzjz.supabase.co',
   SB_ANON_KEY,
@@ -2833,10 +2880,12 @@ async function checkAuth() {
     // then fall back to the stored session the same way.
     const res = await Promise.race([
       SB.auth.getSession(),
-      new Promise(r => setTimeout(() => r({ data: { session: null }, error: { name: 'AuthRetryableFetchError', message: 'getSession timeout' } }), stored?.user ? 4000 : 20000))
+      new Promise(r => setTimeout(() => r({ data: { session: null }, error: { name: 'AuthRetryableFetchError', message: 'getSession timeout' } }), stored?.user ? 3000 : 20000))
     ]);
     const session = res?.data?.session, error = res?.error;
     if (session?.user) return session.user;
+    // The refresh is struggling: startup's reads should not each wait for it.
+    if (stored?.user && isNetworkAuthError(error)) _sbTokenStruggling = true;
     // BUG FIX (reported Oct 26 2026: "when I open the app offline it defaults
     // to the website homepage"). supabase-js tries to refresh an expired
     // access token inside getSession(), and when the refresh call cannot

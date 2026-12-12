@@ -136,10 +136,13 @@ function fakeBackend(fixtures) {
     return json(route, 200, {});
   }
 
-  async function install(context) {
+  // allowOrigin: the site under test (the live site, or a local server).
+  async function install(context, allowOrigin) {
     await context.route(new RegExp(PROJECT + '\\.supabase\\.co'), handle);
     // Nothing else leaves the machine: fonts, CDNs, Oura and the rest are cut.
-    await context.route(/^https?:\/\/(?!localhost|127\.0\.0\.1)(?!.*supabase\.co).*/, r => r.abort('blockedbyclient'));
+    const allowed = new Set(['localhost', '127.0.0.1']);
+    if (allowOrigin) allowed.add(new URL(allowOrigin).hostname);
+    await context.route(u => !allowed.has(u.hostname) && !/supabase\.co$/.test(u.hostname), r => r.abort('blockedbyclient'));
   }
 
   return { install, storedSession, mode, writes, tables, user };

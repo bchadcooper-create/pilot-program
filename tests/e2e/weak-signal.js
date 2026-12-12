@@ -39,7 +39,7 @@ async function waitForServer(url) {
   const browser = await webkit.launch();
   const fb = fakeBackend(fixtures);
   const ctx = await browser.newContext({ ...devices['iPhone 14'], timezoneId: 'America/Phoenix', serviceWorkers: 'block' });
-  await fb.install(ctx);
+  await fb.install(ctx, base);
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));

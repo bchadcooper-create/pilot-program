@@ -20,7 +20,8 @@
     "e2e:machines": "node tests/e2e/gym-machines.js",
     "e2e:walking": "node tests/e2e/walking-first.js",
     "e2e:medical": "node tests/e2e/medical.js",
-    "e2e:weak": "node tests/e2e/weak-signal.js"
+    "e2e:weak": "node tests/e2e/weak-signal.js",
+    "e2e:crew": "node tests/e2e/crew-room.js"
   },
   "dependencies": {
     "@capacitor/app": "^7.0.0",

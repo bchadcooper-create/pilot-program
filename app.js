@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.110.13 / 20261212_05
+ * Version/build: fcf-v5.111.0 / 20261212_06
  */
 
-const FCF_VERSION = 'fcf-v5.110.13';
-const FCF_BUILD   = '20261212_05';
+const FCF_VERSION = 'fcf-v5.111.0';
+const FCF_BUILD   = '20261212_06';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -3946,6 +3946,7 @@ function crewActivityFromSession(session, sessionKey, opts) {
   };
 }
 function crewStatLine(a) {
+  if (a.kind === 'team') return '';   // an FCF Team post is words, not a workout
   const bits = [];
   if (a.miles) bits.push(distStr(a.miles));
   // A gym session reads "14 min"; "14:00" looked like a clock time. Runs keep m:ss.
@@ -4105,6 +4106,7 @@ function crewPostFace(a) {
     return { icon: (b && b.icon) || '🏅', title: 'Earned the ' + a.title + ' badge', detail: (b && b.desc) || '' };
   }
   if (a.kind === 'goal') return { icon: a.muscle_group === 'water' ? '💧' : '👟', title: a.title, detail: '' };
+  if (a.kind === 'team') return { icon: /^Tip/i.test(a.title || '') ? '💡' : '🏨', title: a.title, detail: '' };
   return { icon: a.kind === 'run' ? '🏃' : a.kind === 'walk' ? '🚶' : '🏋️', title: a.title, detail: '' };
 }
 // One line for "New from your crew" on Today.
@@ -4112,6 +4114,7 @@ function crewNewsLine(a) {
   const who = (a.crew_profiles && a.crew_profiles.callsign) || 'A crew member';
   if (a.kind === 'badge') return who + ' earned the ' + a.title + ' badge';
   if (a.kind === 'goal') return who + ' ' + String(a.title || '').replace(/^H/, 'h');
+  if (a.kind === 'team') return who + ': ' + a.title;
   return who + ' logged ' + (a.kind === 'run' ? 'a run' : a.kind === 'walk' ? 'a walk' : a.title);
 }
 const CREW_SEEN_KEY = 'fcf_crew_seen_at';
@@ -4196,7 +4199,16 @@ async function crewLoadFounders(userIds) {
     (data || []).forEach(r => { ST.crew.founders.add(r.user_id); if (r.founding_number) ST.crew.founderNo[r.user_id] = r.founding_number; });
   } catch (e) { /* the badge is decoration; the feed works without it */ }
 }
+// The FCF Team account (Dec 12 2026): the app's own clearly labeled account,
+// posting a hotel-room workout or a trip tip each morning from a queue on the
+// server (crew_team_queue, pg_cron fcf-crew-team-post). Nobody signs in to it.
+const FCF_TEAM_ID = '0fc7ea30-0000-4000-8000-0000000fc7ea';
+function officialChip(userId) {
+  if (userId !== FCF_TEAM_ID) return '';
+  return ' <span title="The official Flight Crew Fitness account" style="font-family:var(--mono);font-size:0.5625rem;letter-spacing:.08em;color:var(--bg);background:var(--gold);border-radius:4px;padding:1px 5px;vertical-align:middle;white-space:nowrap">OFFICIAL</span>';
+}
 function foundingChip(userId) {
+  if (userId === FCF_TEAM_ID) return officialChip(userId);
   if (!(ST.crew.founders && ST.crew.founders.has(userId))) return '';
   const n = ST.crew.founderNo && ST.crew.founderNo[userId];
   return ' <span title="Founding Crew: one of the first 100 Pro members" style="font-family:var(--mono);font-size:0.5625rem;letter-spacing:.08em;color:var(--gold);border:1px solid var(--gold);border-radius:4px;padding:1px 5px;vertical-align:middle;white-space:nowrap">✈ FOUNDING CREW' + (n ? ' #' + n : '') + '</span>';
@@ -4419,9 +4431,17 @@ async function crewJoin() {
   if (!ST.crew.profile) ST.crew.profile = row;
   if (!ST.username) ST.username = callsign;
   if (base && ST.homeBase !== base) { ST.homeBase = base; try { const pr = (await dbGetProfile()) || {}; pr.homeBase = base; pr.username = ST.username; await dbSetProfile(pr); } catch (e) {} }
+  // Joined from the debrief: the workout just finished is the one they
+  // said yes to posting, whether or not the history list has it yet.
+  if (ST.lastDebrief && ST.lastDebrief.session && ST.lastDebrief.key) {
+    try { await crewPostSession(ST.lastDebrief.session, ST.lastDebrief.key, { force: true }); } catch (e) {}
+  }
   const n = await withDialogSpinner('Sharing your last 14 days…', () => crewShareRecent(14));
   showToast('Welcome to the crew.' + (n ? ' ' + n + ' workout' + (n === 1 ? '' : 's') + ' shared.' : ''));
-  ST.crew.scope = 'all'; ST.ranksSeg = 'crew'; renderPage();
+  ST.crew.scope = 'all'; ST.ranksSeg = 'crew';
+  // From the debrief: show them their post on the feed.
+  if (ST.tab === 'debrief') { ST.lastDebrief = null; switchTab('leaderboard'); return; }
+  renderPage();
 }
 async function crewSaveSettings() {
   const g = id => document.getElementById(id);
@@ -4667,7 +4687,7 @@ function crewMenu(id) {
 function crewGo(view, userId) {
   ST.crew.view = view; ST.crew.viewUser = userId || null; ST.crew.feed = []; ST.crew.loadedKey = null; renderPage(); window.scrollTo(0, 0);
 }
-function crewSetScope(s) { ST.crew.scope = s; ST.crew.feed = []; ST.crew.loadedKey = null; renderPage(); }
+function crewSetScope(s) { ST.crew.scope = s; ST.crew.scopePicked = true; ST.crew.feed = []; ST.crew.loadedKey = null; renderPage(); }
 
 // ── Render ────────────────────────────────────────────────────────────────
 function crewJoinCardHtml() {
@@ -4695,7 +4715,7 @@ function crewCardHtml(a) {
   h += crewPhotosHtml(a);
   h += '<div style="display:flex;gap:8px;margin-top:8px">' +
     '<button class="btn-ghost" style="padding:6px 10px;font-size:0.8125rem;border:1px solid ' + (a.my_kudos ? 'var(--gold)' : 'var(--border)') + ';border-radius:8px;color:' + (a.my_kudos ? 'var(--gold)' : 'var(--text)') + '" onclick="crewKudos(\'' + a.id + '\')">👏 ' + (a.kudos_count || 0) + '</button>' +
-    '<button class="btn-ghost" style="padding:6px 10px;font-size:0.8125rem;border:1px solid var(--border);border-radius:8px" onclick="crewToggleComments(\'' + a.id + '\')">💬 ' + (a.comment_count || 0) + '</button>' +
+    (a.kind === 'team' ? '' : '<button class="btn-ghost" style="padding:6px 10px;font-size:0.8125rem;border:1px solid var(--border);border-radius:8px" onclick="crewToggleComments(\'' + a.id + '\')">💬 ' + (a.comment_count || 0) + '</button>') +
     (mine && (ST.crew.photos[a.id] || []).length < CREW_PHOTO_MAX ? '<button class="btn-ghost" style="padding:6px 10px;font-size:0.8125rem;border:1px solid var(--border);border-radius:8px;margin-left:auto" title="Add a photo of the gym or the gear" onclick="crewAddPhoto(\'' + a.id + '\')">📷 Photo</button>' : '') + '</div>';
   h += crewKudosWhoHtml(a);
   if (open) {
@@ -4871,13 +4891,18 @@ async function crewLoadProfileHeader(userId) {
 function renderCrew(parts) {
   const c = ST.crew;
   if (!c.loaded) { parts.push('<div class="card mb12" style="text-align:center;color:var(--muted);font-size:0.75rem">Loading…</div>'); loadCrewProfile().then(renderPage); return; }
-  if (!c.profile) { parts.push(crewJoinCardHtml()); return; }
+  if (!c.profile) { parts.push(crewChallengeHtml()); parts.push(crewJoinCardHtml()); return; }
   const pf = pendingFollow();
   if (pf) {
     try { localStorage.removeItem(PENDING_FOLLOW_KEY); } catch (e) {}
     if (pf !== ST.user.id) { c.view = 'profile'; c.viewUser = pf; c.feed = []; c.loadedKey = null; }
   }
   if (!c.followingSet) crewLoadFollowing().then(renderPage); else crewRefreshRequests();
+  // Dec 12 2026 ("make the crew more active"): a member who follows nobody
+  // opened to "Nobody followed yet" on an empty Following feed, the least
+  // active-looking screen in the app. They now open on Everyone, until they
+  // follow someone or pick a tab themselves.
+  if (c.scope === 'following' && c.followingSet && c.followingSet.size === 0 && !c.scopePicked) c.scope = 'all';
   if (c.view === 'feed' && (c.news || []).length) crewMarkSeen();
   setTimeout(updateCrewTabDot, 0);
   // Full-size buttons (reported: the gear for settings was too small to tap).
@@ -4893,6 +4918,7 @@ function renderCrew(parts) {
     const seg = (s, label) => '<div class="env-btn" style="padding:8px 4px' + (c.scope === s ? ';border-color:var(--gold);background:var(--gold-tint)' : '') + '" onclick="crewSetScope(\'' + s + '\')"><div style="font-size:0.6875rem;font-weight:700">' + label + '</div></div>';
     parts.push('<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;margin-bottom:12px">' + seg('following', 'FOLLOWING') + seg('base', 'MY BASE') + seg('all', 'EVERYONE') + '</div>');
     parts.push(crewRequestsHtml());
+    parts.push(crewChallengeHtml());
   }
   const key = c.view + ':' + c.scope + ':' + (c.viewUser || '');
   if (c.loadedKey !== key) {
@@ -4903,6 +4929,78 @@ function renderCrew(parts) {
   }
   parts.push('<div id="crewFeedBox">' + crewFeedListHtml() + '</div>');
 }
+// ─── WEEKLY CREW CHALLENGE ───────────────────────────────────────────────────
+// Dec 12 2026, Chad: "nothing attracts a crowd like a crowd". One challenge a
+// week, rotating, shown at the top of the feed with a real count of crew
+// members on it (public.crew_challenge_stats: totals only, never names; seed
+// and test accounts and private members left out). The member's own
+// progress comes from their own history on the phone.
+const CREW_CHALLENGES = [
+  { kind: 'any',      target: 3, icon: '🔥', title: 'Three workouts this week', blurb: 'Any three: gym, hotel room, a run.' },
+  { kind: 'away',     target: 1, icon: '🏨', title: 'Train on the road', blurb: 'One workout in a hotel room or hotel gym this week.' },
+  { kind: 'cardio',   target: 3, icon: '👟', title: 'Three walks or runs', blurb: 'Layover walks count. Three this week.' },
+  { kind: 'mobility', target: 1, icon: '🧘', title: 'One mobility session', blurb: 'A stretch or longevity session. Your back will thank you after the trip.' },
+];
+function crewWeekStart(now) {
+  const d = new Date(now || Date.now());
+  const back = (d.getDay() + 6) % 7;          // Monday is the first day
+  d.setDate(d.getDate() - back); d.setHours(0, 0, 0, 0);
+  return d;
+}
+function crewChallengeForWeek(now) {
+  const start = crewWeekStart(now);
+  const weekNo = Math.floor((start.getTime() - Date.UTC(2026, 0, 5)) / (7 * 864e5)); // weeks since Mon Jan 5 2026
+  return CREW_CHALLENGES[((weekNo % CREW_CHALLENGES.length) + CREW_CHALLENGES.length) % CREW_CHALLENGES.length];
+}
+// Same rules as the database function, applied to the member's own sessions.
+function crewChallengeCounts(ch, s) {
+  const grp = String(s.muscle_group || s.muscleGroup || s.workout_key || '');
+  if (/yard|house|other/i.test(String(s.ouraActivity || ''))) return false;
+  if (ch.kind === 'any') return true;
+  if (ch.kind === 'away') return s.env === 'room' || s.env === 'hotel';
+  if (ch.kind === 'cardio') return /walk|run|cardio/i.test(grp);
+  if (ch.kind === 'mobility') return /stretch|longevity|mobility/i.test(grp);
+  return false;
+}
+function crewChallengeMine(ch, sessions, now) {
+  const since = crewWeekStart(now).getTime();
+  return (sessions || []).filter(s => s && s.date && new Date(s.date).getTime() >= since && crewChallengeCounts(ch, s)).length;
+}
+function crewChallengeCrewLine(stats) {
+  if (!stats) return '';
+  if (!stats.active) return 'Nobody on the crew has started it yet. Be the first.';
+  return stats.active + ' crew ' + (stats.active === 1 ? 'is' : 'are') + ' on it this week' + (stats.done ? ', ' + stats.done + ' finished.' : '.');
+}
+let _crewChallengeStats = { week: null, kind: null, data: null, at: 0 };
+function crewChallengeHtml() {
+  const ch = crewChallengeForWeek();
+  const mine = crewChallengeMine(ch, ST.sessionCache);
+  const done = mine >= ch.target;
+  const weekKey = crewWeekStart().toISOString();
+  const st = _crewChallengeStats.week === weekKey && _crewChallengeStats.kind === ch.kind ? _crewChallengeStats.data : null;
+  if (!st || Date.now() - _crewChallengeStats.at > 10 * 60 * 1000) crewLoadChallengeStats(ch, weekKey);
+  const pct = Math.min(100, Math.round(mine / ch.target * 100));
+  return '<div class="card mb12" id="crewChallengeCard" style="border-color:var(--gold)">' +
+    '<div style="font-family:var(--mono);font-size:0.625rem;letter-spacing:0.08em;color:var(--gold);margin-bottom:4px">THIS WEEK\'S CREW CHALLENGE</div>' +
+    '<div style="font-size:1rem;font-weight:600">' + ch.icon + ' ' + crewEsc(ch.title) + '</div>' +
+    '<div style="font-size:0.75rem;color:var(--muted);margin:2px 0 8px">' + crewEsc(ch.blurb) + '</div>' +
+    '<div style="height:6px;border-radius:3px;background:var(--tile);overflow:hidden"><div style="height:100%;width:' + pct + '%;background:var(--gold)"></div></div>' +
+    '<div class="fb" style="margin-top:6px;font-size:0.75rem"><span>' + (done ? '✅ Done. Nice work.' : 'You: ' + mine + ' of ' + ch.target) + '</span>' +
+    '<span id="crewChallengeCrew" style="color:var(--muted);text-align:right">' + crewEsc(crewChallengeCrewLine(st)) + '</span></div></div>';
+}
+async function crewLoadChallengeStats(ch, weekKey) {
+  if (_crewChallengeStats.loading || !ST.user) return;
+  _crewChallengeStats.loading = true;
+  try {
+    const { data, error } = await withTimeout(SB.rpc('crew_challenge_stats', { p_since: weekKey, p_kind: ch.kind, p_target: ch.target }), 8000);
+    if (error) throw error;
+    _crewChallengeStats = { week: weekKey, kind: ch.kind, data: data || { active: 0, done: 0 }, at: Date.now() };
+    const el = document.getElementById('crewChallengeCrew');
+    if (el) el.textContent = crewChallengeCrewLine(_crewChallengeStats.data);
+  } catch (e) { /* the card still shows the member's own progress */ }
+  finally { _crewChallengeStats.loading = false; }
+}
+
 function crewFeedListHtml() {
   const c = ST.crew;
   if (!c.feed.length) {
@@ -20128,9 +20226,84 @@ function renderDebrief(p) {
   // app not having registered what just happened. Trends is where the
   // session they just logged actually shows up — calendar, strength
   // trends, body weight — which is the natural next stop after finishing.
+  parts.push(crewDebriefInviteHtml());
   parts.push(shareButtonHtml(registerShareCard('debrief', shareCardData(session, s, shareRowsFor(session, (s.prHits || []).map(pr => pr.name)))), 'mt16'));
   parts.push('<button class="btn btn-gold mt8" onclick="ST.lastDebrief=null;switchTab(\'trends\')">View in Trends</button>');
   p.innerHTML = parts.join('');
+}
+
+// Chad, Dec 12 2026: "I want the social crew to be more active." The feed
+// already posts every Crew member's workouts, but 12 of the 14 people who
+// trained that week had never joined, because joining lived only on the
+// Crew tab. The moment a workout is done is when sharing it means
+// something, so non-members are asked here, with the call sign filled in
+// and the same rules to agree to. "Not now" three times and it stops asking.
+const CREW_INVITE_SKIPS_KEY = 'fcf_crew_invite_skips';
+const CREW_INVITE_MAX_SKIPS = 3;
+function crewInviteSkips() { try { return parseInt(localStorage.getItem(CREW_INVITE_SKIPS_KEY) || '0', 10) || 0; } catch (e) { return 0; } }
+function crewDebriefInviteVisible() {
+  if (!ST.user || !ST.crew || !ST.crew.loaded) return false;
+  if (crewIsMember()) return false;
+  if (ST.trainingFor) return false;               // a trainer logging for a client
+  return crewInviteSkips() < CREW_INVITE_MAX_SKIPS;
+}
+function crewSuggestedCallsign() {
+  const fromName = String(ST.username || '').trim();
+  if (fromName) return fromName.replace(/[^A-Za-z0-9_\- ]/g, '').slice(0, 20);
+  const email = (ST.user && ST.user.email) || '';
+  return email.split('@')[0].replace(/[^A-Za-z0-9_\-]/g, '').slice(0, 20);
+}
+function crewDebriefInviteHtml() {
+  if (!crewDebriefInviteVisible()) return '';
+  return '<div class="card mt16" id="crewInviteCard" style="border-color:var(--gold)">' +
+    '<div style="font-size:1rem;font-weight:600;margin-bottom:4px">Post this to the crew feed?</div>' +
+    '<div style="font-size:0.75rem;color:var(--muted);line-height:1.6;margin-bottom:10px">Other pilots and crew see what you trained, give kudos and find people at your base. Posts show the workout, never an address or a route. You can hide any post or turn posting off later.</div>' +
+    '<div class="field"><label>Call sign</label><input id="crewCallsign" type="text" maxlength="20" value="' + crewEsc(crewSuggestedCallsign()) + '" placeholder="e.g. Maverick"></div>' +
+    '<input id="crewBase" type="hidden" value="' + crewEsc(ST.homeBase || '') + '"><input id="crewVis" type="hidden" value="everyone">' +
+    '<div class="fb" style="padding:4px 0 10px;gap:12px"><label for="crewRules" style="font-size:0.6875rem;line-height:1.5;color:var(--muted)">I agree to the crew rules: ' + CREW_RULES + '</label><input id="crewRules" type="checkbox" style="width:22px;height:22px;flex-shrink:0"></div>' +
+    '<button class="btn btn-gold" onclick="crewJoin()">Post it and join the crew</button>' +
+    '<button class="btn-ghost mt8" style="display:block;width:100%;text-align:center;font-size:0.75rem;color:var(--muted)" onclick="crewInviteNotNow()">Not now</button></div>';
+}
+// Chad, Dec 12 2026: "You can also prompt the users on the today tab to
+// check out (join us in the crew room)." For members who have not joined the
+// crew: one card on Today, with a real count of crew who trained this week.
+// "Not now" hides it for a week.
+const TODAY_CREW_INVITE_KEY = 'fcf_today_crew_invite_hidden_until';
+let _todayCrewCount = { week: null, n: null, loading: false };
+function todayCrewInviteVisible(now) {
+  if (!ST.user || !ST.crew || !ST.crew.loaded || crewIsMember() || ST.trainingFor) return false;
+  let until = 0; try { until = parseInt(localStorage.getItem(TODAY_CREW_INVITE_KEY) || '0', 10) || 0; } catch (e) {}
+  return (now || Date.now()) >= until;
+}
+function todayCrewInviteHtml() {
+  if (!todayCrewInviteVisible()) return '';
+  const weekKey = crewWeekStart().toISOString();
+  if (_todayCrewCount.week !== weekKey && !_todayCrewCount.loading) {
+    _todayCrewCount.loading = true;
+    withTimeout(SB.rpc('crew_challenge_stats', { p_since: weekKey, p_kind: 'any', p_target: 1 }), 8000)
+      .then(({ data, error }) => { if (!error && data) { _todayCrewCount = { week: weekKey, n: data.active || 0, loading: false }; const el = document.getElementById('todayCrewCount'); if (el) el.textContent = todayCrewCountLine(); } else _todayCrewCount.loading = false; })
+      .catch(() => { _todayCrewCount.loading = false; });
+  }
+  return '<div class="card mb12" id="todayCrewInvite" style="border-color:var(--gold)">' +
+    '<div class="fb" style="align-items:flex-start"><div style="font-size:1.0625rem;font-weight:600;letter-spacing:-.01em;margin-bottom:6px">👥 Join us in the crew room</div>' +
+    '<button class="btn-ghost" aria-label="Not now" style="font-size:1rem;color:var(--muted);padding:0 4px" onclick="todayCrewInviteHide()">✕</button></div>' +
+    '<div style="font-size:0.8125rem;color:var(--muted);line-height:1.6;margin-bottom:4px">See what other pilots and flight attendants are training on their trips, give kudos, and find crew at your base.</div>' +
+    '<div id="todayCrewCount" style="font-size:0.75rem;color:var(--gold);margin-bottom:12px">' + crewEsc(todayCrewCountLine()) + '</div>' +
+    '<button class="btn btn-outline" onclick="ST.ranksSeg=\'crew\';switchTab(\'leaderboard\')">Open the crew room</button></div>';
+}
+function todayCrewCountLine() {
+  const n = _todayCrewCount.n;
+  if (n == null || n < 2) return 'This week\'s crew challenge is on.';
+  return n + ' crew trained this week.';
+}
+function todayCrewInviteHide() {
+  try { localStorage.setItem(TODAY_CREW_INVITE_KEY, String(Date.now() + 7 * 864e5)); } catch (e) {}
+  const c = document.getElementById('todayCrewInvite'); if (c) c.remove();
+}
+
+function crewInviteNotNow() {
+  try { localStorage.setItem(CREW_INVITE_SKIPS_KEY, String(crewInviteSkips() + 1)); } catch (e) {}
+  const c = document.getElementById('crewInviteCard'); if (c) c.remove();
 }
 
 // ─── EXPORT CSV ──────────────────────────────────────────────────────────────
@@ -25470,6 +25643,7 @@ function renderToday(p) {
   parts.push(roleCardHtml());
   parts.push(heardCardHtml());
   parts.push(buildBodyClockHTML());
+  parts.push(todayCrewInviteHtml());
 
   // AI Preflight Schedule Mapping — Pro only, shown before Fatigue
   // Calibration since a multi-day trip overview is more useful context to

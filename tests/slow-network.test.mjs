@@ -38,6 +38,10 @@ function memStore() {
   ls.removeItem('sb-dnxkydxbyihgsictbzjz-auth-token');
   t('sign-in really ended (saved session deleted): anon reads go out as before', await api.sbGuardedFetch(base + '/rest/v1/x', H(api.SB_ANON_KEY)) === 'sent');
   t('plain-object headers are read too', api.sbAuthHeader({ headers: { Authorization: 'Bearer z' } }) === 'Bearer z');
+  t('stopped reads are named AbortError, so postgrest-js does not retry them for 7 s', err && err.name === 'AbortError');
+  t('reads wait at most 3 s for a token, then 0.3 s while the refresh is struggling (patched before the client is made)',
+    /const SB_TOKEN_WAIT_MS = 3000;[\s\S]*SB_TOKEN_WAIT_STRUGGLING_MS = 300;[\s\S]*P\._getSessionToken = function[\s\S]*const SB = supabase\.createClient\(/.test(src));
+  t('the sign-in coming back reloads what came from the phone copy', /_sbTokenStruggling = false;\s*setTimeout\(\(\) => \{ try \{ if \(ST\.authed\) \{ _wasEverOffline = true; ST\.authOffline = false; refreshOnReconnect\(\);/.test(src));
   t('the client is created with the guarded fetch', /createClient\([\s\S]{0,120}global: \{ fetch: \(input, init\) => sbGuardedFetch\(input, init\)/.test(src));
 }
 

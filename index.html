@@ -116,6 +116,7 @@
       box.onclick = function () { box.remove(); };
       document.body.appendChild(box);
     }
+    try { if (window.fcfProblem) window.fcfProblem('js_error', { msg: String(e.message || 'unknown'), where: String(e.filename || '').split('/').pop() + ':' + (e.lineno || '?') + ':' + (e.colno || '?'), stack: e.error && e.error.stack ? String(e.error.stack) : '' }); } catch (x) {}
     var line = 'JS ERROR: ' + (e.message || 'unknown') +
       '\nFile: ' + (e.filename || '?') + ':' + (e.lineno || '?') + ':' + (e.colno || '?') +
       (e.error && e.error.stack ? '\nStack: ' + e.error.stack : '');
@@ -139,6 +140,7 @@
       document.body.appendChild(box);
     }
     var reason = e.reason;
+    try { if (window.fcfProblem) window.fcfProblem('js_error', { msg: 'Unhandled: ' + String(reason && reason.message ? reason.message : reason), stack: reason && reason.stack ? String(reason.stack) : '' }); } catch (x) {}
     var line = 'UNHANDLED PROMISE REJECTION: ' + (reason && reason.message ? reason.message : String(reason)) +
       (reason && reason.stack ? '\nStack: ' + reason.stack : '');
     box.textContent = (box.textContent ? box.textContent + '\n\n---\n\n' : '') + line;

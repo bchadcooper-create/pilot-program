@@ -29,6 +29,8 @@ jobs:
           npx playwright install --with-deps webkit
       - name: Weak-signal run (WebKit)
         run: node tests/e2e/weak-signal.js
+      - name: Crew room run (WebKit)
+        run: node tests/e2e/crew-room.js
       - name: Keep the screenshot of a failure
         if: failure()
         uses: actions/upload-artifact@v4

@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.110.11 / 20261212_03
+ * Version/build: fcf-v5.110.12 / 20261212_04
  */
 
-const FCF_VERSION = 'fcf-v5.110.11';
-const FCF_BUILD   = '20261212_03';
+const FCF_VERSION = 'fcf-v5.110.12';
+const FCF_BUILD   = '20261212_04';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -421,6 +421,7 @@ function sbGuardedFetch(input, init) {
     const url = typeof input === 'string' ? input : String((input && input.url) || input || '');
     const dataPath = url.indexOf('/rest/v1/') >= 0 || url.indexOf('/storage/v1/') >= 0;
     if (dataPath && sbAuthHeader(init) === 'Bearer ' + SB_ANON_KEY && sbSignedInOnDevice()) {
+      try { problemNote('signin_not_refreshed', { where: url.indexOf('/storage/') >= 0 ? 'storage' : 'database' }); } catch (e) {}
       return Promise.reject(new TypeError('Failed to fetch: sign-in not refreshed yet'));
     }
   } catch (e) { /* never block a request because the check itself broke */ }
@@ -3362,10 +3363,15 @@ function computeBadgeStats(sessions, bioRows, stepHistory, stepGoal) {
 
 async function fetchBioRows() {
   if (!ST.user) { try { return JSON.parse(localStorage.getItem('fcf_bio')||'[]'); } catch(e) { return []; } }
+  // Bug-class sweep (Dec 12 2026): a failed read was taken as "nothing there".
+  // A failed read returned no weigh-ins, so the weight chart and anything
+  // built on it went blank offline. It now uses the phone's last copy.
   try {
-    const { data } = await withTimeout(SB.from('weight_log').select('weight_lb,logged_at').eq('user_id', ST.user.id).order('logged_at', { ascending: true }));
+    const { data, error } = await withTimeout(SB.from('weight_log').select('weight_lb,logged_at').eq('user_id', ST.user.id).order('logged_at', { ascending: true }));
+    if (error) throw error;
+    devCacheSet('bio_rows', data || []);
     return data || [];
-  } catch(e) { return []; }
+  } catch(e) { return devCacheGet('bio_rows') || []; }
 }
 
 // Check all badges against current history; persist and announce new ones.
@@ -3906,7 +3912,11 @@ function crewStatLine(a) {
 async function loadCrewProfile() {
   if (!ST.user) { ST.crew.profile = null; ST.crew.loaded = true; return; }
   try {
-    const { data } = await withTimeout(SB.from('crew_profiles').select('*').eq('user_id', ST.user.id).maybeSingle());
+    // Bug-class sweep (Dec 12 2026): a failed read was taken as "nothing there".
+    // Without this check, a failed read cleared the profile and the Crew tab
+    // treated a member as someone who had never joined.
+    const { data, error } = await withTimeout(SB.from('crew_profiles').select('*').eq('user_id', ST.user.id).maybeSingle());
+    if (error) throw error;
     ST.crew.profile = data || null;
     // A picture added before joining the feed is copied across once.
     const mine = cleanAvatarPath(ST.avatarPath);
@@ -5440,6 +5450,7 @@ function runWeekSummary(now) {
 function renderPage() {
   const p = document.getElementById('mainPage');
   if (!p) return;
+  watchScreenAfterRender();
 
   // Safety disclaimer requires an explicit tap via acceptDisclaimer().
   // Do not clear the gate or paint tab content until that has run.
@@ -6262,6 +6273,7 @@ function aiCoachTeaser(title, colorKey, blurb) {
 }
 
 function showBigToast(msg, type) {
+  if (type === 'warn' || type === 'error') problemNote('warning_shown', { msg: String(msg || '') });
   const old = document.getElementById('fcf-big-toast');
   if (old) old.remove();
   const bg2 = document.getElementById('fcf-big-toast-bg');
@@ -6934,8 +6946,11 @@ async function computeTrackingNudges() {
   try {
     if (ST.trackNutrition) {
       if (!dismissedRecently(ST.nutritionNudgeDismissedAt) && onForAWeek(ST.nutritionTrackingEnabledAt)) {
-        const { data } = await SB.from('meal_logs').select('logged_at')
+        // Bug-class sweep (Dec 12 2026): a failed read was taken as "nothing there". A failed read
+        // counted as a week of no meals and suggested turning tracking off.
+        const { data, error } = await SB.from('meal_logs').select('logged_at')
           .eq('user_id', ST.user.id).gte('logged_at', sevenDaysAgo);
+        if (error) throw error;
         const distinctDays = new Set((data || []).map(r => localDateStr(new Date(r.logged_at)))).size;
         if (distinctDays < 2) ST.nutritionNudge = 'disable';
       }
@@ -6950,8 +6965,9 @@ async function computeTrackingNudges() {
   try {
     if (ST.trackHydration) {
       if (!dismissedRecently(ST.hydrationNudgeDismissedAt) && onForAWeek(ST.hydrationTrackingEnabledAt)) {
-        const { data } = await SB.from('daily_inputs').select('date, water_in')
+        const { data, error } = await SB.from('daily_inputs').select('date, water_in')
           .eq('user_id', ST.user.id).gte('date', sevenDaysAgo.slice(0, 10)).gt('water_in', 0);
+        if (error) throw error;   // same as meals above
         if ((data || []).length < 2) ST.hydrationNudge = 'disable';
       }
     } else if (ST.hydrationTrackingDisabledAt &&
@@ -8988,6 +9004,79 @@ async function sendBootDiag() {
     try { const c = await caches.open('fcf-diag'); await c.delete('/__fcf_diag__/sw'); } catch (e) { /* fine */ }
   } catch (e) { console.warn('boot log not sent', e); }
 }
+// ─── PROBLEM REPORTING ───────────────────────────────────────────────────────
+// Chad, Dec 12 2026: "lots of bugs this go. What can we do to find them
+// faster rather than by me just using the app?" The app now notes its own
+// problems on the phone and sends them to app_diag (kind 'problems') when it
+// has a connection; a scheduled task reads them every morning.
+// What is recorded: crashes, screens left blank, screens slow to draw,
+// warnings shown to the member, and reads sent before the sign-in was
+// refreshed. Never what the member typed or logged: messages are trimmed
+// and carry only the app's own wording, the tab and the version.
+const PROBLEM_KEY = 'fcf_problems';
+const PROBLEM_MAX = 60;
+function problemNote(kind, detail) {
+  try {
+    const d = Object.assign({}, detail || {});
+    Object.keys(d).forEach(k => { if (typeof d[k] === 'string') d[k] = d[k].slice(0, 300); });
+    let tab = null; try { tab = ST.tab; } catch (e) {}
+    const list = JSON.parse(localStorage.getItem(PROBLEM_KEY) || '[]');
+    const sig = kind + '|' + (d.msg || d.tab || '') + '|' + (d.where || '');
+    const same = list.find(x => x.sig === sig && Date.now() - Date.parse(x.last) < 6 * 3600 * 1000);
+    if (same) { same.n = (same.n || 1) + 1; same.last = new Date().toISOString(); }
+    else list.push({ sig, kind, d, tab, n: 1, t: new Date().toISOString(), last: new Date().toISOString(), v: typeof FCF_VERSION !== 'undefined' ? FCF_VERSION : '' });
+    localStorage.setItem(PROBLEM_KEY, JSON.stringify(list.slice(-PROBLEM_MAX)));
+  } catch (e) { /* reporting must never cause a problem of its own */ }
+}
+window.fcfProblem = problemNote;
+let _problemSending = false;
+async function sendProblems() {
+  if (_problemSending || !ST.user || navigator.onLine === false) return;
+  let list;
+  try { list = JSON.parse(localStorage.getItem(PROBLEM_KEY) || '[]'); } catch (e) { list = []; }
+  if (!list.length) return;
+  _problemSending = true;
+  try {
+    const native = !!(typeof FCFBridge !== 'undefined' && FCFBridge.isNative);
+    const { error } = await withTimeout(SB.from('app_diag').insert({ user_id: ST.user.id, kind: 'problems',
+      data: { items: list, version: FCF_VERSION, build: FCF_BUILD, ua: navigator.userAgent, native } }), 10000);
+    if (error) throw error;
+    // Only what was sent is removed; anything noted meanwhile stays.
+    const sent = new Set(list.map(x => x.sig + x.t));
+    const now = JSON.parse(localStorage.getItem(PROBLEM_KEY) || '[]').filter(x => !sent.has(x.sig + x.t) || x.last !== (list.find(y => y.sig + y.t === x.sig + x.t) || {}).last);
+    localStorage.setItem(PROBLEM_KEY, JSON.stringify(now));
+  } catch (e) { /* kept on the phone; tried again later */ }
+  finally { _problemSending = false; }
+}
+// A screen that stays blank, or takes long to fill, is a problem the member
+// sees but no error catches (the Trends blank of Dec 12). Checked a little
+// after every draw.
+let _problemLastTry = 0;
+function sendProblemsSoon() {
+  if (Date.now() - _problemLastTry < 10 * 60 * 1000) return;
+  _problemLastTry = Date.now();
+  sendProblems();
+}
+window.addEventListener('online', () => { _problemLastTry = 0; sendProblemsSoon(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) sendProblemsSoon(); });
+let _screenWatchTimers = [];
+function watchScreenAfterRender() {
+  try {
+    _screenWatchTimers.forEach(clearTimeout);
+    const tab = ST.tab, started = Date.now();
+    const filled = () => {
+      const p = document.getElementById('mainPage');
+      if (!p || document.hidden) return true;          // nothing to judge
+      if (!ST.authed || ST.tab !== tab) return true;   // moved on
+      return (p.innerText || '').replace(/\s+/g, ' ').trim().length > 20 || !!p.querySelector('img,canvas,input,button');
+    };
+    _screenWatchTimers = [
+      setTimeout(() => { if (!filled()) problemNote('slow_screen', { tab, ms: Date.now() - started }); }, 3000),
+      setTimeout(() => { if (!filled()) problemNote('blank_screen', { tab, ms: Date.now() - started }); }, 8000),
+    ];
+  } catch (e) { /* optional */ }
+}
+
 async function initApp() {
   if (_appInitStarted) return;
   _appInitStarted = true;
@@ -9007,7 +9096,7 @@ async function initApp() {
     if (ST.authed && pendingFollow()) setTimeout(() => { try { openPendingFollow(); } catch (e) {} }, 300);
     if (ST.authed) setTimeout(() => { try { openPendingTab(); } catch (e) {} }, 350);
     if (ST.authed) setTimeout(() => { try { requestPushToken(); } catch (e) {} }, 1500);
-    setTimeout(() => { sendBootDiag(); }, 4000);
+    setTimeout(() => { sendBootDiag(); sendProblems(); }, 4000);
     const loader = document.getElementById('bootLoader');
     if (loader) loader.classList.add('hidden');
     // Startup finished, so the spinner's own one-time reload may be used again.
@@ -10515,8 +10604,10 @@ function formatLastPerformance(entry, unit) {
 
 async function loadTrainerState() {
   if (!ST.user) return;
-  try { const { data } = await SB.rpc('is_trainer'); ST.isTrainer = !!data; } catch (e) {}
-  try { const { data } = await SB.rpc('my_trainer_invites'); ST.trainerInvites = data || []; } catch (e) {}
+  // Bug-class sweep (Dec 12 2026): a failed read was taken as "nothing there". A failed read
+  // switched Trainer Mode off for a trainer until the next good read.
+  try { const { data, error } = await SB.rpc('is_trainer'); if (!error) ST.isTrainer = !!data; } catch (e) {}
+  try { const { data, error } = await SB.rpc('my_trainer_invites'); if (!error) ST.trainerInvites = data || []; } catch (e) {}
 }
 
 // Hiding an expired clip is not deleting it. A promise that video is kept
@@ -18416,7 +18507,10 @@ function addExistingCatalogExercise(matchIdx, q) {
   const matches = rankedExerciseMatches(buildExerciseCatalog(), q, new Set(), 6);
   const exDef = matches[matchIdx];
   if (!exDef || !ST.workout) return;
-  const id = exDef.id || ('custom_' + Date.now());
+  // Bug-class sweep (Dec 12 2026): adding an exercise that is already in
+  // the workout reused its id, so the two cards shared one set of entries
+  // (the Lat Hang Stretch bug, by another door).
+  const id = workoutFreeExerciseId(exDef.id || ('custom_' + Date.now()), exDef.name, null);
   const newEx = ex(id, exDef.name, exDef.target, exDef.sets || 3, exDef.note || '', exDef.timed || false, exDef.inputType || 'reps_weight');
   // BUG FIX (reported): this always landed in En Route regardless of
   // where the exercise actually belongs — a warmup movement added mid-
@@ -26077,8 +26171,15 @@ async function savePlannerPrefs(prefs) {
 async function loadMealPlan(weekStart) {
   if (!ST.user) return null;
   try {
-    const { data } = await withTimeout(SB.from('meal_plans').select('week_start,plan,prefs,status,updated_at').eq('user_id', ST.user.id).order('week_start', { ascending: false }).limit(4));
-    const rows = data || [];
+    // Bug-class sweep (Dec 12 2026): a failed read was taken as "nothing there". A failed read
+    // showed an empty planner offline; the last plan read is kept instead.
+    let rows;
+    try {
+      const { data, error } = await withTimeout(SB.from('meal_plans').select('week_start,plan,prefs,status,updated_at').eq('user_id', ST.user.id).order('week_start', { ascending: false }).limit(4));
+      if (error) throw error;
+      rows = data || [];
+      devCacheSet('meal_plans', rows.filter(r => !r.status || r.status === 'ready'));
+    } catch (e) { rows = devCacheGet('meal_plans') || []; }
     const ready = rows.filter(r => !r.status || r.status === 'ready');
     const hit = weekStart ? ready.find(r => r.week_start === weekStart) : ready[0];
     ST.mealPlan = hit ? hit.plan : null;

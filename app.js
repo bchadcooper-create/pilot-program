@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.110.10 / 20261212_02
+ * Version/build: fcf-v5.110.11 / 20261212_03
  */
 
-const FCF_VERSION = 'fcf-v5.110.10';
-const FCF_BUILD   = '20261212_02';
+const FCF_VERSION = 'fcf-v5.110.11';
+const FCF_BUILD   = '20261212_03';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -8562,6 +8562,8 @@ function restoreWorkoutState() {
     // renderPage calls syncTrainerBanner, so restoring this also puts the
     // "Logging for X" bar back where the trainer can see it.
     ST.trainingFor = saved.trainingFor || null;
+    // Last, so the save below writes back everything restored above.
+    if (dedupeWorkoutIds(ST.workout, ST.sets, ST.expanded)) persistWorkoutState();
     return true;
   } catch(e) { return false; }
 }
@@ -15201,6 +15203,9 @@ function engageWorkout() {
   const wk = getActiveWorkout();
   if (!wk) { showToast('No workout available for this selection.'); return; }
 
+  // Two slots must never share an id (a goal or injury swap can bring in a
+  // catalog exercise that is already elsewhere in the session).
+  dedupeWorkoutIds(wk, null, null);
   ST.workout = wk;
   ST.sets = {};
   ST.expanded = {};
@@ -15361,9 +15366,9 @@ function resolveExerciseName(id) {
   if (idToName[id]) return idToName[id];
   const custom = (ST.customExercises || []).find(c => c?.exercise?.id === id);
   if (custom) return custom.exercise.name;
-  const slug = String(id).replace(/^(swap|inj|jm)_/, '');
+  const slug = String(id).replace(/^(swap\d*|inj|jm)_/, '');
   if (LEGACY_EXERCISE_NAMES[slug]) return LEGACY_EXERCISE_NAMES[slug];
-  if (/^(swap|inj)_/.test(id) && !/^\d+$/.test(slug)) return slug.replace(/_/g, ' ');
+  if (/^(swap\d*|inj)_/.test(id) && !/^\d+$/.test(slug)) return slug.replace(/_/g, ' ');
   return null;
 }
 
@@ -16899,6 +16904,40 @@ function swapCustomAlternate(exId) {
   closeModal();
 }
 
+// An id for an exercise going into the current workout that no other slot
+// uses. `exceptId` is the slot being replaced, which may keep its own id.
+function workoutFreeExerciseId(wanted, name, exceptId, workout) {
+  const wk = workout || ST.workout;
+  const used = new Set();
+  ['taxi','takeoff','enroute','landing'].forEach(ph => ((wk && wk[ph]) || []).forEach(e => { if (e && e.id !== exceptId) used.add(e.id); }));
+  if (!used.has(wanted)) return wanted;
+  const slug = slugify(name || wanted);
+  for (let n = 2; n < 100; n++) {
+    const id = 'swap' + n + '_' + slug;
+    if (!used.has(id)) return id;
+  }
+  return 'swap_' + slug + '_' + Date.now();
+}
+// A workout saved before that fix can hold two slots with one id. The first
+// keeps the id and its sets; each later copy gets its own id and empty sets.
+function dedupeWorkoutIds(workout, sets, expanded) {
+  if (!workout) return false;
+  const seen = new Set();
+  let changed = false;
+  ['taxi','takeoff','enroute','landing'].forEach(ph => {
+    (workout[ph] || []).forEach((e, i) => {
+      if (!e || !e.id) return;
+      if (!seen.has(e.id)) { seen.add(e.id); return; }
+      const id = workoutFreeExerciseId(e.id, e.name, null, workout);
+      workout[ph][i] = Object.assign({}, e, { id });
+      if (sets) sets[id] = typeof blankSetsFor === 'function' ? blankSetsFor(workout[ph][i]) : [];
+      if (expanded) expanded[id] = false;
+      seen.add(id);
+      changed = true;
+    });
+  });
+  return changed;
+}
 function swapExercise(exId, alt) {
   if (!ST.workout) return;
   for (const phase of ['taxi','takeoff','enroute','landing']) {
@@ -16913,7 +16952,13 @@ function swapExercise(exId, alt) {
     // name-derived id instead of a timestamp, so repeated swaps of the same
     // custom exercise also link correctly across sessions.
     const catalogMatch = buildExerciseCatalog().find(e => e.name === alt.name);
-    const newId = catalogMatch ? catalogMatch.id : 'swap_' + slugify(alt.name);
+    // BUG FIX (Chad, Dec 12 2026: Lat Hang Stretch swapped into the warm-up
+    // showed the cool-down's Lat Hang Stretch with "the same entries for
+    // both"). The catalog id was reused even when another slot in this
+    // workout already had it, and sets and open state are kept per id, so
+    // the two cards were one. An id already in use elsewhere in the workout
+    // gets a numbered swap id; history still links by name.
+    const newId = workoutFreeExerciseId(catalogMatch ? catalogMatch.id : 'swap_' + slugify(alt.name), alt.name, exId);
     const newEx = withRepRange(exFromAlternate(newId, alt, catalogMatch || null), phase);
     ST.workout[phase][idx] = newEx;
     // BUG FIX (reported: "No place to record sets! Clicking add set does

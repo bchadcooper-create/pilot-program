@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.110.9 / 20261212_01
+ * Version/build: fcf-v5.110.10 / 20261212_02
  */
 
-const FCF_VERSION = 'fcf-v5.110.9';
-const FCF_BUILD   = '20261212_01';
+const FCF_VERSION = 'fcf-v5.110.10';
+const FCF_BUILD   = '20261212_02';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -10171,8 +10171,7 @@ function liveActivity(action, extra) {
   // far down the list the member had got. Now it is the first exercise not yet
   // finished, which is what "current" means. If everything is finished, show
   // the last one worked rather than snapping back to the top.
-  const laLogged = x => (ST.sets[x.id] || []).filter(setHasData).length;
-  const laFinished = x => { const n = laLogged(x); return n > 0 && n >= Math.max(x.sets || 1, 1); };
+
   // "First not yet finished" replaced "first with any logged set", which had
   // pinned the Lock Screen to the top of the list forever. It then failed the
   // mirror case (Chad, Dec 2 2026: the card named Thoracic Extension while he
@@ -10185,12 +10184,7 @@ function liveActivity(action, extra) {
   // where they are. Set data is the fallback, and there the LAST exercise
   // worked beats the first unfinished one, because it moves forward with them
   // instead of being held back by anything skipped.
-  const openEx = all.filter(x => ST.expanded && ST.expanded[x.id]);
-  const ex = all.find(x => x.id === exId)
-          || (openEx.length === 1 ? openEx[0] : null)
-          || [...all].reverse().find(x => laLogged(x) > 0)
-          || all.find(x => !laFinished(x))
-          || all[0];
+  const ex = laPickExercise(all, ST.sets, ST.expanded, exId, _laTouched);
   const sets = ex ? (ST.sets[ex.id] || []) : [];
   const done = sets.filter(s => s.reps || s.weight || s.seconds || s.distance).length;
   const last = sets.filter(s => s.reps || s.weight).slice(-1)[0];
@@ -10205,7 +10199,43 @@ function liveActivity(action, extra) {
     setsDone: done,
     setsTotal: ex ? Math.max(ex.sets || 0, sets.length) : 0,
   };
+  // The same card again is not sent again: every tap now nudges the card,
+  // and iOS is better left with only real changes.
+  const sig = JSON.stringify(body);
+  if (action === 'update' && sig === _laLastSentSig) return;
+  _laLastSentSig = action === 'end' ? '' : sig;
   nativePost('liveActivity', body);
+}
+let _laLastSentSig = '';
+
+// Which exercise the Lock Screen names.
+//
+// BUG FIX (Chad, Dec 12 2026: "I finished my lat hang several min ago and
+// have completed other exercises since then. My phone locked and it says
+// I'm still timing my hang."). Two gaps. The card was only told about
+// typing in set boxes, so a stopwatch finishing, a card opened or a set
+// added left it where it was. And "the one open card" counted a finished
+// card left open as where you are. Now the exercise you last touched (typed
+// in, opened, timed) leads; once it is finished, the card moves on to the
+// next unfinished exercise after it, which is where you are going.
+let _laTouched = null;
+function laTouch(exId) { if (exId) _laTouched = exId; }
+function laPickExercise(all, setsById, expanded, exId, touchedId) {
+  const logged = x => ((setsById || {})[x.id] || []).filter(setHasData).length;
+  const finished = x => { const n = logged(x); return n > 0 && n >= Math.max(x.sets || 1, 1); };
+  const explicit = all.find(x => x.id === exId);
+  if (explicit) return explicit;
+  // Where you are: the exercise you last touched; before any touch this
+  // session, the one open unfinished card; then the last one with work in it.
+  const touched = touchedId ? all.find(x => x.id === touchedId) : null;
+  const openEx = all.filter(x => expanded && expanded[x.id] && !finished(x));
+  const anchor = touched
+      || (openEx.length === 1 ? openEx[0] : null)
+      || [...all].reverse().find(x => logged(x) > 0);
+  if (!anchor) return all.find(x => !finished(x)) || all[0];
+  if (!finished(anchor)) return anchor;
+  // Finished there: you are on your way to the next unfinished one after it.
+  return all.slice(all.indexOf(anchor) + 1).find(x => !finished(x)) || anchor;
 }
 
 // ── Widgets: next meal, today's session, water
@@ -17393,6 +17423,7 @@ function ensureSetEntry(exId, i) {
 let _laSetTimer = null;
 function liveActivityNudge(exId) {
   if (!ST.workout) return;
+  laTouch(exId);
   if (_laSetTimer) clearTimeout(_laSetTimer);
   _laSetTimer = setTimeout(() => {
     _laSetTimer = null;
@@ -17442,6 +17473,7 @@ function toggleEx(id) {
     if (k !== id && ST.expanded[k] && exAllSetsLogged(ST.sets[k])) ST.expanded[k] = false;
   });
   ST.expanded[id] = !ST.expanded[id];
+  if (ST.expanded[id]) liveActivityNudge(id);
   renderFlight(document.getElementById('mainPage'));
 }
 
@@ -17651,6 +17683,7 @@ function addLiveSet(exId) {
     sets.push(blank);
   }
   persistWorkoutState();
+  liveActivityNudge(exId);
   renderFlight(document.getElementById('mainPage'));
 }
 
@@ -17665,6 +17698,7 @@ function removeLiveSet(exId) {
   if (!sets || sets.length <= 1) return;
   sets.pop();
   persistWorkoutState();
+  liveActivityNudge(exId);
   renderFlight(document.getElementById('mainPage'));
 }
 
@@ -18125,6 +18159,7 @@ function parseTargetSeconds(target) {
 }
 function startStopwatch(exId, side, targetSec) {
   if (ST.stopwatch.interval) clearInterval(ST.stopwatch.interval);
+  liveActivityNudge(exId);
   // BUG FIX (reported Nov 4 2026: "I did not hear a sound or a vibration"
   // when a stretch stopwatch passed its target). Only the rest timer
   // unlocked the iPhone's audio on the tap, so the stopwatch's chime was
@@ -18194,6 +18229,8 @@ function stopStopwatch(exId, side) {
   } else {
     routeRecorderSend('stop', '', true);
   }
+  // The time just recorded may finish this exercise: move the card on.
+  liveActivityNudge(exId);
   renderFlight(document.getElementById('mainPage'));
 }
 

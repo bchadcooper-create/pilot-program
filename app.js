@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.110.8 / 20261210_01
+ * Version/build: fcf-v5.110.9 / 20261212_01
  */
 
-const FCF_VERSION = 'fcf-v5.110.8';
-const FCF_BUILD   = '20261210_01';
+const FCF_VERSION = 'fcf-v5.110.9';
+const FCF_BUILD   = '20261212_01';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -387,9 +387,49 @@ const OURA_SCOPES       = 'daily personal workout tag';
 const SB_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRueGt5ZHhieWloZ3NpY3Riemp6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA3ODk4MTEsImV4cCI6MjA5NjM2NTgxMX0.oLUGuorQkbQ_u679NpE8FGBVAUmVE1K_rxl8q4B0n7k';
 
 // ─── SUPABASE CLIENT ──────────────────────────────────────────────────────────
+// BUG FIX (Chad, Dec 12 2026, screen recording on one bar of LTE: Trends
+// showed him as a free member and the training calendar was empty, though
+// he has Pro and had trained that week). Root cause, read in the vendored
+// supabase-js 2.119: before each query it asks for the session; when the
+// access token has expired and the refresh fails on a bad connection, it
+// gets no session and sends the request with the public anon key instead
+// (`_getAccessToken() ?? supabaseKey`). The server then answers as for a
+// signed-out visitor: row-level security returns zero rows with a 200, not
+// an error. The app took "no rows" as the truth: no subscription, no
+// workouts, and wrote those empty answers over its saved copies.
+// For a signed-in member, a database or storage request that would go out
+// as the anon key now fails like a dropped connection, so every caller takes
+// its existing fall-back-to-the-device-copy path. Sign-in requests
+// themselves (/auth/v1) are untouched, so the refresh still gets through.
+const SB_AUTH_STORAGE_KEY = 'sb-dnxkydxbyihgsictbzjz-auth-token';
+// Judged by the sign-in saved on the phone, not by ST.user: supabase-js keeps
+// that saved sign-in when a refresh fails on a bad connection, and deletes it
+// when the sign-in has really ended (revoked, or a password changed). So a
+// real sign-out still lets requests through as before instead of being
+// mistaken for a dropped connection forever.
+function sbSignedInOnDevice() {
+  try { return !!localStorage.getItem(SB_AUTH_STORAGE_KEY); } catch (e) { return false; }
+}
+function sbAuthHeader(init) {
+  const h = init && init.headers;
+  if (!h) return null;
+  if (typeof h.get === 'function') return h.get('Authorization');
+  return h.Authorization || h.authorization || null;
+}
+function sbGuardedFetch(input, init) {
+  try {
+    const url = typeof input === 'string' ? input : String((input && input.url) || input || '');
+    const dataPath = url.indexOf('/rest/v1/') >= 0 || url.indexOf('/storage/v1/') >= 0;
+    if (dataPath && sbAuthHeader(init) === 'Bearer ' + SB_ANON_KEY && sbSignedInOnDevice()) {
+      return Promise.reject(new TypeError('Failed to fetch: sign-in not refreshed yet'));
+    }
+  } catch (e) { /* never block a request because the check itself broke */ }
+  return fetch(input, init);
+}
 const SB = supabase.createClient(
   'https://dnxkydxbyihgsictbzjz.supabase.co',
-  SB_ANON_KEY
+  SB_ANON_KEY,
+  { global: { fetch: (input, init) => sbGuardedFetch(input, init) } }
 );
 // BUG FIX (reported Oct 26 2026: opened in airplane mode, the app sat on the
 // loader and then showed the signed-out page). Before any table query or
@@ -7804,8 +7844,40 @@ function queueMedOp(medId, date, time, taken) {
   const list = pendingMedOps().filter(o => !(o.user === ST.user.id && o.med_id === medId && o.date === date && o.time === time));
   const today = localDateStr(new Date());
   const at = date === today ? new Date().toISOString() : new Date(date + 'T' + time + ':00').toISOString();
-  list.push({ id: newMedId(), user: ST.user.id, med_id: medId, date, time, taken, at });
+  const id = newMedId();
+  list.push({ id, user: ST.user.id, med_id: medId, date, time, taken, at });
   writeLocalJSON(MEDS_PENDING_KEY, list);
+  return id;
+}
+function dropPendingMedOpById(id) {
+  const list = pendingMedOps();
+  const kept = list.filter(o => o.id !== id);
+  if (kept.length !== list.length) writeLocalJSON(MEDS_PENDING_KEY, kept);
+}
+
+// BUG FIX (Chad, Dec 12 2026, one bar of LTE: "Saved on this phone" appeared
+// about ten seconds after he checked off a dose, on another tab). A tap
+// waited for the send to fail before saving it on the phone. Now the tap is
+// saved on the phone first and then sent: a send that succeeds removes the
+// saved copy; one that is still going after MED_SEND_WAIT_MS gets the notice
+// while you are still looking at the check, and keeps going in the
+// background. Returns 'sent', 'queued' or 'rejected'. onLateReject runs if
+// the server refuses a tap that was already reported as saved; onSettled
+// runs when the send itself finishes, however long that takes.
+const MED_SEND_WAIT_MS = 3000;
+function medSendOrQueue(op, opId, onLateReject, ms, onSettled) {
+  let reported = false;
+  const send = sendMedOp(op).then(
+    () => { dropPendingMedOpById(opId); return 'sent'; },
+    e => {
+      if (isConnectionError(e)) return 'queued';
+      dropPendingMedOpById(opId);
+      if (reported && onLateReject) onLateReject();
+      return 'rejected';
+    }).finally(() => { if (onSettled) onSettled(); });
+  let timer;
+  return Promise.race([send, new Promise(r => { timer = setTimeout(r, ms == null ? MED_SEND_WAIT_MS : ms, 'queued'); })])
+    .then(v => { clearTimeout(timer); if (v === 'queued') reported = true; return v; });
 }
 
 function dropPendingMedOp(medId, date, time) {
@@ -7920,22 +7992,25 @@ async function toggleMedTaken(medId, time) {
   dropPendingMedOp(medId, today, time);
   if (navigator.onLine === false) { queueOfflineMedTap(medId, today, time, nowTaken); return; }
   _medToggleInFlight.add(key);
+  // Roll back so the screen never claims a check-off the server rejected.
+  const rollBack = () => {
+    if (nowTaken) delete ST.medsTakenToday[key]; else ST.medsTakenToday[key] = true;
+    cacheMedsTaken();
+    refreshMedsSection();
+    rescheduleMedRemindersSoon();
+    showBigToast('Could not save that check-off. Try again in a moment.', 'warn');
+  };
   try {
-    await sendMedOp({ med_id: medId, date: today, time, taken: nowTaken });
+    const opId = queueMedOp(medId, today, time, nowTaken);
+    // A second tap on the same dose waits until this send has finished, so
+    // the two can never land on the server in the wrong order.
+    const r = await medSendOrQueue({ med_id: medId, date: today, time, taken: nowTaken }, opId, rollBack, null, () => _medToggleInFlight.delete(key));
+    // No signal, or too slow to wait for: it is kept and sent later.
+    if (r === 'queued') medOfflineNotice();
+    else if (r === 'rejected') rollBack();
   } catch (e) {
-    if (isConnectionError(e)) {
-      // No signal (airplane mode on a trip): keep the check and send it later.
-      queueOfflineMedTap(medId, today, time, nowTaken);
-    } else {
-      // Roll back so the screen never claims a check-off the server rejected.
-      if (nowTaken) delete ST.medsTakenToday[key]; else ST.medsTakenToday[key] = true;
-      cacheMedsTaken();
-      refreshMedsSection();
-      rescheduleMedRemindersSoon();
-      showBigToast('Could not save that check-off. Try again in a moment.', 'warn');
-    }
-  } finally {
     _medToggleInFlight.delete(key);
+    throw e;
   }
 }
 
@@ -7943,6 +8018,9 @@ async function toggleMedTaken(medId, time) {
 let _medOfflineNoticeShown = false;
 function queueOfflineMedTap(medId, date, time, taken) {
   queueMedOp(medId, date, time, taken);
+  medOfflineNotice();
+}
+function medOfflineNotice() {
   if (!_medOfflineNoticeShown) {
     _medOfflineNoticeShown = true;
     showToast('Saved on this phone. It will sync when you are back online.');
@@ -7964,25 +8042,38 @@ function medHistoryStartDate() {
   return d;
 }
 
+// The server's answer is kept on the phone (Dec 12 2026), so the history strip
+// still shows past doses offline or on a slow connection instead of blanks.
 async function loadMedLogRange() {
-  ST.medLogRange = {};
-  if (!ST.user) return;
+  if (!ST.user) { ST.medLogRange = {}; return; }
   const start = localDateStr(medHistoryStartDate());
+  let server;
   try {
     await flushPendingMedOps();
     const { data, error } = await withTimeout(SB.from('medication_logs').select('med_id,date,time')
       .eq('user_id', ST.user.id).gte('date', start));
     if (error) throw error;
-    (data || []).forEach(r => { (ST.medLogRange[r.date] = ST.medLogRange[r.date] || {})[r.med_id + '|' + r.time] = true; });
-  } catch (e) { /* offline: show what is known below */ }
-  // Today's card is the freshest copy for today; offline taps win for any day.
+    server = {};
+    (data || []).forEach(r => { (server[r.date] = server[r.date] || {})[r.med_id + '|' + r.time] = true; });
+    devCacheSet('med_range', server);
+  } catch (e) { server = devCacheGet('med_range') || {}; }
+  ST.medLogRange = medRangeWithLocal(server);
+}
+function medLogRangeFromDevice() {
+  ST.medLogRange = medRangeWithLocal(ST.user ? (devCacheGet('med_range') || {}) : {});
+}
+// Today's card is the freshest copy for today; offline taps win for any day.
+function medRangeWithLocal(server) {
+  const out = {};
+  Object.keys(server || {}).forEach(d => { out[d] = Object.assign({}, server[d]); });
   const today = localDateStr(new Date());
-  if (ST.medsTakenDate === today) ST.medLogRange[today] = Object.assign({}, ST.medsTakenToday);
+  if (ST.medsTakenDate === today) out[today] = Object.assign({}, ST.medsTakenToday);
   pendingMedOps().forEach(o => {
     if (!ST.user || o.user !== ST.user.id) return;
-    const day = (ST.medLogRange[o.date] = ST.medLogRange[o.date] || {});
+    const day = (out[o.date] = out[o.date] || {});
     if (o.taken) day[o.med_id + '|' + o.time] = true; else delete day[o.med_id + '|' + o.time];
   });
+  return out;
 }
 
 // Doses due on a date, plus every other dose slot as "extra" so an
@@ -8104,16 +8195,17 @@ async function toggleMedTakenOn(iso, medId, time) {
   dropPendingMedOp(medId, iso, time);
   if (navigator.onLine === false) { queueMedOp(medId, iso, time, nowTaken); showToast('Saved on this phone. It will sync when you are back online.'); return; }
   _medToggleInFlight.add(flightKey);
+  const rollBack = () => {
+    if (nowTaken) delete day[key]; else day[key] = true;
+    if (_medDayOpen === iso) openMedDay(iso);
+    showBigToast('Could not save that dose. Try again in a moment.', 'warn');
+  };
   try {
-    await sendMedOp({ med_id: medId, date: iso, time, taken: nowTaken, at });
-  } catch (e) {
-    if (isConnectionError(e)) { queueMedOp(medId, iso, time, nowTaken); showToast('Saved on this phone. It will sync when you are back online.'); }
-    else {
-      if (nowTaken) delete day[key]; else day[key] = true;
-      if (_medDayOpen === iso) openMedDay(iso);
-      showBigToast('Could not save that dose. Try again in a moment.', 'warn');
-    }
-  } finally { _medToggleInFlight.delete(flightKey); }
+    const opId = queueMedOp(medId, iso, time, nowTaken);
+    const r = await medSendOrQueue({ med_id: medId, date: iso, time, taken: nowTaken, at }, opId, rollBack, null, () => _medToggleInFlight.delete(flightKey));
+    if (r === 'queued') showToast('Saved on this phone. It will sync when you are back online.');
+    else if (r === 'rejected') rollBack();
+  } catch (e) { _medToggleInFlight.delete(flightKey); throw e; }
 }
 
 // ── Today card ────────────────────────────────────────────────────────────
@@ -12398,12 +12490,29 @@ async function loadCalendarRange() {
     const { data, error } = await netQuery(query, 6000);
     if (error) throw error;
     const sessions = (data||[]).map(r => r.session_data ? {...r.session_data, _key: r.session_key} : null).filter(Boolean);
+    // An empty window while the phone's history has sessions in it is a read
+    // that went out without the sign-in (Dec 12 2026), not an empty month.
+    if (!sessions.length && sessionCacheOnDevice().some(x => { const t = new Date(x.date).getTime(); return t >= windowStart.getTime() && t <= today.getTime(); })) throw new Error('empty answer while the phone holds sessions');
     // Mirror the fetched window locally so a future cold offline launch can
     // still show real training history — same pattern as the profile cache.
     try { localStorage.setItem(CALENDAR_CACHE_KEY, JSON.stringify({ savedAt: Date.now(), sessions })); } catch(e2) {}
     ST.calendarSessions[cacheKey] = { sessions, windowStart, windowEnd: today };
     return ST.calendarSessions[cacheKey];
   } catch(e) {
+    const result = calendarFromDevice();
+    ST.calendarSessions[cacheKey] = result;
+    return result;
+  }
+}
+// The calendar window from what is on the phone: the last mirror of the
+// server plus sessions saved here while offline. Also what Trends draws
+// first while a slow connection is still answering.
+function calendarFromDevice() {
+  const today = new Date();
+  today.setHours(23,59,59,999);
+  const windowStart = new Date(today.getTime() - (CALENDAR_DAYS-1)*24*60*60*1000);
+  windowStart.setHours(0,0,0,0);
+  {
     // Offline fallback: merge the last successfully-synced mirror with any
     // sessions saved locally while offline, deduped (mirror copy wins).
     let mirrored = [];
@@ -12416,9 +12525,7 @@ async function loadCalendarRange() {
       const t = new Date(s.date).getTime();
       return t >= windowStart.getTime() && t <= today.getTime();
     }).sort((a,b) => new Date(a.date) - new Date(b.date));
-    const result = { sessions, windowStart, windowEnd: today, offline: true };
-    ST.calendarSessions[cacheKey] = result;
-    return result;
+    return { sessions, windowStart, windowEnd: today, offline: true };
   }
 }
 
@@ -15377,6 +15484,12 @@ function sessionsFromRows(rows) {
   return (rows || []).map(r => r.session_data ? Object.assign({}, r.session_data, { _key: r.session_key }) : null).filter(Boolean);
 }
 let _sessionRetryTimer = null;
+function sessionCacheOnDevice() {
+  try {
+    const c = JSON.parse(localStorage.getItem(SESSION_CACHE_KEY) || 'null');
+    return c && ST.user && c.user === ST.user.id && Array.isArray(c.sessions) ? c.sessions : [];
+  } catch (e) { return []; }
+}
 async function loadSessionCache(isRetry) {
   let fresh = null;
   if (ST.user) {
@@ -15388,7 +15501,14 @@ async function loadSessionCache(isRetry) {
         .order('started_at', { ascending: true }), 20000);
       if (error) throw error;
       fresh = sessionsFromRows(data);
-    } catch (e) { console.warn('session history fetch failed:', e && e.message); }
+      // Chad, Dec 12 2026: "Says I've never done deadlift? Really?" A read
+      // sent without his sign-in (see sbGuardedFetch) came back as zero
+      // sessions, and that empty list replaced his whole history on the
+      // phone, so every lift looked like a first time. Sessions are never
+      // all deleted at once from the app, so an empty answer while the phone
+      // holds sessions is treated as a failed read, not as the truth.
+      if (!fresh.length && sessionCacheOnDevice().length) throw new Error('empty answer while the phone holds sessions');
+    } catch (e) { console.warn('session history fetch failed:', e && e.message); fresh = null; }
   }
   if (fresh) {
     if (ST.lastSession && !fresh.find(s => s.date === ST.lastSession.date)) fresh.push(ST.lastSession);
@@ -15397,8 +15517,7 @@ async function loadSessionCache(isRetry) {
     return;
   }
   // Failed: use the best list we have, never shrink.
-  let device = [];
-  try { const c = JSON.parse(localStorage.getItem(SESSION_CACHE_KEY) || 'null'); if (c && ST.user && c.user === ST.user.id) device = c.sessions || []; } catch (e) {}
+  const device = sessionCacheOnDevice();
   const local = Object.keys(localStorage).filter(k => k.startsWith('fcf_session_') && k !== SESSION_CACHE_KEY)
     .map(k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }).filter(Boolean);
   const merged = device.slice();
@@ -18901,6 +19020,10 @@ async function loadRecentMealLogs(days) {
     return rows;
   } catch(e) { return mealCacheInRange(sinceMs, Infinity); }
 }
+function recentMealLogsFromDevice(days) {
+  if (!ST.user) return [];
+  return mealCacheInRange(Date.now() - (days||14)*86400000, Infinity);
+}
 
 // ─── RECENT MEALS ─────────────────────────────────────────────────────
 // BUG FIX ROUND 2 (reported: recency-only ranking meant a single busy
@@ -19162,8 +19285,40 @@ async function renderTrendsOnce(p) {
   } finally { _trendsBuilding = false; }
 }
 
+// BUG FIX (Chad, Dec 12 2026, one bar of LTE: tapping Trends left a blank
+// screen for 5 seconds or more, then he gave up). Trends waited for three
+// network reads, one after another, before drawing anything. Now the three
+// run side by side, and none is waited on for more than TRENDS_WAIT_MS: if
+// the network is slower than that, the page is drawn from the phone's copy
+// and redrawn once when the real answer arrives.
+const TRENDS_WAIT_MS = 1200;
+const _trendsLoads = {};
+async function trendsLoad(key, load, fromDevice, ms) {
+  const e = _trendsLoads[key] || (_trendsLoads[key] = {});
+  // The redraw a late answer asked for uses that answer, without asking again.
+  if (e.hasLate) { e.hasLate = false; const v = e.late; e.late = undefined; return v; }
+  if (!e.pending) e.pending = Promise.resolve().then(load).finally(() => { e.pending = null; });
+  const pend = e.pending, LATE = {};
+  let timer;
+  const v = await Promise.race([pend, new Promise(r => { timer = setTimeout(r, ms == null ? TRENDS_WAIT_MS : ms, LATE); })]).catch(() => LATE);
+  clearTimeout(timer);
+  if (v !== LATE) return v;
+  if (!e.waiting) {
+    e.waiting = true;
+    pend.then(val => { e.waiting = false; e.late = val; e.hasLate = true; if (ST.tab === 'trends') renderPage(); },
+              () => { e.waiting = false; });
+  }
+  return fromDevice();
+}
+
 async function renderTrends(p) {
   const parts = ['<div id="trendsShown" hidden></div>'];
+  const hasMeds = (ST.medications || []).length > 0;
+  const [rangeData, , recentMeals] = await Promise.all([
+    trendsLoad('cal', () => loadCalendarRange(), () => calendarFromDevice()),
+    hasMeds ? trendsLoad('meds', () => loadMedLogRange(), () => medLogRangeFromDevice()) : null,
+    trendsLoad('meals', () => loadRecentMealLogs(14), () => recentMealLogsFromDevice(14)),
+  ]);
   const tOpen = trendsOpenState();
   const sec = (key, title, sub, body) => parts.push(trendsSectionHtml(key, title, sub, body, tOpen));
   let buf = [];
@@ -19189,9 +19344,8 @@ async function renderTrends(p) {
   // screen; Preflight's job is launching a session quickly, not looking
   // back, so the calendar belongs here and always visible, not behind a
   // collapse toggle.
-  const rangeData = await loadCalendarRange();
   buf = [buildCalendarHTML(rangeData)];
-  if ((ST.medications || []).length) { await loadMedLogRange(); buf.push(medHistoryStripHtml()); }
+  if (hasMeds) buf.push(medHistoryStripHtml());
   sec('cal', 'Training calendar', 'Your sessions day by day', buf.join(''));
   const rs = runStats(ST.sessionCache || []);
   sec('run', 'Running', rs.totalRuns ? distStr(rs.weekMiles) + ' this week · ' + distStr(rs.yearMiles) + ' this year' : '', runningCardHtml(rs));
@@ -19218,7 +19372,6 @@ async function renderTrends(p) {
 
   // Fuel trends — protein adherence and average calories over the logging
   // history, only shown once real targets exist to trend against.
-  const recentMeals = await loadRecentMealLogs(14);
   const fuelTrend = getFuelTrends(recentMeals, ST.nutritionGoals);
   if (fuelTrend) {
     parts.push('<div class="card mb12">');
@@ -19302,7 +19455,7 @@ async function renderTrends(p) {
   // Fired after innerHTML so the card element definitely exists
   if (isPro()) loadProgressionAnalytics();
   // Load fresh signed URLs after render — patches only the photo section, not the whole page
-  if (ST.user) setTimeout(() => loadPhotoTimeline().catch(()=>{}), 100);
+  if (ST.user) setTimeout(() => refreshPhotoTimelineKeepLinks().catch(()=>{}), 100);
 }
 
 async function saveBio() {
@@ -20837,9 +20990,13 @@ async function fetchOuraReadiness() {
 // Tap a progress photo to see it full width (it was thumbnail-only).
 function viewProgressPhoto(idx) {
   const ph = (ST.photoTimeline || [])[idx]; if (!ph) return;
+  // Offline, the full photo cannot be fetched: show the phone's copy.
+  const src = ph.url || ph.thumb;
+  if (!src) return;
   document.getElementById('modalRoot').innerHTML = '<div class="modal-bg" onclick="if(event.target===this)closeModal()"><div class="modal-sheet" style="max-height:92vh;overflow-y:auto"><div class="modal-handle"></div>' +
     '<div class="modal-title">' + sanitizeUserText(ph.date || 'Progress photo') + '</div>' +
-    '<img src="' + ph.url + '" style="width:100%;border-radius:10px;display:block">' +
+    '<img src="' + src + '" style="width:100%;border-radius:10px;display:block">' +
+    (ph.url ? '' : '<div style="font-size:0.6875rem;color:var(--muted);margin-top:8px">Small copy saved on this phone. The full photo opens when you are back online.</div>') +
     '<button class="btn btn-outline mt12" onclick="closeModal()">Close</button></div></div>';
 }
 
@@ -20904,7 +21061,9 @@ async function loadAllPhotoMeta() {
   while (true) {
     const { data: files, error } = await SB.storage.from('progress-photos')
       .list(ST.user.id, { limit: pageSize, offset, sortBy:{column:'created_at',order:'desc'} });
-    if (error) { console.warn('Photo list error:', error.message); break; }
+    // Throw rather than return what was found so far: an empty list here
+    // read as "no photos yet" on a bad connection.
+    if (error) throw error;
     if (!files || !files.length) break;
     all = all.concat(files);
     if (files.length < pageSize) break;
@@ -20928,21 +21087,95 @@ async function loadAllPhotoMeta() {
 
 // Resolves signed URLs for the currently-visible page of photos (reusing any
 // already-fetched URLs) and re-renders the photo section.
+// BUG FIX (Chad, Dec 12 2026, one bar of LTE: progress photos showed as
+// black boxes with only their dates). Every visit to Trends threw away the
+// photo links and signed new ones, and a new link is a new address, so each
+// full-size photo downloaded again from nothing. Links are now kept for
+// most of their hour, and a small copy of each photo is kept on the phone
+// (made the first time the photo loads) and shown straight away, online or
+// not. The full photo still opens when you tap one.
+const PHOTO_URL_KEEP_MS = 50 * 60 * 1000;   // signed for 60 minutes
+const PHOTO_THUMB_MAX = 40;
+const PHOTO_THUMB_W = 320;
+function photoThumbsKey() { return 'fcf_photo_thumbs_' + (ST.user ? ST.user.id : ''); }
+function photoThumbsAll() {
+  try { return JSON.parse(localStorage.getItem(photoThumbsKey()) || '{}') || {}; } catch (e) { return {}; }
+}
+function photoThumbGet(path) { const t = photoThumbsAll()[path]; return t && t.d ? t.d : null; }
+function photoThumbSave(path, dataUrl) {
+  if (!ST.user || !dataUrl) return;
+  const all = photoThumbsAll();
+  all[path] = { d: dataUrl, at: Date.now() };
+  const keys = Object.keys(all).sort((a, b) => (all[b].at || 0) - (all[a].at || 0));
+  keys.slice(PHOTO_THUMB_MAX).forEach(k => delete all[k]);
+  try { localStorage.setItem(photoThumbsKey(), JSON.stringify(all)); }
+  catch (e) { /* storage full: the photo itself still shows when online */ }
+}
+function photoThumbDrop(path) {
+  const all = photoThumbsAll();
+  if (!all[path]) return;
+  delete all[path];
+  try { localStorage.setItem(photoThumbsKey(), JSON.stringify(all)); } catch (e) {}
+}
+// Called by a full-size photo once it has loaded. The copy is drawn from a
+// second, same-origin read of the image, so the visible <img> needs no
+// cross-origin setting that could stop it loading.
+const _photoThumbBusy = new Set();
+async function makePhotoThumb(img) {
+  const path = img && img.dataset && img.dataset.path;
+  if (!path || photoThumbGet(path) || _photoThumbBusy.has(path)) return;
+  _photoThumbBusy.add(path);
+  try {
+    const res = await fetch(img.currentSrc || img.src);
+    if (!res.ok) return;
+    const blobUrl = URL.createObjectURL(await res.blob());
+    try {
+      const im = new Image();
+      await new Promise((ok, bad) => { im.onload = ok; im.onerror = bad; im.src = blobUrl; });
+      const w = Math.min(PHOTO_THUMB_W, im.naturalWidth || PHOTO_THUMB_W);
+      const h = Math.round(w * (im.naturalHeight || 4) / (im.naturalWidth || 3));
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      c.getContext('2d').drawImage(im, 0, 0, w, h);
+      photoThumbSave(path, c.toDataURL('image/jpeg', 0.6));
+    } finally { URL.revokeObjectURL(blobUrl); }
+  } catch (e) { /* no copy this time; it is tried again next load */ }
+  finally { _photoThumbBusy.delete(path); }
+}
+function photoUrlCached(path) {
+  const c = ST.photoUrlCache[path];
+  return c && c.url && Date.now() - c.at < PHOTO_URL_KEEP_MS ? c.url : null;
+}
+
 async function resolvePhotoSlice() {
   if (!ST.user) return;
   try {
-    if (!ST.photoAllMeta) ST.photoAllMeta = await loadAllPhotoMeta();
+    if (!ST.photoAllMeta) {
+      try {
+        ST.photoAllMeta = await withTimeout(loadAllPhotoMeta(), 8000);
+        devCacheSet('photo_meta', ST.photoAllMeta);
+      } catch (e) {
+        // Offline or too slow: the list the server gave last time.
+        const saved = devCacheGet('photo_meta');
+        if (!Array.isArray(saved)) throw e;
+        ST.photoAllMeta = saved;
+      }
+    }
     const slice = ST.photoAllMeta.slice(0, ST.photoShowCount);
     const resolved = await Promise.all(slice.map(async meta => {
       const path = ST.user.id+'/'+meta.name;
-      if (ST.photoUrlCache[path]) return { url: ST.photoUrlCache[path], date: meta.date, name: meta.name, path };
-      const { data, error } = await SB.storage.from('progress-photos').createSignedUrl(path, 3600);
+      const thumb = photoThumbGet(path);
+      const keep = photoUrlCached(path);
+      if (keep) return { url: keep, thumb, date: meta.date, name: meta.name, path };
+      let data = null, error = null;
+      try { ({ data, error } = await withTimeout(SB.storage.from('progress-photos').createSignedUrl(path, 3600), 8000)); }
+      catch (e) { error = e; }
       if (error || !data?.signedUrl) {
         console.warn('Signed URL error for', meta.name, error?.message);
-        return null;
+        // No link right now: the copy on the phone still shows.
+        return thumb ? { url: null, thumb, date: meta.date, name: meta.name, path } : null;
       }
-      ST.photoUrlCache[path] = data.signedUrl;
-      return { url: data.signedUrl, date: meta.date, name: meta.name, path };
+      ST.photoUrlCache[path] = { url: data.signedUrl, at: Date.now() };
+      return { url: data.signedUrl, thumb, date: meta.date, name: meta.name, path };
     }));
     ST.photoTimeline = resolved.filter(Boolean);
   } catch(e) {
@@ -20958,6 +21191,13 @@ async function loadPhotoTimeline() {
   if (!ST.user) return;
   ST.photoAllMeta = null;
   ST.photoUrlCache = {};
+  await resolvePhotoSlice();
+}
+// Opening Trends: list the photos again but keep the links that still work,
+// so photos the phone has already downloaded are not downloaded again.
+async function refreshPhotoTimelineKeepLinks() {
+  if (!ST.user) return;
+  ST.photoAllMeta = null;
   await resolvePhotoSlice();
 }
 
@@ -20978,6 +21218,7 @@ async function deleteProgressPhoto(idx) {
     // Storage reports a permission-denied delete as success with nothing
     // removed, so check that the file actually went away.
     if (!Array.isArray(data) || !data.length) throw new Error('the photo could not be removed');
+    photoThumbDrop(photo.path);
     showBigToast('Photo deleted.','ok');
     await loadPhotoTimeline();
   } catch(e) {
@@ -21004,7 +21245,13 @@ function buildPhotoTimelineHTML() {
     photos.forEach((p, i) => {
       const photoIdx = i;
       parts.push('<div style="border-radius:8px;overflow:hidden;position:relative;background:var(--bg3)">');
-      parts.push('<img src="'+p.url+'" onclick="viewProgressPhoto('+photoIdx+')" style="width:100%;aspect-ratio:3/4;object-fit:cover;display:block;cursor:pointer">');
+      // The copy on the phone shows at once; the full photo loads behind it
+      // only when there is no copy yet, and makes one when it arrives.
+      if (p.thumb) {
+        parts.push('<img src="'+p.thumb+'" onclick="viewProgressPhoto('+photoIdx+')" style="width:100%;aspect-ratio:3/4;object-fit:cover;display:block;cursor:pointer">');
+      } else {
+        parts.push('<img src="'+p.url+'" data-path="'+crewEsc(p.path)+'" onload="makePhotoThumb(this)" onclick="viewProgressPhoto('+photoIdx+')" style="width:100%;aspect-ratio:3/4;object-fit:cover;display:block;cursor:pointer">');
+      }
       parts.push('<div style="position:absolute;bottom:0;left:0;right:0;background:rgba(0,0,0,0.65);display:flex;justify-content:space-between;align-items:center;padding:4px 6px">');
       parts.push('<span style="font-family:var(--mono);font-size:0.5625rem;color:#fff">'+p.date+'</span>');
       parts.push('<button onclick="deleteProgressPhoto('+photoIdx+')" aria-label="Delete photo from '+p.date+'" style="background:rgba(255,66,69,0.8);border:none;color:white;font-size:0.875rem;min-width:36px;min-height:36px;margin:-4px -2px;border-radius:6px;cursor:pointer">✕</button>');

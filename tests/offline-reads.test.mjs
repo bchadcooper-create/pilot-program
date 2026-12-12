@@ -8,7 +8,7 @@ const t = (n, c, got) => { c ? (pass++, console.log('  ok   ' + n)) : (fail++, c
 
 const fns = ['deviceOffline', 'netQuery', 'devCacheGet', 'devCacheSet', 'mealCacheRows', 'mealCacheStore', 'mealCacheReplaceRange',
   'mealCacheInRange', 'mealCacheUpsert', 'mealCacheRemove', 'mealPendingGet', 'mealPendingSet', 'isLocalMealId', 'mealNetFailure', 'applyPendingMeals', 'loadTodaysMeals', 'loadRecentMealLogs', 'fuelDayStart', 'loadMealsForDay',
-  'deleteMealLog', 'loadSessionCache', 'sessionsFromRows'];
+  'deleteMealLog', 'loadSessionCache', 'sessionCacheOnDevice', 'sessionsFromRows'];
 function world({ online = true, rows = [], hang = false, sessions = [] } = {}) {
   const mem = {};
   const localStorage = { getItem: k => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); }, removeItem: k => { delete mem[k]; } };

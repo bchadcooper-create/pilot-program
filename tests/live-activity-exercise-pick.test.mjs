@@ -9,18 +9,10 @@
 // The open card is the member telling us where they are. Set data is the
 // fallback.
 
-function setHasData(x) { return !!(x && (x.reps || x.weight || x.seconds || x.height || x.distance || x.seconds_left || x.seconds_right)); }
-
-function pickExercise(all, sets, expanded, exId) {
-  const laLogged = x => (sets[x.id] || []).filter(setHasData).length;
-  const laFinished = x => { const n = laLogged(x); return n > 0 && n >= Math.max(x.sets || 1, 1); };
-  const openEx = all.filter(x => expanded && expanded[x.id]);
-  return all.find(x => x.id === exId)
-      || (openEx.length === 1 ? openEx[0] : null)
-      || [...all].reverse().find(x => laLogged(x) > 0)
-      || all.find(x => !laFinished(x))
-      || all[0];
-}
+// Now runs the real function out of app.js (Dec 12 2026) instead of a copy.
+import { lift, src } from './lift-from-app.mjs';
+const { laPickExercise } = new Function(lift('setHasData') + '\n' + lift('laPickExercise') + '\nreturn { laPickExercise };')();
+const pickExercise = (all, sets, expanded, exId, touched) => laPickExercise(all, sets, expanded, exId, touched || null);
 
 let pass = 0, fail = 0;
 const t = (label, cond) => { if (cond) { pass++; } else { fail++; console.log('FAIL: ' + label); } };
@@ -80,6 +72,35 @@ t('a timed exercise with seconds counts as work',
   name(pickExercise(ALL, { incline: [{ seconds: 30 }] }, {}, null)) === 'Incline DB Press');
 t('a single exercise workout always picks it',
   name(pickExercise([ALL[2]], {}, {}, null)) === 'Flat Barbell Bench Press');
+
+// ── Chad, Dec 12 2026: "it says I'm still timing my hang. I'm not." ──────
+const UPULL = [
+  { id: 'circles', name: 'Arm Circles', sets: 1 },
+  { id: 'hang', name: 'Lat Hang Stretch', sets: 1 },
+  { id: 'slide', name: 'Wall Slide', sets: 2 },
+  { id: 'dl', name: 'Conventional Deadlift', sets: 5 },
+  { id: 'row', name: 'Barbell Row (Pendlay)', sets: 4 },
+];
+t('the hang just timed, card left open: the card moves on to the next exercise',
+  name(pickExercise(UPULL, { circles: full(1), hang: [{ seconds: '42' }] }, { hang: true }, null, 'hang')) === 'Wall Slide');
+t('a finished card left open no longer owns the display',
+  name(pickExercise(UPULL, { circles: full(1), hang: [{ seconds: '42' }] }, { hang: true }, null, null)) !== 'Lat Hang Stretch');
+t('deadlift opened after the hang: deadlift',
+  name(pickExercise(UPULL, { hang: [{ seconds: '42' }] }, { hang: true, dl: true }, null, 'dl')) === 'Conventional Deadlift');
+t('deadlift half done: still deadlift',
+  name(pickExercise(UPULL, { dl: full(3) }, {}, null, 'dl')) === 'Conventional Deadlift');
+t('deadlift finished: on to the row',
+  name(pickExercise(UPULL, { dl: full(5) }, {}, null, 'dl')) === 'Barbell Row (Pendlay)');
+t('the last exercise finished stays on it',
+  name(pickExercise(UPULL, { row: full(4) }, {}, null, 'row')) === 'Barbell Row (Pendlay)');
+t('an explicit id (rest timer) still beats the last touched',
+  name(pickExercise(UPULL, {}, {}, 'dl', 'hang')) === 'Conventional Deadlift');
+
+// The card is told about more than typing.
+t('opening a card moves the Lock Screen', /if \(ST\.expanded\[id\]\) liveActivityNudge\(id\);/.test(lift('toggleEx')));
+t('starting a stopwatch moves it', /liveActivityNudge\(exId\)/.test(lift('startStopwatch')));
+t('stopping a stopwatch moves it', /liveActivityNudge\(exId\);\s*renderFlight/.test(lift('stopStopwatch')));
+t('liveActivity uses the real picker with the last touched exercise', /laPickExercise\(all, ST\.sets, ST\.expanded, exId, _laTouched\)/.test(src));
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

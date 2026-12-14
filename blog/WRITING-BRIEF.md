@@ -86,6 +86,10 @@ Los Angeles World Airports push-up table (1 minute, percentiles, no stated sourc
 Topend Sports push-up test, ACSM-based ratings (to exhaustion, not timed): form is body straight, lower to 90 degrees at the elbow, only proper reps count; men 40 to 49 average 16 to 20, above average 21 to 27, good 28 to 33, excellent 34+; women 40 to 49 average 11 to 16, excellent 31+; knee push-ups use different standards. https://www.topendsports.com/testing/tests/push-up.htm
 Calatayud et al. 2015, J Strength Cond Res: 30 university students with resistance training experience, 5 weeks; 6RM bench press vs elastic band push-ups at matched muscle activity gave similar 1RM and 6RM strength gains; controls unchanged. https://pubmed.ncbi.nlm.nih.gov/24983847/
 
+14 CFR 117.25 (pilots, Part 117): rest of at least 10 consecutive hours immediately before a reserve or flight duty period, with a minimum of 8 uninterrupted hours of sleep opportunity; if the rest will not provide 8 hours, the flightcrew member must notify the certificate holder and cannot report until given the full rest. https://www.law.cornell.edu/cfr/text/14/117.25
+14 CFR 121.467 (flight attendants, current text): duty period of 14 hours or less needs at least 10 consecutive hours of scheduled rest, not reducible below 10; duty over 14 hours needs 12 hours, reducible to 10 only with a following 14 hour rest; the older FAA FAQ still quotes 9 hours reducible to 8. https://www.law.cornell.edu/cfr/text/14/121.467
+Stutz, Eiholzer and Spengler 2019, Sports Med, review of 23 studies: evening exercise did not hurt sleep; slow wave sleep +1.3 percentage points vs no exercise; vigorous exercise ending 1 hour or less before bedtime might impair sleep onset latency, total sleep time and sleep efficiency. https://link.springer.com/article/10.1007/s40279-018-1015-0
+
 New sources: when an article needs a fact that is not above, open the source, confirm the number on the page, and add one line here in the same format in the same commit. Never cite a source you have not opened.
 
 ## Video (optional front matter)

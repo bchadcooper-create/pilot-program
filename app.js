@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.111.0 / 20261212_06
+ * Version/build: fcf-v5.111.1 / 20261215_01
  */
 
-const FCF_VERSION = 'fcf-v5.111.0';
-const FCF_BUILD   = '20261212_06';
+const FCF_VERSION = 'fcf-v5.111.1';
+const FCF_BUILD   = '20261215_01';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -1271,7 +1271,10 @@ WORKOUTS.hotel['Power / Plyo'] = {
   ],
   enroute: [
     ex('h_pp_er1','DB Jump Squat','4×5',4,'Light DBs. Explosive concentric.'),
-    ex('h_pp_er2','Sprint (hall/outside)','6×20yd',6,'Full speed. Walk back.',false,'reps_only'),
+    // Chad, Dec 15 2026: "remove the hall option. Outside only." and "what
+    // does reps mean here? 6x6 or six sprints total?" Six sprints total:
+    // each box is one sprint, and it now asks for the yards, not "Reps".
+    ex('h_pp_er2','Sprint (outside)','6 × 20 yd',6,'Outside only: a parking lot, a path or a quiet sidewalk. Six sprints at full speed, walking back between them. Each box is one sprint: enter the yards you ran.',false,'reps_only'),
     ex('h_pp_er3','Split Jump','3×6',3,'Lunge position, jump and switch.',false,'reps_only'),
     ex('h_pp_er4','Depth Drop','3×5',3,'Step off low bench, land softly, absorb.',false,'reps_only'),
     ex('h_pp_er5','Kettlebell Swing','4×15',4,'Explosive hip hinge: the ballistic hip snap this category is all about. Bell floats to chest height, not overhead.'),
@@ -1903,7 +1906,8 @@ const EX_REGION_TAGS = {
   "Smith Machine Squat": 'B H K N',
   "Split Jump": 'H K A',
   "Split Squat": 'H K',
-  "Sprint (hall/outside)": 'H K A',
+  "Sprint (outside)": 'H K A',
+  "Sprint (hall/outside)": 'H K A',   // name before Dec 15 2026, for old history
   "Sprint 40yd": 'H K A',
   "Squat Jump": 'H K A',
   "Stair Climber": 'H K A',
@@ -12984,6 +12988,10 @@ const REP_VALUE_UNITS = {
   'Assault Bike Intervals':    { placeholder: 'Watts', hint: 'watts', short: 'W' },
   'Rowing Machine Intervals':  { placeholder: 'Split', hint: '500m split, sec', short: 's/500m', lowerIsBetter: true },
   'Treadmill Intervals':       { placeholder: 'mph', hint: 'speed, mph', short: 'mph' },
+  // Sprints: each box is one sprint, so a "Reps" box read as "6 x 6".
+  'Sprint (outside)':          { placeholder: 'Yards', hint: 'yards, this sprint', short: 'yd' },
+  'Sprint 40yd':               { placeholder: 'Yards', hint: 'yards, this sprint', short: 'yd' },
+  'Stair Sprint Intervals':    { placeholder: 'Flights', hint: 'flights, this sprint', short: 'flights' },
 };
 function repValueUnit(exItem) {
   return (exItem && exItem.inputType === 'reps_only' && REP_VALUE_UNITS[exItem.name]) || null;
@@ -16023,7 +16031,7 @@ const ALTERNATES = {
     {name:'Squat Jump',target:'4×5',note:'Bodyweight version if dumbbells aren\'t appropriate for jumping.',inputType:'reps_only'},
     {name:'Broad Jump',target:'5×3',note:'Horizontal power alternative.',inputType:'reps_distance'},
   ],
-  'Sprint (hall/outside)': [
+  'Sprint (outside)': [
     {name:'Treadmill Intervals',target:'8×1 min',note:'Indoor substitute, same hard-effort demand.',inputType:'reps_only'},
     {name:'Stationary Bike Intervals',target:'6×45s',note:'Lower impact if sprinting isn\'t an option today.',inputType:'reps_only'},
   ],

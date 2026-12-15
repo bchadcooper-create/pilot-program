@@ -9,7 +9,7 @@ const mem = {};
 const localStorage = { getItem: k => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); }, removeItem: k => { delete mem[k]; } };
 const ST = { user: { id: 'u1', email: 'chad.c@example.com' }, crew: { loaded: true, profile: null }, username: '', trainingFor: null };
 const env = { localStorage, ST, crewIsMember: () => !!(ST.crew && ST.crew.profile), crewEsc: x => String(x), CREW_RULES: 'rules', BADGES: [] };
-const fns = ['crewWeekStart', 'crewChallengeForWeek', 'crewChallengeCounts', 'crewChallengeMine', 'crewChallengeCrewLine',
+const fns = ['crewMembersWord', 'crewWeekStart', 'crewChallengeForWeek', 'crewChallengeCounts', 'crewChallengeMine', 'crewChallengeCrewLine',
   'crewInviteSkips', 'crewDebriefInviteVisible', 'crewSuggestedCallsign', 'crewDebriefInviteHtml', 'todayCrewInviteVisible', 'crewPostFace', 'crewStatLine', 'officialChip'];
 const code = [/\nconst CREW_CHALLENGES = \[[\s\S]*?\n\];/.exec(src)[0], liftConst('CREW_INVITE_SKIPS_KEY'), liftConst('CREW_INVITE_MAX_SKIPS'), liftConst('TODAY_CREW_INVITE_KEY'), liftConst('FCF_TEAM_ID'),
   'const CREW_ENV_WORD = {};', ...fns.map(lift)].join('\n');
@@ -33,7 +33,12 @@ const sessions = [
 t('any: this week only, yardwork left out', api.crewChallengeMine({ kind: 'any' }, sessions, sat) === 2);
 t('away: hotel room counts', api.crewChallengeMine({ kind: 'away' }, sessions, sat) === 1);
 t('cardio: the walk counts, the yardwork does not', api.crewChallengeMine({ kind: 'cardio' }, sessions, sat) === 1);
-t('the crew line never invents people', api.crewChallengeCrewLine({ active: 0, done: 0 }) === 'Nobody on the crew has started it yet. Be the first.' && api.crewChallengeCrewLine({ active: 1, done: 0 }) === '1 crew is on it this week.' && api.crewChallengeCrewLine({ active: 3, done: 2 }) === '3 crew are on it this week, 2 finished.');
+const L = x => api.crewChallengeCrewLine(x);
+t('the crew line never invents people', L({ active: 0, done: 0 }) === 'Nobody on the crew has started it yet. Be the first.');
+t('grammar (Chad, Dec 15): one member, finished', L({ active: 1, done: 1 }) === '1 crew member has finished it this week.', L({ active: 1, done: 1 }));
+t('grammar: one member, not finished', L({ active: 1, done: 0 }) === '1 crew member is on it this week.', L({ active: 1, done: 0 }));
+t('grammar: several, some finished', L({ active: 3, done: 1 }) === '3 crew members are on it this week. 1 has finished.' && L({ active: 3, done: 2 }) === '3 crew members are on it this week. 2 have finished.', [L({ active: 3, done: 1 }), L({ active: 3, done: 2 })]);
+t('grammar: several, all finished', L({ active: 2, done: 2 }) === '2 crew members have finished it this week.');
 
 // Post-workout invite
 t('a non-member sees the invite after a workout', api.crewDebriefInviteVisible() === true);

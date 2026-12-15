@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.111.1 / 20261215_01
+ * Version/build: fcf-v5.111.2 / 20261215_02
  */
 
-const FCF_VERSION = 'fcf-v5.111.1';
-const FCF_BUILD   = '20261215_01';
+const FCF_VERSION = 'fcf-v5.111.2';
+const FCF_BUILD   = '20261215_02';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -4970,10 +4970,16 @@ function crewChallengeMine(ch, sessions, now) {
   const since = crewWeekStart(now).getTime();
   return (sessions || []).filter(s => s && s.date && new Date(s.date).getTime() >= since && crewChallengeCounts(ch, s)).length;
 }
+// Chad, Dec 15 2026, on "1 crew is on it this week, 1 finished.": "Grammar".
+// "Crew" is the group; a count of people says "crew member(s)".
+function crewMembersWord(n) { return n + ' crew ' + (n === 1 ? 'member' : 'members'); }
 function crewChallengeCrewLine(stats) {
   if (!stats) return '';
-  if (!stats.active) return 'Nobody on the crew has started it yet. Be the first.';
-  return stats.active + ' crew ' + (stats.active === 1 ? 'is' : 'are') + ' on it this week' + (stats.done ? ', ' + stats.done + ' finished.' : '.');
+  const active = stats.active || 0, done = Math.min(stats.done || 0, active);
+  if (!active) return 'Nobody on the crew has started it yet. Be the first.';
+  if (done === active) return crewMembersWord(done) + (done === 1 ? ' has' : ' have') + ' finished it this week.';
+  return crewMembersWord(active) + (active === 1 ? ' is' : ' are') + ' on it this week.' +
+    (done ? ' ' + done + (done === 1 ? ' has' : ' have') + ' finished.' : '');
 }
 let _crewChallengeStats = { week: null, kind: null, data: null, at: 0 };
 function crewChallengeHtml() {
@@ -4989,7 +4995,7 @@ function crewChallengeHtml() {
     '<div style="font-size:1rem;font-weight:600">' + ch.icon + ' ' + crewEsc(ch.title) + '</div>' +
     '<div style="font-size:0.75rem;color:var(--muted);margin:2px 0 8px">' + crewEsc(ch.blurb) + '</div>' +
     '<div style="height:6px;border-radius:3px;background:var(--tile);overflow:hidden"><div style="height:100%;width:' + pct + '%;background:var(--gold)"></div></div>' +
-    '<div class="fb" style="margin-top:6px;font-size:0.75rem"><span>' + (done ? '✅ Done. Nice work.' : 'You: ' + mine + ' of ' + ch.target) + '</span>' +
+    '<div class="fb" style="margin-top:6px;font-size:0.75rem;gap:12px;align-items:flex-start"><span style="white-space:nowrap">' + (done ? '✅ Done. Nice work.' : 'You: ' + mine + ' of ' + ch.target) + '</span>' +
     '<span id="crewChallengeCrew" style="color:var(--muted);text-align:right">' + crewEsc(crewChallengeCrewLine(st)) + '</span></div></div>';
 }
 async function crewLoadChallengeStats(ch, weekKey) {
@@ -20302,7 +20308,7 @@ function todayCrewInviteHtml() {
 function todayCrewCountLine() {
   const n = _todayCrewCount.n;
   if (n == null || n < 2) return 'This week\'s crew challenge is on.';
-  return n + ' crew trained this week.';
+  return crewMembersWord(n) + ' trained this week.';
 }
 function todayCrewInviteHide() {
   try { localStorage.setItem(TODAY_CREW_INVITE_KEY, String(Date.now() + 7 * 864e5)); } catch (e) {}

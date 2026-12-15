@@ -44,15 +44,15 @@ fixtures.rpc = Object.assign({}, base.rpc, {
     await page.waitForTimeout(800);
     const today = await page.evaluate(() => document.getElementById('mainPage').innerText);
     check('Today invites a non-member to the crew room', /Join us in the crew room/.test(today));
-    await page.waitForFunction(() => /3 crew trained this week/.test((document.getElementById('todayCrewCount') || {}).textContent || ''), null, { timeout: 8000 }).catch(() => {});
-    check('the invite shows the real count from the server', /3 crew trained this week/.test(await page.evaluate(() => (document.getElementById('todayCrewCount') || {}).textContent)));
+    await page.waitForFunction(() => /3 crew members trained this week/.test((document.getElementById('todayCrewCount') || {}).textContent || ''), null, { timeout: 8000 }).catch(() => {});
+    check('the invite shows the real count from the server', /3 crew members trained this week/.test(await page.evaluate(() => (document.getElementById('todayCrewCount') || {}).textContent)));
     await clearPopups(page);
     await page.locator('#todayCrewInvite').screenshot({ path: path.join(__dirname, 'crew-room-today-invite.png') }).catch(() => {});
     await page.click('text=Open the crew room');
     await page.waitForTimeout(1200);
     const room = await page.evaluate(() => document.getElementById('mainPage').innerText);
     check('the crew room shows this week\'s challenge', /THIS WEEK'S CREW CHALLENGE/i.test(room));
-    check('the challenge shows the real count', /3 crew are on it this week, 1 finished\./.test(room), room.slice(0, 400));
+    check('the challenge shows the real count', /3 crew members are on it this week\. 1 has finished\./.test(room), room.slice(0, 400));
     check('and the join card', /Join the crew/.test(room));
     await clearPopups(page);
     await page.locator('#crewChallengeCard').screenshot({ path: path.join(__dirname, 'crew-room-challenge.png') }).catch(() => {});

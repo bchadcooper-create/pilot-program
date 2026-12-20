@@ -1,6 +1,6 @@
 // Flight Crew Fitness — Service Worker
-// Version: 5.111.2
-const CACHE = 'fcf-v5.111.2';
+// Version: 5.111.3
+const CACHE = 'fcf-v5.111.3';
 const CORE = [
   './',
   './index.html',

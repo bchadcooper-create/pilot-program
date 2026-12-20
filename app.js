@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.111.2 / 20261215_02
+ * Version/build: fcf-v5.111.3 / 20261220_01
  */
 
-const FCF_VERSION = 'fcf-v5.111.2';
-const FCF_BUILD   = '20261215_02';
+const FCF_VERSION = 'fcf-v5.111.3';
+const FCF_BUILD   = '20261220_01';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -6393,7 +6393,7 @@ function aiCoachCard(id, textId, title, colorKey, initialText, footerHtml) {
       'background:radial-gradient(circle,' + gs + ' 0%,' + gf + ' 55%,transparent 75%);pointer-events:none"></div>' +
     '<div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;position:relative;z-index:1">' +
       '<span style="font-size:0.75rem">✦</span>' +
-      '<span style="font-family:var(--mono);font-size:0.625rem;letter-spacing:.1em;color:' + accent + '">' + title + '</span>' +
+      '<span data-ai-title style="font-family:var(--mono);font-size:0.625rem;letter-spacing:.1em;color:' + accent + '">' + title + '</span>' +
     '</div>' +
     '<div id="' + textId + '" style="font-size:0.8438rem;color:var(--text);line-height:1.6;position:relative;z-index:1">' + body + '</div>' +
     (footerHtml ? '<div style="position:relative;z-index:1">' + footerHtml + '</div>' : '') +
@@ -7252,6 +7252,23 @@ function nextScheduleEvent(events, nowMs) {
   return best;
 }
 
+// Chad, Dec 20 2026: a duty-free day read "01:00-00:59" (the schedule's
+// day boundary is in another time zone). A duty-free block, or anything
+// covering the whole day, reads "All day", as the Apple Calendar rows do.
+function isDutyFreeRow(e) { return !!e && (e.type === 'dutyfree' || /duty\s*free/i.test(String(e.summary || e.title || ''))); }
+function scheduleRowAllDay(e) {
+  if (isDutyFreeRow(e)) return true;
+  const ms = new Date(e.end) - new Date(e.start);
+  return ms >= 23 * 3600000 && !['flight', 'layover'].includes(e.type);
+}
+// "FLT 3495, tomorrow at 17:45": the next duty after a day off.
+function nextDutyLabel(events, nowMs) {
+  const ev = nextScheduleEvent((events || []).filter(e => !isDutyFreeRow(e)), nowMs);
+  if (!ev) return null;
+  const base = scheduleGapLabel(ev, nowMs);
+  const t = new Date(ev.start).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false });
+  return base + ' at ' + t;
+}
 function scheduleGapLabel(ev, nowMs) {
   if (!ev) return null;
   const st = new Date(ev.start);
@@ -12578,6 +12595,31 @@ async function loadFatigueCalibration(ctx) {
   } catch (e) { console.warn('loadFatigueCalibration error:', e); }
 }
 
+// Chad, Dec 20 2026, on a duty-free day: "Duty free yet it's giving me a plan
+// for 3 days." The plan was right (his next trip reports the next afternoon
+// and the card looks up to 48 hours ahead), but it said "Day 1, Day 2, Day 3"
+// under a card titled TRIP PLAN, right below today's readiness, so it read
+// as a plan for today. A trip that has not started is now titled as the next
+// trip with its dates, and each line is named by its date.
+function tripDayLabel(d) {
+  const dt = new Date(d.date + 'T12:00:00');
+  return dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+}
+function tripPlanTitle(bounds, now) {
+  if (!bounds || !bounds.days || !bounds.days.length) return 'AI COACH · TRIP PLAN';
+  const started = new Date(bounds.tripStart).getTime() <= (now || new Date()).getTime();
+  if (started) return 'AI COACH · TRIP PLAN';
+  const first = bounds.days[0], last = bounds.days[bounds.days.length - 1];
+  return ('AI COACH · NEXT TRIP · ' + tripDayLabel(first) + (last !== first ? ' TO ' + tripDayLabel(last) : '')).toUpperCase();
+}
+// "Day 2: ..." becomes "Tue, Dec 22: ..." using the trip's own days.
+function tripPlanRelabel(line, bounds) {
+  const m = /^Day\s+(\d+)\s*:\s*/i.exec(line || '');
+  if (!m || !bounds || !bounds.days) return line;
+  const d = bounds.days[parseInt(m[1], 10) - 1];
+  return d ? tripDayLabel(d) + ': ' + line.slice(m[0].length) : line;
+}
+
 // AI Preflight Schedule Mapping — looks at the whole current/upcoming trip
 // (not just today) and calls which days should carry heavy training load
 // vs. light/rest, based on report times and layover lengths across the trip.
@@ -12638,8 +12680,11 @@ async function loadTripPlan() {
     // "Day N:" line per day; find the one matching bounds.days[].isToday.
     const todayEntry = bounds.days.find(d => d.isToday);
     const lines = result.text.split('\n').map(l => l.trim()).filter(Boolean);
-    const html = lines.map(line => {
-      const isToday = todayEntry && line.startsWith('Day ' + todayEntry.dayNumber + ':');
+    const titleEl = card.querySelector('[data-ai-title]');
+    if (titleEl) titleEl.textContent = tripPlanTitle(bounds, new Date());
+    const html = lines.map(raw => {
+      const isToday = todayEntry && raw.startsWith('Day ' + todayEntry.dayNumber + ':');
+      const line = crewEsc(tripPlanRelabel(raw, bounds));
       return '<div style="' + (isToday
         ? 'font-weight:600;color:var(--text);padding:6px 0;'
         : 'color:var(--muted);padding:6px 0;opacity:0.75;') +
@@ -25664,7 +25709,12 @@ function renderToday(p) {
   // see first than a single-day scaling call. Only fires when there's an
   // actual multi-day trip on the calendar; loadTripPlan no-ops otherwise.
   if (isPro()) {
-    parts.push(aiCoachCard('aiTripPlanCard', 'aiTripPlanText', 'AI COACH · TRIP PLAN', 'blue', aiTextGet('trip')));
+    // Titled and dated from the start, so a cached plan never flashes up as
+    // "Day 1" before loadTripPlan relabels it (see tripPlanTitle).
+    let tb = null; try { tb = getTripBounds(getActiveSchedule().events || [], new Date()); } catch (e) {}
+    const cached = aiTextGet('trip');
+    parts.push(aiCoachCard('aiTripPlanCard', 'aiTripPlanText', tripPlanTitle(tb, new Date()), 'blue',
+      cached && tb ? cached.split('\n').map(l => tripPlanRelabel(l.trim(), tb)).filter(Boolean).join('\n') : cached));
   }
 
   // AI Fatigue Calibration (Pro) is drawn in the top section now, in place
@@ -25781,14 +25831,18 @@ function renderToday(p) {
     // Same wording as the Apple Calendar rows above: "✈️ 4078 · PHX → SEA".
     // Merging goes by this label too, so two legs of one flight number
     // (PHX→SEA, SEA→PHX) can never fold into a single row.
-    mergeAdjacentEvents(todayScheduleTidy(ctx.sched.todayEvents), icsTodayLabel).slice(0,6).forEach(e => {
+    const icsRows = mergeAdjacentEvents(todayScheduleTidy(ctx.sched.todayEvents), icsTodayLabel).slice(0,6);
+    icsRows.forEach(e => {
       const s = new Date(e.start), en = new Date(e.end);
       const isNow = ctx.sched.current && e.uids.includes(ctx.sched.current.uid);
       parts.push('<div class="fb" style="padding:7px 0;'+(isNow?'':'opacity:.72')+'">');
-      parts.push('<span style="font-family:var(--mono);font-size:0.6875rem;color:'+(isNow?'var(--gold)':'var(--muted)')+'">'+s.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',hour12:false})+'–'+en.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',hour12:false})+'</span>');
+      parts.push('<span style="font-family:var(--mono);font-size:0.6875rem;color:'+(isNow?'var(--gold)':'var(--muted)')+'">'+(scheduleRowAllDay(e) ? 'All day' : s.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',hour12:false})+'–'+en.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',hour12:false}))+'</span>');
       parts.push('<span style="font-size:0.75rem;text-align:right">'+crewEsc(icsTodayLabel(e))+'</span>');
       parts.push('</div>');
     });
+    // A day off says what is next, so the trip plan card makes sense.
+    const nextDuty = icsRows.length && icsRows.every(isDutyFreeRow) ? nextDutyLabel(activeSchedule.events, Date.now()) : null;
+    if (nextDuty) parts.push('<div style="font-size:0.6875rem;color:var(--muted);line-height:1.5;padding-top:4px">Next up: ' + crewEsc(nextDuty) + '.</div>');
     parts.push('</div>');
     drewScheduleCard = true;
   }

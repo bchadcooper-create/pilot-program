@@ -160,7 +160,7 @@ document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ checkUp
 // ---------- self-update ----------
 // GitHub Pages lets phones keep the page for 10 minutes. On open and on return to the app,
 // ask for the latest copy directly; if the version differs, reload onto it.
-const APP_VERSION = '2026.11.26-1';
+const APP_VERSION = '2026.12.19-1';
 async function checkUpdate(){
   try{
     const r = await fetch(location.pathname+'?check='+Date.now(), { cache:'no-store' });
@@ -266,6 +266,9 @@ function moveinTodo(t){
   if(gmConnected()&&!t.groupme_added) todo.push(t.phone?{label:'GroupMe', act:'gmadd', id:t.id, btn:'Add'}:{label:'GroupMe (needs phone)', act:'tenantedit', id:t.id, btn:'Edit'});
   return todo;
 }
+// The tenant card already has its own Door key card and GroupMe row, so its
+// "Before move-in" list leaves those two out. Today's Coming in list keeps them.
+function sheetTodo(t){ return moveinTodo(t).filter(i=>i.act!=='keysend'&&i.act!=='gmadd'); }
 // Last successful unlock by this person (TTLock events since the hookup).
 function lastAtDoor(t){
   const emails=new Set(S.data.doorkeys.filter(k=>k.tenant_id===t.id).map(k=>String(k.receiver).toLowerCase())); if(t.email) emails.add(t.email.toLowerCase());
@@ -417,10 +420,12 @@ async function serverCall(route, body){
   return out;
 }
 // The agreement is the reservation: make the tenant record match what was sent.
-async function holdBed(leadId, b){
+async function holdBed(leadId, b, serverTenantId){
   const l=S.data.leads.find(x=>x.id===leadId); if(!l) return;
   const hold={ bed_id:b.bed_id||null, rent:b.rent, move_in:b.move_in, email:b.email, category_hold:b.bed_id?null:(b.category||null), payment_code:b.bed_id?b.bed_id.replace('-',''):null };
-  let tid=l.tenant_id;
+  // The server creates the tenant when it sends the agreement and says which
+  // one; inserting another here made a second copy (Christopher McBride, Dec 19 2026).
+  let tid=l.tenant_id||serverTenantId||null;
   try{
     if(!tid){ const same=S.data.tenants.find(x=>x.status!=='Moved Out'&&x.name.trim().toLowerCase()===l.name.trim().toLowerCase()); if(same) tid=same.id; }
     // If the move-in month was prorated, recompute it for the new rent and date (a revised agreement used to keep the old amount).
@@ -537,7 +542,10 @@ function openTenant(id){
   const pays=d.payments.filter(p=>p.tenant_id===t.id);
   const r=d.rent.find(x=>x.tenant_id===t.id);
   const notes=d.contacts.filter(c=>c.tenant_id===t.id);
-  const flags=[['contract_signed','Contract signed'],['groupme_added','In GroupMe'],['ttlock_account','TTLock set up'],['review_asked','Review asked']];
+  // Door key and GroupMe each have their own row on this card once those
+  // hookups are connected, so their manual checkboxes only show when not
+  // (Chad, Dec 19 2026: the same two items appeared three times).
+  const flags=[['contract_signed','Contract signed'],...(gmConnected()?[]:[['groupme_added','In GroupMe']]),...(ttConnected()?[]:[['ttlock_account','TTLock set up']]),['review_asked','Review asked']];
   sheet(`<h2>${esc(t.name)} <span class="mono muted" style="font-weight:400">${esc(t.bed_id||t.category_hold||'')}</span></h2>
     ${contactRow(t)}
     <div class="stack" style="margin-top:10px">
@@ -552,7 +560,7 @@ function openTenant(id){
         ${t.status==='Moved Out'&&t.fee_paid_on&&!t.fee_refunded_on&&!t.fee_kept?`<button class="btn" data-act="feerefund" data-id="${t.id}">Refund $150</button>`:''}
       </div>
       ${moveoutTodo(t).length&&t.status==='Moved Out'?`<div class="card"><h3>Still to do</h3>${moveoutTodo(t).map(i=>`<div class="row" style="padding:3px 0"><span class="grow small">${i.label}</span><button class="btn sm ${i.pri?'pri':''}" data-act="${i.act}" data-id="${i.id}">${i.btn}</button></div>`).join('')}</div>`:''}
-      ${t.status==='Reserved'&&moveinTodo(t).length?`<div class="card"><h3>Before move-in</h3>${moveinTodo(t).map(i=>`<div class="row" style="padding:3px 0"><span class="grow small">${i.label}</span><button class="btn sm" data-act="${i.act}" data-id="${i.id}">${i.btn}</button></div>`).join('')}</div>`:''}
+      ${t.status==='Reserved'&&sheetTodo(t).length?`<div class="card"><h3>Before move-in</h3>${sheetTodo(t).map(i=>`<div class="row" style="padding:3px 0"><span class="grow small">${i.label}</span><button class="btn sm" data-act="${i.act}" data-id="${i.id}">${i.btn}</button></div>`).join('')}</div>`:''}
       ${r&&t.status==='Active'&&r.owed>0?`<div class="row"><button class="btn sm" data-act="remind" data-id="${t.id}">Text a rent reminder</button></div>`:''}
       ${lastAtDoor(t)?`<div class="small muted">Last at the door: ${fmtWhen(lastAtDoor(t))}</div>`:''}
       ${doorKeyCard(t)}
@@ -806,7 +814,7 @@ const ACT = {
     el.disabled=true; el.textContent='Sending…';
     try{
       const out=await agrCall(body);
-      if(!out.already) await holdBed(id, body);
+      if(!out.already) await holdBed(id, body, out.tenant_id);
       S.agrJust={ id, a: out.already ? out.agreement : { url:out.url, sent_to:out.sent_to, bed_id:body.bed_id, category:body.category, rent:body.rent, move_in:body.move_in, status:'sent' } };
       await load();
       openLead(id);

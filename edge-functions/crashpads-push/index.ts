@@ -27,8 +27,19 @@ async function config() {
   return c;
 }
 
+// Quiet from 8:30 PM to 7 AM Arizona time (UTC-7 all year). Returns the seconds left before quiet starts, 0 while quiet.
+// Overnight applications go out at 7 AM through cp_push_remind() in the database.
+function untilQuiet(now = Date.now()) {
+  const s = Math.floor(now / 1000 - 7 * 3600) % 86400;
+  return s < 7 * 3600 || s >= 20.5 * 3600 ? 0 : 20.5 * 3600 - s;
+}
+
 type Note = { title: string; body: string; url: string; tag: string };
 async function send(note: Note, only?: string) {
+  // A test is asked for by tapping a button, so it always goes. Everything else expires at 8:30 PM,
+  // so a phone that was in airplane mode does not buzz late; the morning reminder covers it.
+  const ttl = only ? 300 : untilQuiet();
+  if (!ttl) return [];
   const c = await config();
   const { count } = await db.from("cp_leads").select("id", { count: "exact", head: true }).eq("status", "New");
   let q = db.from("cp_push_subs").select("*");
@@ -37,11 +48,10 @@ async function send(note: Note, only?: string) {
   const out: number[] = [];
   for (const s of subs ?? []) {
     try {
-      // TTL of a day: a phone in airplane mode still gets it after landing.
       const r = webpush.generateRequestDetails(
         { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
         JSON.stringify({ ...note, badge: count ?? 0 }),
-        { TTL: 86400, urgency: "high", vapidDetails: { subject: "mailto:manager@dfwcrashpads.com", publicKey: c.vapid_public, privateKey: c.vapid_private } },
+        { TTL: ttl, urgency: "high", vapidDetails: { subject: "mailto:manager@dfwcrashpads.com", publicKey: c.vapid_public, privateKey: c.vapid_private } },
       );
       const headers = Object.fromEntries(Object.entries(r.headers).filter(([k]) => k !== "Content-Length").map(([k, v]) => [k, String(v)]));
       const res = await fetch(r.endpoint, { method: "POST", headers, body: r.body });
@@ -105,7 +115,7 @@ Deno.serve(async (req) => {
     return json(200, { ok: true });
   }
   if (b.action === "test") {
-    const sent = await send({ title: "Alerts are working", body: "This is what a new application will look like.", url: `${APP}#leads`, tag: "test" }, b.endpoint);
+    const sent = await send({ title: "Alerts are working", body: "This is what a new application will look like.", url: `${APP}#leads`, tag: "test" }, String(b.endpoint || "none"));
     return json(200, { ok: sent.some((x) => x >= 200 && x < 300), sent });
   }
   return json(400, { ok: false });

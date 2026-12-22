@@ -163,7 +163,7 @@ document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ checkUp
 // ---------- self-update ----------
 // GitHub Pages lets phones keep the page for 10 minutes. On open and on return to the app,
 // ask for the latest copy directly; if the version differs, reload onto it.
-const APP_VERSION = '2026.12.22-1';
+const APP_VERSION = '2026.12.22-2';
 async function checkUpdate(){
   try{
     const r = await fetch(location.pathname+'?check='+Date.now(), { cache:'no-store' });
@@ -199,7 +199,7 @@ async function pushInit(){
 function pushDevice(){ const u=navigator.userAgent; return /iPhone/.test(u)?'iPhone':(/iPad/.test(u)||PUSH.apple)?'iPad':/Android/.test(u)?'Android':'Computer'; }
 function pushCard(where){
   if(where==='today' && ((PUSH.on===null && PUSH.can) || storage.getItem('push_later'))) return '';
-  if(PUSH.on) return where==='today'?'':`<h3>Phone alerts</h3><div class="card stack"><div>On for this ${pushDevice()}. You get one when someone applies, and a reminder while an application still says New.</div><div class="row"><button class="btn" data-act="pushtest" data-id="x">Send a test</button><button class="btn" data-act="pushoff" data-id="x">Turn off here</button></div></div>`;
+  if(PUSH.on) return where==='today'?'':`<h3>Phone alerts</h3><div class="card stack"><div>On for this ${pushDevice()}. You get one when someone applies, and a reminder while an application still says New. Nothing from 8:30 PM to 7 AM Arizona time; overnight applications come at 7 AM.</div><div class="row"><button class="btn" data-act="pushtest" data-id="x">Send a test</button><button class="btn" data-act="pushoff" data-id="x">Turn off here</button></div></div>`;
   const how = PUSH.can ? `<button class="btn pri" data-act="pushon" data-id="x">Turn on alerts</button>`
     : PUSH.apple ? `<div class="small">Alerts need the app on your Home Screen:<br>1. Tap the Share button, then <b>Add to Home Screen</b>.<br>2. Open Crashpads from the new icon and sign in.<br>3. Tap Turn on alerts.</div>`
     : `<div class="small">This browser cannot show alerts. Open the app in Chrome, Edge or Safari.</div>`;

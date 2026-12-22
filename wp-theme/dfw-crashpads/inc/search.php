@@ -45,6 +45,9 @@ function dfw_description( $desc = '' ) {
 	if ( is_page( 'faq' ) ) {
 		return 'Straight answers about our crashpad near DFW Airport: what it costs, what is included, how the reservation fee works, parking, linens and move-out notice.';
 	}
+	if ( is_page( 'blog' ) ) {
+		return 'Guides for airline pilots commuting into DFW: what a crashpad costs against a hotel, getting to the terminal, and planning around delays.';
+	}
 	if ( is_singular() && ! $desc && has_excerpt() ) {
 		return wp_strip_all_tags( get_the_excerpt() );
 	}
@@ -88,10 +91,6 @@ add_filter( 'wpseo_exclude_from_sitemap_by_post_ids', function ( $ids ) {
 		if ( $p ) {
 			$ids[] = $p->ID;
 		}
-	}
-	$old_faq = get_page_by_path( 'faq', OBJECT, 'post' );
-	if ( $old_faq ) {
-		$ids[] = $old_faq->ID;
 	}
 	return $ids;
 } );
@@ -194,14 +193,7 @@ add_filter( 'wpseo_enhanced_slack_data', function ( $d ) { unset( $d['Written by
 add_filter( 'oembed_response_data', function ( $d ) { unset( $d['author_name'], $d['author_url'] ); return $d; } );
 
 /* ---------- llms.txt: the facts, for AI assistants asked "crashpad near DFW" ---------- */
-add_action( 'parse_request', function ( $wp ) {
-	$path = trim( (string) wp_parse_url( isset( $_SERVER['REQUEST_URI'] ) ? esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '', PHP_URL_PATH ), '/' );
-	if ( 'llms.txt' !== $path ) {
-		return;
-	}
-	status_header( 200 );
-	header( 'Content-Type: text/plain; charset=utf-8' );
-	header( 'Cache-Control: max-age=3600' );
+function dfw_llms_text() {
 	$o = "# DFW Crashpads\n\n> Crew housing 7.5 miles from DFW Airport for commuting male airline pilots and crew. Cold beds only, one-month minimum, then month to month.\n\n## Beds and prices (updated live)\n\n";
 	foreach ( dfw_beds() as $b ) {
 		$o .= '- ' . $b['name'] . ': from $' . $b['price'] . ' a month. ' . dfw_status_label( $b ) . '. ' . $b['desc'] . "\n";
@@ -218,8 +210,36 @@ add_action( 'parse_request', function ( $wp ) {
 	foreach ( array_merge( dfw_guides(), dfw_recent_posts( 10 ) ) as $p ) {
 		$o .= '- [' . html_entity_decode( wp_strip_all_tags( get_the_title( $p ) ), ENT_QUOTES, 'UTF-8' ) . '](' . get_permalink( $p ) . ")\n";
 	}
-	echo $o; // Plain text.
-	exit;
+	return $o;
+}
+
+/*
+ * The host answers .txt addresses itself and never asks WordPress, so this has
+ * to be a real file. It is rewritten when a price, an opening or a page changes.
+ */
+function dfw_llms_write() {
+	$file = ABSPATH . 'llms.txt';
+	$text = dfw_llms_text();
+	if ( file_exists( $file ) && 0 !== strpos( (string) file_get_contents( $file ), '# DFW Crashpads' ) ) {
+		return; // Somebody else's file. Leave it.
+	}
+	if ( ! file_exists( $file ) || file_get_contents( $file ) !== $text ) {
+		@file_put_contents( $file, $text );
+	}
+}
+function dfw_llms_queue() {
+	if ( ! has_action( 'shutdown', 'dfw_llms_write' ) ) {
+		add_action( 'shutdown', 'dfw_llms_write' );
+	}
+}
+add_action( 'update_option_theme_mods_' . get_option( 'stylesheet' ), 'dfw_llms_queue' );
+add_action( 'save_post_page', 'dfw_llms_queue' );
+add_action( 'save_post_post', 'dfw_llms_queue' );
+add_action( 'admin_init', function () {
+	if ( DFW_THEME_VERSION !== get_option( 'dfw_llms_for' ) ) {
+		update_option( 'dfw_llms_for', DFW_THEME_VERSION, false );
+		dfw_llms_queue();
+	}
 } );
 
 /* ---------- Do not hand out login names or the photo library to strangers ---------- */

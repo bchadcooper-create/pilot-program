@@ -2,7 +2,7 @@
 /**
  * Plugin Name: DFW Crashpads Core
  * Description: Application form, lead storage, e-signed agreements, email and Google Sheet notifications, availability API for the phone app, and photo privacy (strips hidden location data from uploads). Companion to the DFW Crashpads theme.
- * Version: 1.9.0
+ * Version: 1.9.1
  * Author: DFW Crashpads, LLC
  * Requires at least: 6.0
  * Requires PHP: 7.4
@@ -265,7 +265,9 @@ function dfw_core_form_shortcode() {
 					data-callback="dfwTurnstileReady"
 					data-expired-callback="dfwTurnstileExpired"
 					data-timeout-callback="dfwTurnstileExpired"
+					data-before-interactive-callback="dfwTurnstileAsk"
 					data-error-callback="dfwTurnstileError"></div>
+				<p class="field-error full" id="dfw-turnstile-tick" role="status" style="display:none;margin:0;">Tick the box above and your application sends by itself.</p>
 				<p class="form-note full" id="dfw-turnstile-msg" style="display:none;">The bot check could not load. Refresh the page, or <?php echo dfw_core_phone_shortcode( array( 'label' => 'text us instead', 'type' => 'sms' ) ); ?>.</p>
 				<button class="btn btn-go btn-block full" type="submit" id="dfw-submit">Send my application</button>
 				<script>
@@ -288,6 +290,8 @@ function dfw_core_form_shortcode() {
 					var asked  = false;   // the script has been requested
 					var queued = false;   // they pressed submit before the token arrived
 					var timer  = null;
+					var ask    = false;   // Cloudflare is showing its tick box
+					var tick   = document.getElementById('dfw-turnstile-tick');
 
 					function load() {
 						if (asked) { return; }
@@ -298,14 +302,21 @@ function dfw_core_form_shortcode() {
 						s.defer = true;
 						s.onerror = function () { window.dfwTurnstileError(); };
 						document.head.appendChild(s);
-						// If it has not finished in 12 seconds, do not trap them here.
+						// If the check never arrived in 12 seconds, do not trap them here.
+						// If it arrived and is waiting on their tick, that is not a failure.
 						timer = setTimeout(function () {
-							if (!ready) { window.dfwTurnstileError(); }
+							if (!ready && !window.turnstile) { window.dfwTurnstileError(); }
 						}, 12000);
 					}
 
+					window.dfwTurnstileAsk = function () {
+						ask = true;
+						if (queued) { tick.style.display = 'block'; btn.textContent = 'Send my application'; }
+					};
 					window.dfwTurnstileReady = function () {
 						ready = true;
+						ask = false;
+						tick.style.display = 'none';
 						if (timer) { clearTimeout(timer); timer = null; }
 						msg.style.display = 'none';
 						if (queued) {          // they were waiting on us
@@ -345,6 +356,7 @@ function dfw_core_form_shortcode() {
 							e.preventDefault();
 							queued = true;
 							load();
+							if (ask) { tick.style.display = 'block'; return; }
 							btn.disabled = true;
 							btn.textContent = 'Just a moment...';
 							setTimeout(function () { btn.disabled = false; }, 100);

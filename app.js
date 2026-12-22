@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.113.2 / 20261222_05
+ * Version/build: fcf-v5.113.3 / 20261222_06
  */
 
-const FCF_VERSION = 'fcf-v5.113.2';
-const FCF_BUILD   = '20261222_05';
+const FCF_VERSION = 'fcf-v5.113.3';
+const FCF_BUILD   = '20261222_06';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -10201,7 +10201,8 @@ function walkLiveValues(exId) {
   const min = secs > 0 ? Math.floor(secs / 6) / 10 : '';
   const d = routeDraft(exId), rec = routeRecRead();
   const miles = d && rec && d.recId === rec.id ? routeDraftMiles(d) : 0;
-  return { min: min === 0 ? '0' : String(min), dist: miles > 0 ? distInputVal(String(miles)) : '' };
+  const dist = miles > 0 ? Number(distInputVal(String(miles))) : 0;
+  return { min: min === '' ? '' : min.toFixed(1), dist: dist > 0 ? dist.toFixed(2) : '' };
 }
 function walkLiveFill(exId) {
   if (typeof document === 'undefined' || !routeLiveOn(exId)) return;
@@ -10228,6 +10229,11 @@ function routeLiveHtml(exId) {
 }
 let _routeLive = null;
 let _routeDeniedRec = null;
+function routeLiveFit() {
+  const r = _routeLive; if (!r) return;
+  r.auto = true;
+  try { r.map.fitBounds(r.line.getBounds(), { padding: [24, 24], maxZoom: 17, animate: false }); } finally { r.auto = false; }
+}
 async function routeLiveDraw(exId) {
   const el = document.getElementById('routeLive_' + exId);
   if (!el) return;
@@ -10250,12 +10256,30 @@ async function routeLiveDraw(exId) {
       const line = L.polyline(pts, { color: '#2f6fed', weight: 5, opacity: 0.95 }).addTo(map);
       L.circleMarker(pts[0], { radius: 6, color: '#fff', weight: 2, fillColor: '#3aa655', fillOpacity: 1 }).addTo(map);
       const here = L.circleMarker(pts[pts.length - 1], { radius: 8, color: '#fff', weight: 3, fillColor: '#2f6fed', fillOpacity: 1 }).addTo(map);
-      _routeLive = { el, map, line, here };
+      // Chad's recording, Dec 22 2026: he dragged the map to look ahead and
+      // the next update pulled it back. Once he moves or zooms it himself it
+      // stays put, and a Recenter button brings the route back.
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.id = 'routeRecenter'; btn.textContent = 'Recenter';
+      btn.style.cssText = 'display:none;position:absolute;left:8px;bottom:8px;z-index:2;min-height:44px;padding:0 14px;border-radius:22px;border:1px solid var(--border);background:var(--bg2);color:var(--text);font-size:0.8125rem;font-weight:600';
+      btn.onclick = () => { if (!_routeLive) return; _routeLive.user = false; btn.style.display = 'none'; routeLiveFit(); };
+      el.appendChild(btn);
+      const old = _routeLive;
+      _routeLive = { el, exId, map, line, here, btn, user: false, auto: false };
+      const mine = _routeLive;
+      // The page was redrawn while he was looking elsewhere: same view.
+      if (old && old.exId === exId && old.recId === rec.id && old.user) {
+        mine.auto = true; map.setView(old.map.getCenter(), old.map.getZoom(), { animate: false }); mine.auto = false;
+        mine.user = true; btn.style.display = '';
+      }
+      mine.recId = rec.id;
+      map.on('movestart zoomstart', () => { if (!mine.auto) { mine.user = true; btn.style.display = ''; } });
+      if (old) { try { old.map.remove(); } catch (e) {} }
     } else {
       _routeLive.line.setLatLngs(pts);
       _routeLive.here.setLatLng(pts[pts.length - 1]);
     }
-    _routeLive.map.fitBounds(_routeLive.line.getBounds(), { padding: [24, 24], maxZoom: 17, animate: false });
+    if (!_routeLive.user) routeLiveFit();
   } catch (e) { console.warn('live route could not be drawn', e); }
 }
 // The block under a run or walk in the workout: the map and its switch.
@@ -17538,7 +17562,9 @@ function renderFlight(p) {
     if (phase.key === 'landing') {
       parts.push('<div class="phase-title" onclick="haptic(\'light\');showCNSInfo()" style="cursor:pointer">'+phase.sub+'</div>');
     } else {
-      parts.push('<div class="phase-title">'+phase.sub+'</div>');
+      // A walk or run is the session, not "secondary movements".
+      const cardioOnly = phase.key === 'enroute' && exercises.every(e => e.inputType === 'timed_distance');
+      parts.push('<div class="phase-title">'+(cardioOnly ? 'Main work: time and distance' : phase.sub)+'</div>');
     }
     parts.push('</div></div>');
     exercises.forEach(exItem => parts.push(buildExCard(exItem, phase.key)));

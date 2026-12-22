@@ -94,13 +94,37 @@ function nativeStub() {
     check('the same map updates rather than being rebuilt', mapEl && await page.evaluate(() => _routeLive.map === window.__firstMap));
     await page.screenshot({ path: path.join(__dirname, 'live-route.png') }).catch(() => {});
 
+    // Chad's recording, Dec 22: he drags the map to look ahead.
+    check('a walk is not labeled secondary movements', !/Secondary movements/i.test(await page.evaluate(() => document.getElementById('mainPage').innerText)));
+    const btnShown = () => page.evaluate(() => { const b = document.getElementById('routeRecenter'); return !!b && getComputedStyle(b).display !== 'none'; });
+    check('no Recenter button until he moves the map', !(await btnShown()));
+    await page.evaluate(() => document.querySelectorAll('#fcf-big-toast,#fcf-big-toast-bg,.toast').forEach(e => e.remove()));
+    await page.evaluate(i => document.getElementById('routeLive_' + i).scrollIntoView({ block: 'center' }), id);
+    const bb = await page.locator('#routeLive_' + id).boundingBox();
+    await page.mouse.move(bb.x + 220, bb.y + 110); await page.mouse.down();
+    await page.mouse.move(bb.x + 120, bb.y + 90, { steps: 6 }); await page.waitForTimeout(150); await page.mouse.up();
+    await page.waitForTimeout(400);
+    const center = () => page.evaluate(() => { const c = _routeLive.map.getCenter(); return [c.lat, c.lng]; });
+    const moved = await center();
+    check('dragging shows Recenter', await btnShown());
+    await page.evaluate(() => { window.__step(2); routeLivePeek(); }); await page.waitForTimeout(300);
+    const held = await center();
+    check('the next update leaves his view alone', Math.abs(moved[1] - held[1]) < 1e-6 && Math.abs(moved[0] - held[0]) < 1e-6, [moved, held]);
+    await page.evaluate(() => renderFlight(document.getElementById('mainPage'))); await page.waitForTimeout(500);
+    const redrawn = await center();
+    check('so does a redraw of the page', Math.abs(moved[1] - redrawn[1]) < 1e-4 && await btnShown(), [moved, redrawn]);
+    await page.screenshot({ path: path.join(__dirname, 'live-route-dragged.png') }).catch(() => {});
+    await page.click('#routeRecenter'); await page.waitForTimeout(200);
+    const back = await center();
+    check('Recenter brings the route back and hides itself', Math.abs(back[1] - (-111.64)) < 2e-4 && !(await btnShown()), back);
+
     // Phone locked: no handovers; the recorder keeps the steps.
     await page.evaluate(() => window.__step(5));
     // Stop: the last piece comes back and joins the rest.
     await page.evaluate(i => stopStopwatch(i, null), id);
     await page.waitForTimeout(400);
     const fin = await page.evaluate(i => ({ d: routeDraft(i), mi: ST.sets[i][0].miles, live: !!document.getElementById('routeLive_' + i), rec: window.__rec.exId }), id);
-    check('Stop hands back one whole route, every piece included (27 fixes)', fin.d && fin.d.pts.length === 27, fin.d && fin.d.pts.length);
+    check('Stop hands back one whole route, every piece included (29 fixes)', fin.d && fin.d.pts.length === 29, fin.d && fin.d.pts.length);
     check('the distance fills from the whole route', parseFloat(fin.mi) > 0.15, fin.mi);
     check('after Stop the live block gives way to the saved route', !fin.live);
     check('the recorder is off after Stop', fin.rec === null);

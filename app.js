@@ -6430,8 +6430,7 @@ function aiCoachTeaser(title, colorKey, blurb) {
       '<span style="font-size:0.75rem">✦</span>' +
       '<span style="font-family:var(--mono);font-size:0.625rem;letter-spacing:.1em;color:' + accent + '">' + title + '</span>' +
     '</div>' +
-    '<div style="font-size:0.8438rem;color:var(--text);line-height:1.6;position:relative;z-index:1;' +
-      'filter:blur(3.5px);user-select:none;pointer-events:none" aria-hidden="true">' + blurb + '</div>' +
+    '<div style="font-size:0.8438rem;color:var(--text);line-height:1.6;position:relative;z-index:1">' + blurb + '</div>' +
     '<div style="position:relative;z-index:1;margin-top:12px;display:flex;justify-content:center">' +
       '<button class="btn btn-gold" style="width:auto;padding:8px 18px;font-size:0.6875rem" onclick="showPaywall(\'coach\')">🔒 UNLOCK WITH PRO</button>' +
     '</div>' +
@@ -12238,9 +12237,12 @@ async function scheduleNotifications(justTrainedNow) {
     .map(s => new Date(s.date).getTime())
     .filter(ms => !isNaN(ms))
     .reduce((max, ms) => Math.max(max, ms), 0);
-  // No history at all (brand new account) still gets a nudge — anchored
-  // to right now rather than left unscheduled indefinitely.
-  const workoutReminderBase = lastWorkoutMs || Date.now();
+  // Dec 22 2026: the iPhone's fixed wording is "You haven't trained in 3
+  // days", which went to people who have never trained, and three days after a
+  // reminder a member had picked for the third day. No history: a nudge in
+  // words that are true (firstNudge). A picked reminder goes first.
+  firstNudge(!lastWorkoutMs && ST.sessionsKnown);
+  const workoutReminderBase = Math.max(lastWorkoutMs, nextReminderAt());
   const workoutReminderDate = new Date(workoutReminderBase + 3 * 86400000).toISOString();
 
   // NEW FEATURE (was advertised in the Pro upgrade comparison table as
@@ -12285,8 +12287,8 @@ async function scheduleNotifications(justTrainedNow) {
 
   const prefs = {
     action:            'schedule',
-    workoutReminder:   true,                           // free — always on
-    workoutReminderDate,
+    workoutReminder:   !!workoutReminderBase,          // free, for anyone who has trained
+    workoutReminderDate: workoutReminderBase ? workoutReminderDate : null,
     waterReminder:     !!(ST.trackHydration),          // free if hydration on
     preflightCheck:    upcomingFlights.length > 0,     // free if flights detected
     upcomingFlights,
@@ -20331,7 +20333,10 @@ async function renderTrends(p) {
     parts.push(aiCoachCard('aiProgressionCard', 'aiProgressionText', 'AI COACH · YOUR PATTERNS', 'gold', aiTextGet('weekly')));
   } else {
     parts.push(aiCoachTeaser('AI COACH · YOUR PATTERNS', 'gold',
-      'You\'ve been consistent with your upper body work this week, and your recovery scores are trending in the right direction, but there\'s a pattern in your training around long duty days worth knowing about.'));
+      // Says what it does. It used to be a blurred, made-up result ("your
+      // recovery scores are trending in the right direction") shown to
+      // everyone, whatever their scores were.
+      'Reads your logged workouts and points out what is moving, what has stalled and what to do about it.'));
   }
 
   // Shown only when free-tier trimming actually hid data (set in loadAndDrawCharts)
@@ -20973,7 +20978,16 @@ function nextReminderSet(days) {
   if (!scheduleTimerAlert(NEXT_REMINDER_ID, Math.round((at - Date.now()) / 1000), 'Your next workout', 'You picked today. Ten minutes in your room counts.')) { showToast('Could not set the reminder.'); return; }
   haptic('success');
   try { localStorage.setItem(nextReminderKey(), String(at)); } catch (e) { /* still rings */ }
+  scheduleNotifications();   // moves the fixed 3-day reminder past the day they picked
   nextReminderRedraw();
+}
+// For someone who has not logged a workout: three days after they last opened
+// the app, at a decent hour, and gone once they train.
+const FIRST_NUDGE_ID = 'first_workout';
+function firstNudge(neverTrained) {
+  if (!timerAlertsSupported() || !ST.user) return;
+  if (!neverTrained) { if ((ST.sessionCache || []).length) cancelTimerAlert(FIRST_NUDGE_ID); return; }
+  scheduleTimerAlert(FIRST_NUDGE_ID, Math.round((nextReminderTime(3).getTime() - Date.now()) / 1000), 'Ten minutes, no gym', 'Tap where you are and start a short workout. No setup needed.');
 }
 function nextReminderClear() {
   if (!nextReminderAt()) return;

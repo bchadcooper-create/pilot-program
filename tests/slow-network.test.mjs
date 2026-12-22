@@ -52,8 +52,8 @@ function memStore() {
   const SB = { from: () => { const q = { select: () => q, eq: () => q, order: () => q, then: (a, b) => Promise.resolve({ data: rows, error: null }).then(a, b) }; return q; } };
   const ST = { user: { id: 'u1' } };
   const env = { localStorage: ls, SB, ST, navigator: { onLine: true }, withTimeout: p => p, setTimeout: () => 0, clearTimeout: () => {}, console: { warn() {} }, renderPage() {} };
-  const fns = ['deviceOffline', 'sessionCacheOnDevice', 'loadSessionCache', 'sessionsFromRows'];
-  const code = [liftConst('SESSION_CACHE_KEY'), 'let _sessionRetryTimer = null;', ...fns.map(lift)].join('\n');
+  const fns = ['deviceOffline', 'sessionCacheOnDevice', 'pendingSessions', 'withPendingSessions', 'loadSessionCache', 'sessionsFromRows'];
+  const code = [liftConst('SESSION_CACHE_KEY'), liftConst('SESSION_PENDING_PREFIX'), 'let _sessionRetryTimer = null;', ...fns.map(lift)].join('\n');
   const api = new Function(...Object.keys(env), code + '\nreturn {' + fns.join(',') + '};')(...Object.values(env));
   rows = [{ session_key: 'k', started_at: '2026-11-04T21:40:36Z', session_data: { date: '2026-11-04T21:40:36Z', sets: { c_ul_to1: [{ reps: '3', weight: '315' }] } } }];
   await api.loadSessionCache();

@@ -2833,10 +2833,8 @@ async function dbGetRecentSessions(days) {
     if (error) throw error;
     return sessionsFromRows(data);
   } catch(e) {
-    const keys = Object.keys(localStorage).filter(k => k.startsWith('fcf_session_'));
-    const sessions = keys.map(k => { try { return JSON.parse(localStorage.getItem(k)); } catch(e){ return null; } }).filter(Boolean);
     const sinceTs = Date.now() - days*24*60*60*1000;
-    return sessions.filter(s => new Date(s.date).getTime() >= sinceTs).sort((a,b) => new Date(a.date)-new Date(b.date));
+    return withPendingSessions(sessionCacheOnDevice()).filter(s => new Date(s.date).getTime() >= sinceTs);
   }
 }
 
@@ -2853,22 +2851,13 @@ async function dbGetLastSession() {
     ST.prevSession = data?.[1]?.session_data || null;
     return data?.[0]?.session_data || null;
   } catch(e) {
-    const keys = Object.keys(localStorage).filter(k => k.startsWith('fcf_session_'));
-    if (!keys.length) return null;
-    keys.sort();
-    // BUG FIX (independent code review finding, verified real): these two
-    // parses had no guard at all, unlike the identical pattern in
-    // dbGetRecentSessions right above, which already wraps each parse
-    // individually and treats a bad entry as a cache miss. Worse than a
-    // normal missing guard: this is INSIDE the fallback for when the real
-    // DB call already failed, so an uncaught parse error here would throw
-    // at exactly the moment — a DB failure during boot — when this
-    // fallback most needs to actually work instead of taking the whole
-    // boot down with it.
-    try { ST.prevSession = keys.length > 1 ? JSON.parse(localStorage.getItem(keys[keys.length-2])) : null; }
-    catch(e2) { console.warn('Parsing cached previous session failed:', e2); ST.prevSession = null; }
-    try { return JSON.parse(localStorage.getItem(keys[keys.length-1])); }
-    catch(e2) { console.warn('Parsing cached last session failed:', e2); return null; }
+    // BUG FIX (Dec 22 2026): this picked the last 'fcf_session_...' key by
+    // name, and 'fcf_session_cache_v1' sorts after every saved workout. So
+    // offline the "last session" was the whole cache object, with no date,
+    // and it was then counted as a workout of its own.
+    const list = withPendingSessions(sessionCacheOnDevice());
+    ST.prevSession = list[list.length - 2] || null;
+    return list[list.length - 1] || null;
   }
 }
 
@@ -6266,6 +6255,7 @@ async function bootAppInner() {
   scheduleEntitlementRefresh();
   syncPendingBioEntries().catch(e => console.warn('syncPendingBioEntries failed at boot:', e));
   syncPendingMeals().catch(e => console.warn('syncPendingMeals failed at boot:', e));
+  syncPendingSessions();
   // BUG FIX (regression from a prior edit pass — this whole block was
   // silently deleted, not intentionally removed): returning from Stripe
   // Checkout. The webhook may land a moment after the redirect, so this
@@ -8942,10 +8932,11 @@ async function refreshOnReconnect() {
   checkDB();
   syncPendingBioEntries().catch(e => console.warn('syncPendingBioEntries failed:', e));
   syncPendingMeals().catch(e => console.warn('syncPendingMeals failed:', e));
+  syncPendingSessions();
   if (ST.ouraConnected && ST.ouraAccessToken) syncOuraData().catch(() => {});
   renderPage();
 }
-window.addEventListener('online', () => { ST.authOffline = false; refreshOnReconnect(); });
+window.addEventListener('online', () => { ST.authOffline = false; refreshOnReconnect(); syncPendingSessions(); });
 window.addEventListener('offline', () => { _wasEverOffline = true; setDbStatus('local'); });
 
 // Resync all active timers the instant the app returns to the foreground.
@@ -8955,6 +8946,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
   const calCached = ST.calendarSessions['range_'+CALENDAR_DAYS];
   if ((calCached?.offline || ST.profileFromCache) && navigator.onLine !== false) refreshOnReconnect();
+  syncPendingSessions(); // hotel wifi often comes back without an "online" event
   if (ST.restTimer.active) tickRestTimer(ST.restTimer.exId);
   if (ST.stopwatch.active) tickStopwatch(ST.stopwatch.exId, ST.stopwatch.side||null);
   if (ST.nsdrTimer.active) tickNSDR(ST.nsdrTimer.exId);
@@ -13115,13 +13107,14 @@ async function loadCalendarRange() {
     // waiting on a promise that may never settle.
     const { data, error } = await netQuery(query, 6000);
     if (error) throw error;
-    const sessions = (data||[]).map(r => r.session_data ? {...r.session_data, _key: r.session_key} : null).filter(Boolean);
+    let sessions = (data||[]).map(r => r.session_data ? {...r.session_data, _key: r.session_key} : null).filter(Boolean);
     // An empty window while the phone's history has sessions in it is a read
     // that went out without the sign-in (Dec 12 2026), not an empty month.
     if (!sessions.length && sessionCacheOnDevice().some(x => { const t = new Date(x.date).getTime(); return t >= windowStart.getTime() && t <= today.getTime(); })) throw new Error('empty answer while the phone holds sessions');
     // Mirror the fetched window locally so a future cold offline launch can
     // still show real training history — same pattern as the profile cache.
     try { localStorage.setItem(CALENDAR_CACHE_KEY, JSON.stringify({ savedAt: Date.now(), sessions })); } catch(e2) {}
+    sessions = withPendingSessions(sessions, windowStart.getTime());
     ST.calendarSessions[cacheKey] = { sessions, windowStart, windowEnd: today };
     return ST.calendarSessions[cacheKey];
   } catch(e) {
@@ -13143,10 +13136,7 @@ function calendarFromDevice() {
     // sessions saved locally while offline, deduped (mirror copy wins).
     let mirrored = [];
     try { mirrored = (JSON.parse(localStorage.getItem(CALENDAR_CACHE_KEY)||'null')?.sessions) || []; } catch(e2) {}
-    const keys = Object.keys(localStorage).filter(k => k.startsWith('fcf_session_'));
-    const locals = keys.map(k => { try { return JSON.parse(localStorage.getItem(k)); } catch(e2){ return null; } }).filter(Boolean);
-    const seen = new Set(mirrored.map(s => s.date));
-    const all = [...mirrored, ...locals.filter(s => !seen.has(s.date))];
+    const all = withPendingSessions(mirrored);
     const sessions = all.filter(s => {
       const t = new Date(s.date).getTime();
       return t >= windowStart.getTime() && t <= today.getTime();
@@ -14566,6 +14556,10 @@ async function debriefSaveMinutes() {
   d.summary.durationMinutes = n;
   closeModal(); renderPage();
   if (!ST.user || !d.key) return;
+  if (isPendingSession(d.key)) { // not on the server yet: change the copy that will be sent
+    savePendingSession(d.session, d.key);
+    ST.calendarSessions = {}; showToast('Time saved: ' + n + ' min.'); syncPendingSessions(); return;
+  }
   try {
     const { error } = await SB.from('workout_sessions').update({ session_data: d.session }).eq('session_key', d.key).eq('user_id', ST.user.id);
     if (error) throw error;
@@ -14606,16 +14600,28 @@ async function saveEditedSession() {
     s.userEdited = true;
   }
 
+  let waiting = false;
   try {
     if (ed.isNew) {
-      const { error } = await SB.from('workout_sessions').insert([{
-        user_id: ST.user?.id || null,
-        session_key: String(Date.now()),
-        session_data: s,
-        workout_key: s.muscle_group,
-        started_at: s.date,
-      }]);
-      if (error) throw error;
+      const newKey = String(Date.now());
+      try {
+        const { error } = await netQuery(SB.from('workout_sessions').insert([{
+          user_id: ST.user?.id || null,
+          session_key: newKey,
+          session_data: s,
+          workout_key: s.muscle_group,
+          started_at: s.date,
+        }]), 12000);
+        if (error) throw error;
+      } catch (e) {
+        // No connection: kept on the phone and sent later, like a finished workout.
+        if (!mealNetFailure(e) || !savePendingSession(s, newKey)) throw e;
+        waiting = true;
+      }
+    } else if (isPendingSession(ed.key)) {
+      if (!savePendingSession(s, ed.key)) throw new Error('this phone is out of storage');
+      waiting = true;
+      syncPendingSessions();
     } else {
       let q = SB.from('workout_sessions').update({ session_data: s, workout_key: s.muscle_group }).eq('session_key', ed.key);
       if (ST.user) q = q.eq('user_id', ST.user.id);
@@ -14627,7 +14633,7 @@ async function saveEditedSession() {
     await withDialogSpinner('Saving workout…', () => loadSessionCache());
     closeModal();
     renderPage();
-    showToast(ed.isNew ? '✅ Workout added.' : '✅ Workout updated.');
+    showToast((ed.isNew ? '✅ Workout added.' : '✅ Workout updated.') + (waiting ? ' It syncs when you are back online.' : ''));
   } catch(e) {
     showToast('Save failed: '+e.message);
   }
@@ -14648,6 +14654,17 @@ function confirmDeleteSession(key) {
 }
 async function deleteSessionConfirmed(key) {
   try {
+    if (isPendingSession(key)) {
+      // Never reached the server, so removing the phone's copy is the delete.
+      // The server is asked too in case the first try landed without an answer.
+      dropPendingSession(key);
+      if (ST.user) netQuery(SB.from('workout_sessions').delete().eq('session_key', key).eq('user_id', ST.user.id), 10000).catch(() => {});
+      ST.calendarSessions = {};
+      ST.sessionCache = (ST.sessionCache || []).filter(x => x._key !== key);
+      if (ST.lastSession && ST.lastSession._key === key) ST.lastSession = ST.sessionCache[ST.sessionCache.length - 1] || null;
+      closeModal(); renderPage(); showToast('Session deleted.');
+      return;
+    }
     let q = SB.from('workout_sessions').delete().eq('session_key', key);
     if (ST.user) q = q.eq('user_id', ST.user.id);
     const { error } = await withDialogSpinner('Deleting workout…', async () => {
@@ -16119,6 +16136,109 @@ function sessionsFromRows(rows) {
   // _key (the row's session_key) lets crew sharing and editing find the row.
   return (rows || []).map(r => r.session_data ? Object.assign({}, r.session_data, { _key: r.session_key }) : null).filter(Boolean);
 }
+// ─── WORKOUTS FINISHED WITHOUT SIGNAL ────────────────────────────────────────
+// BUG FIX (found Dec 22 2026 by finishing a workout with the network off).
+// The app said "Saved locally. Will sync when online." and nothing ever sent
+// it. The workout sat in localStorage, and the next good read of the history
+// replaced the list without it, so a session done in a hotel basement or on
+// a plane disappeared the next time the app was opened with signal.
+//
+// Now each one is kept as 'fcf_session_<session_key>' until the server has
+// it, shows in the history the whole time, and is sent at launch, when the
+// connection returns, when the app comes back on screen, and after the next
+// save that gets through. (user_id, session_key) is unique in the database,
+// so sending the same one twice can never make two workouts. A workout is
+// never dropped because the server refused it.
+//
+// Phones may still hold workouts from before this fix. Those carry no owner
+// (_uid), so they are only sent if they are not older than the account, and
+// only after checking the server does not already have one at that time.
+const SESSION_PENDING_PREFIX = 'fcf_session_';
+function sessionForServer(s) { const c = Object.assign({}, s); delete c._uid; delete c._key; delete c._pending; return c; }
+function pendingSessions() {
+  const out = [];
+  Object.keys(localStorage).forEach(k => {
+    if (!k.startsWith(SESSION_PENDING_PREFIX) || k === SESSION_CACHE_KEY) return;
+    let s = null; try { s = JSON.parse(localStorage.getItem(k)); } catch (e) { return; }
+    if (!s || !s.date || isNaN(new Date(s.date).getTime())) return;
+    if (s._uid && (!ST.user || s._uid !== ST.user.id)) return;   // another account on this phone
+    out.push(Object.assign({}, s, { _key: k.slice(SESSION_PENDING_PREFIX.length), _pending: true }));
+  });
+  return out.sort((a, b) => new Date(a.date) - new Date(b.date));
+}
+// A list of sessions with the unsent ones laid on top, oldest first. The
+// phone's copy wins for the same key: it holds the member's latest edit.
+function withPendingSessions(list, fromMs) {
+  const q = pendingSessions().filter(s => !(new Date(s.date).getTime() < fromMs));
+  if (!q.length) return (list || []).slice();
+  const keys = new Set(q.map(s => s._key)), dates = new Set(q.map(s => s.date));
+  return (list || []).filter(s => !(s._key ? keys.has(s._key) : dates.has(s.date)) && !dates.has(s.date)).concat(q)
+    .sort((a, b) => new Date(a.date) - new Date(b.date));
+}
+function isPendingSession(key) { return !!key && pendingSessions().some(s => s._key === String(key)); }
+// False when the phone's storage is full, so the caller can say so.
+function savePendingSession(session, key) {
+  try {
+    localStorage.setItem(SESSION_PENDING_PREFIX + key, JSON.stringify(Object.assign(sessionForServer(session), { _uid: ST.user ? ST.user.id : null })));
+    return true;
+  } catch (e) { console.warn('Keeping a workout on the phone failed:', e); return false; }
+}
+function dropPendingSession(key) { try { localStorage.removeItem(SESSION_PENDING_PREFIX + key); } catch (e) { /* nothing to drop */ } }
+let _sessionSyncRunning = null;
+function syncPendingSessions() {
+  if (_sessionSyncRunning) return _sessionSyncRunning;
+  _sessionSyncRunning = (async () => {
+    if (!ST.user || deviceOffline()) return 0;
+    const uid = ST.user.id, born = Date.parse(ST.user.created_at || '') || 0;
+    const sent = [];
+    for (const s of pendingSessions()) {
+      const storeKey = SESSION_PENDING_PREFIX + s._key;
+      const raw = localStorage.getItem(storeKey);
+      if (!s._uid && new Date(s.date).getTime() < born - 864e5) continue;
+      try {
+        if (!s._uid) {
+          const { data, error } = await netQuery(SB.from('workout_sessions').select('session_key').eq('user_id', uid).eq('started_at', s.date).limit(1), 10000);
+          if (error) throw error;
+          if (data && data.length) { dropPendingSession(s._key); continue; }
+        }
+        const { error } = await netQuery(SB.from('workout_sessions').upsert([{
+          user_id: uid, session_key: s._key, session_data: sessionForServer(s), workout_key: s.muscle_group, started_at: s.date,
+        }], { onConflict: 'user_id,session_key' }), 15000);
+        if (error) throw error;
+        // Edited while it was being sent: keep the newer copy for the next go.
+        if (localStorage.getItem(storeKey) === raw) dropPendingSession(s._key);
+        sent.push(s);
+      } catch (e) {
+        console.warn('Sending a saved workout failed, will retry:', e && e.message);
+        if (mealNetFailure(e)) break;
+      }
+      if (!ST.user || ST.user.id !== uid) return sent.length;   // signed out meanwhile
+    }
+    if (sent.length) {
+      try { showToast(sent.length === 1 ? 'Your saved workout is synced.' : sent.length + ' saved workouts are synced.'); } catch (e) {}
+      ST.calendarSessions = {};
+      await loadSessionCache();
+      try { if (['today', 'trends', 'leaderboard'].includes(ST.tab)) renderPage(); } catch (e) {}
+      if (ST.crew && !ST.crew.loaded) await loadCrewProfile().catch(() => {});
+      for (const s of sent) await afterSessionOnServer(sessionForServer(s), s._key);
+    }
+    return sent.length;
+  })().catch(e => { console.warn('syncPendingSessions failed:', e); return 0; }).finally(() => { _sessionSyncRunning = null; });
+  return _sessionSyncRunning;
+}
+// The parts of finishing a workout that need the server, for one sent late.
+// All of these are upserts, so running one twice changes nothing.
+async function afterSessionOnServer(session, key) {
+  // The crew feed is news: joining shares the last 14 days, so does this.
+  if (Date.now() - new Date(session.date).getTime() < 14 * 864e5) {
+    const row = await crewPostSession(session, key).catch(() => null);
+    const route = routeStored(key);
+    if (row && route && route.share) await crewShareRoute(key, route.pts).catch(() => {});
+  }
+  await submitLeaderboardPRs(session).catch(() => {});
+  await submitRunningPR(session).catch(() => {});
+  await logRunningVolume(session).catch(() => {});
+}
 let _sessionRetryTimer = null;
 function sessionCacheOnDevice() {
   try {
@@ -16147,18 +16267,16 @@ async function loadSessionCache(isRetry) {
     } catch (e) { console.warn('session history fetch failed:', e && e.message); fresh = null; }
   }
   if (fresh) {
-    if (ST.lastSession && !fresh.find(s => s.date === ST.lastSession.date)) fresh.push(ST.lastSession);
-    ST.sessionCache = fresh;
+    if (ST.lastSession && !ST.lastSession._pending && !fresh.find(s => s.date === ST.lastSession.date)) fresh.push(ST.lastSession);
+    // Workouts still waiting to be sent are history too, but they stay out of
+    // the phone's copy of the server list (see pendingSessions).
+    ST.sessionCache = withPendingSessions(fresh);
     ST.sessionsKnown = true; // a real answer: an empty list now means "never trained"
     try { localStorage.setItem(SESSION_CACHE_KEY, JSON.stringify({ user: ST.user.id, sessions: fresh })); } catch (e) {}
     return;
   }
   // Failed: use the best list we have, never shrink.
-  const device = sessionCacheOnDevice();
-  const local = Object.keys(localStorage).filter(k => k.startsWith('fcf_session_') && k !== SESSION_CACHE_KEY)
-    .map(k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }).filter(Boolean);
-  const merged = device.slice();
-  local.forEach(s => { if (!merged.find(m => m.date === s.date)) merged.push(s); });
+  const merged = withPendingSessions(sessionCacheOnDevice());
   if (ST.lastSession && !merged.find(s => s.date === ST.lastSession.date)) merged.push(ST.lastSession);
   merged.sort((x, y) => new Date(x.date) - new Date(y.date));
   if (!ST.sessionCache || merged.length >= ST.sessionCache.length) ST.sessionCache = merged;
@@ -19660,41 +19778,56 @@ async function setTheChocks() {
   const savedRoute = routeTakeForSession(session, savedKey);
   let savedToServer = false;
   try {
-    const { error } = await SB.from('workout_sessions').insert([{
+    // A time limit, because one bar of signal does not fail, it hangs, and the
+    // button sat on SAVING. If the save did land after all, sending it again
+    // under the same key changes nothing (see WORKOUTS FINISHED WITHOUT SIGNAL).
+    const { error } = await netQuery(SB.from('workout_sessions').insert([{
       user_id: ST.user?.id || null,
       session_key: savedKey,
       session_data: session,
       workout_key: ST.muscleGroup,
       started_at: session.date,
-    }]);
+    }]), 12000);
     if (error) throw error;
     showToast('✅ Chocks set. Data synced.');
     savedToServer = true;
-    // Build 11: Apple Health gets the session if the member turned that on.
-    try {
-      const endMs = Date.now(); const startMs = endMs - Math.max(1, durationMinutes) * 60000;
-      const act = /run/i.test(ST.muscleGroup) ? 'running' : /walk/i.test(ST.muscleGroup) ? 'walking' : /cardio/i.test(ST.muscleGroup) ? 'cardio' : /stretch|longevity/i.test(ST.muscleGroup) ? 'flexibility' : 'strength';
-      const eff = computeSessionEffort(wk, ST.sets, ST.lastWeight);
-      healthWrite('workout', { startMs, endMs, activity: act, kcal: eff && eff.calories ? Math.round(eff.calories) : null, distanceMeters: savedRoute && savedRoute.miles ? Math.round(savedRoute.miles * 1609.344) : null, title: String(ST.muscleGroup || 'Workout') });
-    } catch (e) {}
+  } catch(e) {
+    console.warn('Saving the workout to the server failed, keeping it on the phone:', e && e.message);
+    if (!savePendingSession(session, savedKey)) {
+      showBigToast('This phone is out of storage and there is no connection, so the workout is not saved yet. Keep it open and try again with signal.', 'warn');
+      return;
+    }
+    showToast('Saved on your phone. It syncs when you are back online.');
+    setTimeout(() => syncPendingSessions(), 30000);
+  }
+  // On the phone itself, so these do not depend on the signal.
+  // Build 11: Apple Health gets the session if the member turned that on.
+  try {
+    const endMs = Date.now(); const startMs = endMs - Math.max(1, durationMinutes) * 60000;
+    const act = /run/i.test(ST.muscleGroup) ? 'running' : /walk/i.test(ST.muscleGroup) ? 'walking' : /cardio/i.test(ST.muscleGroup) ? 'cardio' : /stretch|longevity/i.test(ST.muscleGroup) ? 'flexibility' : 'strength';
+    const eff = computeSessionEffort(wk, ST.sets, ST.lastWeight);
+    healthWrite('workout', { startMs, endMs, activity: act, kcal: eff && eff.calories ? Math.round(eff.calories) : null, distanceMeters: savedRoute && savedRoute.miles ? Math.round(savedRoute.miles * 1609.344) : null, title: String(ST.muscleGroup || 'Workout') });
+  } catch (e) {}
+  cancelWorkoutReminderNative(); // suppress 3-day reminder: user just trained
+  scheduleWidgetPush();
+  if (savedToServer) {
     maybeAskForRating().catch(() => {});
     crewPostSession(session, savedKey).then(row => { if (row && savedRoute && savedRoute.share) return crewShareRoute(savedKey, savedRoute.pts); }).catch(() => {});
-    cancelWorkoutReminderNative(); // suppress 3-day reminder: user just trained
-    scheduleWidgetPush();
-  } catch(e) {
-    showToast('⚠️ Saved locally. Will sync when online.');
-    localStorage.setItem('fcf_session_' + Date.now(), JSON.stringify(session));
+    syncPendingSessions(); // the connection is up: send anything kept earlier
   }
 
-  const recentSessions = await dbGetRecentSessions(7);
-  const profile = await dbGetProfile();
-  const bodyWeight = profile?.lastWeight || null;
+  // With no connection these two reads only make the debrief wait.
+  const weekAgo = Date.now() - 7 * 864e5;
+  const recentSessions = savedToServer ? await dbGetRecentSessions(7) : (ST.sessionCache || []).filter(x => new Date(x.date).getTime() >= weekAgo);
+  const profile = savedToServer ? await dbGetProfile() : null;
+  const bodyWeight = profile?.lastWeight || ST.lastWeight || null;
   // BUG FIX (Nov 19 2026 test run): the workout was just saved, so the list
   // read back from the server already holds it. Adding it again counted one
   // session too many ("2 of 3" after a first workout) and compared today's
   // lifts against their own saved copy, so a personal record never showed.
   const summary = buildWorkoutSummary(session, allEx, [...recentSessions.filter(s => s.date !== session.date), session], bodyWeight);
   const debriefMsgs = buildDebriefMessages(summary);
+  if (!savedToServer) debriefMsgs.unshift({ type:'info', icon:'📶', text:'Saved on your phone. There is no signal right now, so it syncs by itself when you are back online.' });
 
   ST.lastSession = session;
   ST.lastDebrief = { summary, messages: debriefMsgs, session, key: savedKey };
@@ -19717,7 +19850,8 @@ async function setTheChocks() {
   // The saved key rides along (as it does on sessions loaded at start-up):
   // joining the crew feed shares "your last 14 days" from this list and
   // skipped anything logged since the app was opened (Nov 19 2026 test run).
-  if (savedToServer) session._key = savedKey;
+  session._key = savedKey;
+  if (!savedToServer) session._pending = true;
   ST.sessionCache = [...(ST.sessionCache || []), session];
   ST.muscleGroup = getRecommendedNext(); // pre-select tomorrow's recommended profile
   clearWorkoutState();
@@ -21398,7 +21532,7 @@ async function importOuraWorkout(ouraEvent, exDef) {
     // case so it isn't queued for a retry that would just fail again.
     if (e.code !== '23505') {
       console.warn('importOuraWorkout insert failed:', e);
-      localStorage.setItem('fcf_session_oura_' + ouraEvent.id, JSON.stringify(session));
+      savePendingSession(session, 'oura_' + ouraEvent.id);
     }
   }
   if (!ST.sessionCache.find(s => s.ouraWorkoutId === ouraEvent.id)) ST.sessionCache.push(session);

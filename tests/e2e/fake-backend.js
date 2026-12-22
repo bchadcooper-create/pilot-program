@@ -28,7 +28,8 @@ function fakeBackend(fixtures) {
   const user = fixtures.user;
   const tables = JSON.parse(JSON.stringify(fixtures.tables || {}));
   const writes = [];
-  const mode = { refresh: 'ok', delayMs: 0, down: false, anonEmpty: true };
+  // store: keep what is written, so a later read finds it (off by default).
+  const mode = { refresh: 'ok', delayMs: 0, down: false, anonEmpty: true, store: false };
   let tokenSerial = 0;
   const liveTokens = new Set();
 
@@ -121,6 +122,13 @@ function fakeBackend(fixtures) {
       let body = null; try { body = req.postDataJSON(); } catch (e) {}
       writes.push({ table: name, method, body, signedIn, at: Date.now() });
       if (!signedIn) return json(route, 401, { code: '42501', message: 'new row violates row-level security policy' });
+      if (mode.store && method === 'POST') {
+        const t = tables[name] = tables[name] || [], on = (url.searchParams.get('on_conflict') || '').split(',').filter(Boolean);
+        (Array.isArray(body) ? body : [body]).forEach(r => {
+          const i = on.length ? t.findIndex(x => on.every(k => String(x[k]) === String(r[k]))) : -1;
+          if (i >= 0) t[i] = Object.assign({}, t[i], r); else t.push(r);
+        });
+      }
       return json(route, method === 'POST' ? 201 : 200, Array.isArray(body) ? body : body ? [body] : []);
     }
 

@@ -15164,7 +15164,7 @@ async function renderPreflight(p) {
       parts.push('<div role="button" class="env-btn '+(ST.env==='room'?'sel':'')+'" onclick="ST.planOpen=null;setEnvManually(\'room\')"><div class="ei">🛏️</div><div class="el">HOTEL ROOM</div></div>');
       parts.push('<div role="button" class="env-btn '+(ST.env==='hotel'?'sel':'')+'" onclick="ST.planOpen=null;setEnvManually(\'hotel\')"><div class="ei">🏨</div><div class="el">HOTEL GYM</div></div>');
       parts.push('<div role="button" class="env-btn '+(ST.env==='comm'?'sel':'')+'" onclick="ST.planOpen=null;setEnvManually(\'comm\')"><div class="ei">🏋️</div><div class="el">COMM GYM</div></div>');
-      parts.push('<div role="button" class="env-btn '+(ST.env==='band'?'sel':'')+'" onclick="ST.planOpen=null;ST.env=\'band\';renderPage()"><div class="ei">➰</div><div class="el">BAND WORK</div></div>');
+      parts.push('<div role="button" class="env-btn '+(ST.env==='band'?'sel':'')+'" onclick="ST.planOpen=null;setEnvManually(\'band\')"><div class="ei">➰</div><div class="el">BAND WORK</div></div>');
       parts.push('</div>');
     }
 
@@ -19955,7 +19955,7 @@ async function setTheChocks() {
   // lifts against their own saved copy, so a personal record never showed.
   const summary = buildWorkoutSummary(session, allEx, [...recentSessions.filter(s => s.date !== session.date), session], bodyWeight);
   const debriefMsgs = buildDebriefMessages(summary, memberSessions().filter(x => x.date !== session.date).length < 3);
-  if (!savedToServer) debriefMsgs.unshift({ type:'info', icon:'📶', text:'Saved on your phone. There is no signal right now, so it syncs by itself when you are back online.' });
+  if (!savedToServer) debriefMsgs.unshift({ type:'info', icon:'📶', text:'Saved on your phone. The server could not be reached just now, so it syncs by itself later. Nothing for you to do.' });
 
   ST.lastSession = session;
   ST.lastDebrief = { summary, messages: debriefMsgs, session, key: savedKey };
@@ -25891,7 +25891,7 @@ function buildTodayBriefing(ctx) {
       action:{ label:'Start a workout', fn:"switchTab('preflight')" } };
   }
 
-  // 9. Fallback — still actionable, never a dead end. With history it says
+  // 9. Fallback: still actionable, never a dead end. With history it says
   // what was last and what comes next, instead of asking for a schedule the
   // checklist right below already asks for.
   const past = memberSessions(), lastOne = past[past.length - 1], lastMajor = lastMajorSessions(1)[0];
@@ -27059,10 +27059,10 @@ async function renderNutrition(p) {
   drawNutrition(p, true);
   await loadTodaysMeals();
   if (ST.tab !== 'nutrition' || ST.fuelDay) return;
-  if (JSON.stringify(ST.todaysMeals || []) === shown) { const w = document.getElementById('fuelWaiting'); if (w) w.textContent = 'Nothing logged yet today.'; return; }
+  if (JSON.stringify(ST.todaysMeals || []) === shown) { const w = document.getElementById('fuelWaiting'); if (w) w.textContent = 'Nothing logged yet today.'; fuelCoachLoad(); return; }
   // A meal being typed in right now is not worth interrupting for a total.
   const form = document.getElementById('mealBuilderRoot');
-  if (form && form.contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+  if (form && form.contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { fuelCoachLoad(); return; }
   drawNutrition(p);
   const slot = document.getElementById('mealBuilderRoot');
   if (form && slot && form.childNodes.length) slot.replaceWith(form);
@@ -27186,8 +27186,10 @@ function drawNutrition(p, waiting) {
 
   p.innerHTML = parts.join('');
   // Fired after innerHTML so the card element definitely exists
-  if (isPro() && hasScheduleForFueling) loadFuelLogistics();
+  // Not on the first draw: the coach must not be asked before today's meals are known.
+  if (!waiting) fuelCoachLoad();
 }
+function fuelCoachLoad() { if (isPro() && (ST.flightSchedule?.length || ST.calendarEvents?.length)) loadFuelLogistics(); }
 
 // ─── NUTRITION PLANNER (Pro; owner-only while in development, Nov 30 2026) ──
 // A week of meals laid over the flying schedule. The schedule work happens

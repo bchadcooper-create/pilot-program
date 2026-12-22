@@ -838,7 +838,13 @@ function hydroPct()     { return Math.min(ST.waterIn / Math.max(hydroTarget(), 0
 function hydroPacedTarget(now)  { return hydroTarget() * dayElapsedPct(now || new Date()); }
 function hydroPacedDeficit(now) { return Math.max(hydroPacedTarget(now) - ST.waterIn, 0); }
 
+// Water tracking is on for everyone from the start, and 11 of 78 members had
+// ever logged a drink. The rest saw a red DEFICIT every day about a number
+// they never gave. Until a first drink is logged the app does not know, and
+// says that instead. Only on a real answer from the server (see below).
+function waterUnknown() { return !!(ST.neverLogged && ST.neverLogged.water) && !(ST.waterIn > 0); }
 function hydroStatus(now) {
+  if (waterUnknown()) return { label:'NOT LOGGED', color:'var(--muted)', icon:'', cls:'' };
   const paced = hydroPacedTarget(now);
   // Genuinely too early in the day to judge fairly — the first ~15% of
   // the paced window (about the first 90 minutes after 6am) always reads
@@ -849,6 +855,12 @@ function hydroStatus(now) {
   if (p >= 1)   return { label:'NOMINAL', color:'var(--green)', icon:'✅', cls:'status-ok' };
   if (p >= 0.6) return { label:'CAUTION', color:'var(--amber)', icon:'⚠️', cls:'status-warn' };
   return              { label:'DEFICIT',  color:'var(--red)',   icon:'🚨', cls:'status-no' };
+}
+function hydroAdviceHtml() {
+  if (waterUnknown()) return '<div class="alert alert-info mt8"><div class="alert-icon">💧</div><div>Log a drink and this shows whether you are on pace for the day.</div></div>';
+  const adv = hydroAdvice();
+  return adv ? '<div class="alert alert-warn mt8"><div class="alert-icon">💧</div><div>'+adv+'</div></div>'
+    : '<div class="alert alert-ok mt8"><div class="alert-icon">✅</div><div>Hydration nominal. Cleared for workout operations.</div></div>';
 }
 function hydroAdvice(now) {
   const paced = hydroPacedTarget(now);
@@ -934,7 +946,6 @@ function saveDailyInputsToDBDebounced() {
 function updateHydrationUI() {
   const hs = hydroStatus();
   const pct = hydroPct();
-  const adv = hydroAdvice();
 
   const noFlyBox = document.getElementById('noFlyBox');
   if (noFlyBox) noFlyBox.innerHTML = (ST.flightHrsTouched && ST.flightHrs === 0)
@@ -954,9 +965,7 @@ function updateHydrationUI() {
   if (pctEl) pctEl.textContent = Math.round(pct*100)+'% of target';
 
   const adviceBox = document.getElementById('hydroAdviceBox');
-  if (adviceBox) adviceBox.innerHTML = adv
-    ? '<div class="alert alert-warn mt8"><div class="alert-icon">💧</div><div>'+adv+'</div></div>'
-    : '<div class="alert alert-ok mt8"><div class="alert-icon">✅</div><div>Hydration nominal. Cleared for workout operations.</div></div>';
+  if (adviceBox) adviceBox.innerHTML = hydroAdviceHtml();
 
   persistWorkoutState();
   persistDailyInputs();
@@ -7074,6 +7083,25 @@ async function setTrackingPref(key, on) {
 // skip logging for exactly that stretch without having disengaged from
 // the feature at all; a trailing 7-day window is much more forgiving of
 // that and a better signal of genuine disuse.
+// Has this member ever logged a meal, or a drink? "Gone quiet" and "behind
+// pace" only make sense for someone who has. Kept on the phone once true. A
+// failed read leaves it unknown, and the app behaves as it always has.
+async function loadNeverLogged() {
+  const uid = ST.user.id, out = {};
+  const ask = async (kind, on, query) => {
+    if (!on || devCacheGet('ever_' + kind)) return;
+    try {
+      const { data, error } = await netQuery(query(), 4000);
+      if (error) throw error;
+      if (data && data.length) devCacheSet('ever_' + kind, 1); else out[kind] = true;
+    } catch (e) { /* unknown */ }
+  };
+  await Promise.all([
+    ask('food', ST.trackNutrition, () => SB.from('meal_logs').select('id').eq('user_id', uid).limit(1)),
+    ask('water', ST.trackHydration, () => SB.from('daily_inputs').select('date').eq('user_id', uid).gt('water_in', 0).limit(1)),
+  ]);
+  if (ST.user && ST.user.id === uid) ST.neverLogged = out;
+}
 async function computeTrackingNudges() {
   if (!ST.user) return;
   const now = Date.now();
@@ -7087,6 +7115,7 @@ async function computeTrackingNudges() {
   // Tracking button. There is no quiet week to judge until the account has
   // existed for one.
   const joinedMs = ST.user.created_at ? new Date(ST.user.created_at).getTime() : 0;
+  await loadNeverLogged();
   if (joinedMs && (now - joinedMs) < suppressMs) return;
 
   // BUG FIX (reported Nov 30 2026): turning food tracking back on was
@@ -7102,7 +7131,7 @@ async function computeTrackingNudges() {
   // Nutrition
   try {
     if (ST.trackNutrition) {
-      if (!dismissedRecently(ST.nutritionNudgeDismissedAt) && onForAWeek(ST.nutritionTrackingEnabledAt)) {
+      if (!(ST.neverLogged && ST.neverLogged.food) && !dismissedRecently(ST.nutritionNudgeDismissedAt) && onForAWeek(ST.nutritionTrackingEnabledAt)) {
         // Bug-class sweep (Dec 12 2026): a failed read was taken as "nothing there". A failed read
         // counted as a week of no meals and suggested turning tracking off.
         const { data, error } = await SB.from('meal_logs').select('logged_at')
@@ -7121,7 +7150,7 @@ async function computeTrackingNudges() {
   // Hydration — same logic, keyed off daily_inputs.water_in instead of meal_logs.
   try {
     if (ST.trackHydration) {
-      if (!dismissedRecently(ST.hydrationNudgeDismissedAt) && onForAWeek(ST.hydrationTrackingEnabledAt)) {
+      if (!(ST.neverLogged && ST.neverLogged.water) && !dismissedRecently(ST.hydrationNudgeDismissedAt) && onForAWeek(ST.hydrationTrackingEnabledAt)) {
         const { data, error } = await SB.from('daily_inputs').select('date, water_in')
           .eq('user_id', ST.user.id).gte('date', sevenDaysAgo.slice(0, 10)).gt('water_in', 0);
         if (error) throw error;   // same as meals above
@@ -15003,7 +15032,6 @@ async function renderPreflight(p) {
   }
   const hs    = hydroStatus();
   const pct   = hydroPct();
-  const adv   = hydroAdvice();
   const rawWk = getCombinedWorkout(ST.env, ST.muscleGroup);
   const profileIncomplete = !ST.sex;
   const wk    = getActiveWorkout();
@@ -15281,7 +15309,7 @@ async function renderPreflight(p) {
   parts.push('<div class="fb" style="margin-bottom:6px"><span style="font-family:var(--mono);font-size:0.6875rem;color:var(--muted)">TARGET: <span id="hydroTargetVal" style="color:var(--text)">'+waterStr(hydroTarget())+'</span></span><span id="hydroStatusLbl" style="font-family:var(--mono);font-size:0.6875rem;color:'+hs.color+'">'+hs.label+'</span></div>');
   parts.push('<div class="hydro-bar-wrap"><div id="hydroBar" class="hydro-bar '+(pct>=1?'hydro-ok':'hydro-warn')+'" style="width:'+Math.round(pct*100)+'%"></div></div>');
   parts.push('<div id="hydroPctText" style="font-family:var(--mono);font-size:0.625rem;color:var(--muted);margin-top:4px;text-align:right">'+Math.round(pct*100)+'% of target</div>');
-  parts.push('<div id="hydroAdviceBox">'+(adv ? '<div class="alert alert-warn mt8"><div class="alert-icon">💧</div><div>'+adv+'</div></div>' : '<div class="alert alert-ok mt8"><div class="alert-icon">✅</div><div>Hydration nominal. Cleared for workout operations.</div></div>')+'</div>');
+  parts.push('<div id="hydroAdviceBox">'+hydroAdviceHtml()+'</div>');
   parts.push('</div>');
   } // end hydration tracking block
 
@@ -25810,8 +25838,8 @@ function buildTodayBriefing(ctx) {
 function buildTodayGaps(ctx) {
   const gaps = [];
   const { nutrition, training, hour } = ctx;
-  if (ST.trackNutrition && !nutrition.mealCount && hour >= 11) gaps.push({ icon:'🍽️', text:'Nothing logged yet today', fn:"switchTab('nutrition')" });
-  else if (ST.trackNutrition && nutrition.goals && nutrition.proteinPct !== null && nutrition.proteinPct < 70 && hour >= 15) {
+  if (ST.trackNutrition && !nutrition.mealCount && hour >= 11 && !(ST.neverLogged && ST.neverLogged.food)) gaps.push({ icon:'🍽️', text:'No meals logged yet today', fn:"switchTab('nutrition')" });
+  else if (ST.trackNutrition && nutrition.goals && nutrition.proteinPct !== null && nutrition.proteinPct < 70 && hour >= 15 && (nutrition.mealCount || !(ST.neverLogged && ST.neverLogged.food))) {
     gaps.push({ icon:'🥩', text:'Protein at '+nutrition.proteinPct+'% of target', fn:"switchTab('nutrition')" });
   }
   // Steps are not listed here (Chad, Nov 16 2026): the count is already at
@@ -26746,7 +26774,7 @@ function renderToday(p) {
 
   parts.push('<button class="btn btn-outline" onclick="quickLogMeal()">🍽️ Log a meal</button>');
   parts.push(todayWisdomCardHtml());
-  parts.push(whatsNewCardHtml());
+  if (!firstFlight) parts.push(whatsNewCardHtml()); // nothing is "new" to someone who has not started
   const html = parts.join('');
   // A repaint that produces the same markup (HealthKit arriving with no
   // visible change, say) is skipped entirely: nothing to redraw, and the

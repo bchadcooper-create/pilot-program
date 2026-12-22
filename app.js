@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.114.0 / 20261222_09
+ * Version/build: fcf-v5.114.1 / 20261222_10
  */
 
-const FCF_VERSION = 'fcf-v5.114.0';
-const FCF_BUILD   = '20261222_09';
+const FCF_VERSION = 'fcf-v5.114.1';
+const FCF_BUILD   = '20261222_10';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -6254,8 +6254,11 @@ async function bootAppInner() {
       // Apple rejects subscription screens whose price doesn't match the
       // store, and the hardcoded USD fallback is wrong outside the US.
       FCFBridge.getProducts();
-      setTimeout(() => FCFBridge.requestHealthKit(), 2000);
-      setTimeout(() => FCFBridge.requestCalendar(ST.baseTimezone), 3500);
+      // Not in a new member's first minutes: two Apple pop-ups over the one
+      // question that matters (see firstVisitQuiet). iOS only ever asks once,
+      // so asking when it means something also gets more people to say yes.
+      setTimeout(() => { if (!firstVisitQuiet()) FCFBridge.requestHealthKit(); }, 2000);
+      setTimeout(() => { if (!firstVisitQuiet()) FCFBridge.requestCalendar(ST.baseTimezone); }, 3500);
       setTimeout(() => scheduleNotifications(), 5000);
     }
   }
@@ -7600,7 +7603,7 @@ function renderTrackingToggles() {
           '<div style="font-size:0.6875rem;color:var(--muted);margin-top:2px">'+sub+'</div>' +
         '</div>' +
         // Button instead of div — gets immediate iOS touch response, no 300ms delay
-        '<button onclick="haptic(\'selection\');setTrackingPref(\''+key+'\','+(!on)+')" style="' +
+        '<button role="switch" aria-checked="'+(on?'true':'false')+'" aria-label="'+label+'" onclick="haptic(\'selection\');setTrackingPref(\''+key+'\','+(!on)+')" style="' +
           'cursor:pointer;flex-shrink:0;width:46px;height:26px;border-radius:13px;' +
           'background:'+bg+';position:relative;border:none;padding:0;' +
           'transition:background 0.15s;-webkit-tap-highlight-color:transparent;touch-action:manipulation">' +
@@ -25987,6 +25990,13 @@ function firstFlightVisible() {
   if (!ST.sessionsKnown || (ST.sessionCache || []).length) return false;
   try { return localStorage.getItem(firstFlightHiddenKey()) !== '1'; } catch (e) { return true; }
 }
+// Someone in their first day who has not trained yet. After one workout, or
+// from the second day on, the app asks for Health and Calendar as before.
+function firstVisitQuiet(now) {
+  if (!ST.user || !ST.sessionsKnown || (ST.sessionCache || []).length) return false;
+  const born = Date.parse(ST.user.created_at || '');
+  return born > 0 && (now || Date.now()) - born < 24 * 3600 * 1000;
+}
 function firstFlightWorkout(where) {
   const find = (env, mg, name) => ['taxi', 'takeoff', 'enroute', 'landing'].map(ph => (WORKOUTS[env][mg][ph] || []).find(e => e.name === name)).find(Boolean);
   const as = (e, target, sets, note) => Object.assign({}, e, { target, sets, note });
@@ -27172,7 +27182,7 @@ function plannerIntakeHtml() {
   parts.push(q('How many times a week will you eat the same cooked meal?', pick('maxRepeat', [[2, '2 times'], [3, '3 times'], [4, '4 times']]), 'Each batch recipe is capped at this many meals, never twice in one day. Trip days get the prepped meals first; the rest of the week is fresh, bought or shelf food.'));
   parts.push(q('Where do you shop?', pick('store', [['costco', 'Costco'], ['walmart', 'Walmart'], ['grocery', 'Any grocery store']]), 'The shopping list names items for that store where it helps.'));
   parts.push(q('On the road', toggle('coolerBag', 'I carry an insulated lunch bag with ice packs', 'Needed for any cold prepped food on day 1 of a trip.') + toggle('hotelFridge', 'My layover hotels usually have a fridge', 'Lets cold prepped food carry into day 2.') + toggle('hotelMicrowave', 'Usually a microwave too', 'Hot meals at the hotel; otherwise everything prepped eats cold.') + toggle('hotelBreakfast', 'Layover hotels usually have a free breakfast bar', 'The plan builds a plate from what those bars actually serve (eggs, hard-boiled eggs, bacon, Greek yogurt, oatmeal, fruit, waffles) with portions and macros, and says what to pocket for later.')));
-  parts.push(q('Budget: money and time', pick('budget', [['tight', 'Tight'], ['normal', 'Normal'], ['flexible', 'Flexible']]) + '<div class="fb" style="gap:8px;margin-top:10px"><span style="font-size:0.75rem;color:var(--muted);white-space:nowrap">Groceries per week, about $</span><input type="number" inputmode="numeric" min="0" step="10" placeholder="optional" value="' + crewEsc(d.weeklyBudget) + '" oninput="ST.plannerDraft.weeklyBudget=this.value" style="width:120px;box-sizing:border-box;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--bg2,var(--bg));color:var(--text)"></div>', 'Prep time is the "how much do you want to cook" answer above. The dollar figure steers the shopping list toward bulk proteins, beans, eggs, oats and frozen vegetables when it is tight; the list shows what it assumes.'));
+  parts.push(q('Budget: money and time', pick('budget', [['tight', 'Tight'], ['normal', 'Normal'], ['flexible', 'Flexible']]) + '<div class="fb" style="gap:8px;margin-top:10px"><span style="font-size:0.75rem;color:var(--muted);flex:1;min-width:0">Groceries per week, about $</span><input type="number" inputmode="numeric" min="0" step="10" placeholder="optional" value="' + crewEsc(d.weeklyBudget) + '" oninput="ST.plannerDraft.weeklyBudget=this.value" style="width:120px;box-sizing:border-box;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--bg2,var(--bg));color:var(--text)"></div>', 'Prep time is the "how much do you want to cook" answer above. The dollar figure steers the shopping list toward bulk proteins, beans, eggs, oats and frozen vegetables when it is tight; the list shows what it assumes.'));
   parts.push(q('Anything else the planner should know?', plannerTextArea('notes', 'Early reports wreck my appetite, I hate cold chicken, crew meals on some legs…')));
   parts.push('<button class="btn btn-gold" ' + (t ? '' : 'disabled') + ' onclick="savePlannerPrefs(ST.plannerDraft).then(()=>{ST.plannerDraft=null;generateMealPlan()})">Build this week\'s plan</button>');
   if (ST.mealPlan) parts.push('<button class="btn-ghost mt8" style="display:block;width:100%;text-align:center" onclick="savePlannerPrefs(ST.plannerDraft).then(()=>{ST.plannerDraft=null;ST.plannerView=\'week\';renderPage()})">Save answers without rebuilding</button>');
@@ -28801,7 +28811,7 @@ function renderData(p) {
     ['Pacific/Honolulu', 'Hawaii'],
   ];
   parts.push('<div style="font-size:0.6875rem;font-weight:700;color:var(--text);letter-spacing:0.04em;margin-bottom:8px">HOME BASE TIMEZONE</div>');
-  parts.push('<div style="font-size:0.6875rem;color:var(--muted);margin-bottom:6px;line-height:1.5">Your crew-scheduling export (Apple Calendar sync or an uploaded .ics) stamps every flight/layover time using this timezone, whatever timezone your device currently thinks it\'s in. Set it once to your actual home base \u2014 most pilots should pick this over &quot;Auto,&quot; since &quot;Auto&quot; silently switches to wherever your device physically is, which is wrong the moment you\'re away from base. If AI-reported times ever look off by a few hours, this is almost always why.</div>');
+  parts.push('<div style="font-size:0.6875rem;color:var(--muted);margin-bottom:6px;line-height:1.5">Your crew-scheduling export (Apple Calendar sync or an uploaded .ics) stamps every flight/layover time using this timezone, whatever timezone your device currently thinks it\'s in. Set it once to your actual home base. Most pilots should pick this over &quot;Auto,&quot; since &quot;Auto&quot; silently switches to wherever your device physically is, which is wrong the moment you\'re away from base. If AI-reported times ever look off by a few hours, this is almost always why.</div>');
   parts.push('<select onchange="haptic(\'selection\');setBaseTimezone(this.value)" style="width:100%;padding:9px;border-radius:8px;border:1px solid var(--border);background:var(--bg3);color:var(--text);font-size:0.8125rem;margin-bottom:16px">');
   TZ_OPTIONS.forEach(([val, label]) => {
     parts.push('<option value="'+val+'"'+(ST.baseTimezone===val?' selected':'')+'>'+label+'</option>');

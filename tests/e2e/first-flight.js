@@ -59,6 +59,20 @@ async function open(browser, fixtures, extra) {
       check(where + ': no script errors', page.errs.length === 0, page.errs);
       await ctx.close();
     }
+    // Apple's Health and Calendar pop-ups wait until they have trained once.
+    const native = () => { window.__asked = []; window.FCFBridge = new Proxy({ isNative: true, capabilities: {}, requestHealthKit: () => window.__asked.push('health'), requestCalendar: () => window.__asked.push('calendar') }, { get: (t, k) => (k in t ? t[k] : () => {}) }); };
+    for (const [who, fx, want] of [['a new member', fresh, 0], ['a member with history', base, 2]]) {
+      const n = await open(browser, fx, async (fb, page) => { await page.addInitScript(native); });
+      await n.page.evaluate(() => { ST.user.created_at = new Date().toISOString(); });
+      await n.page.waitForTimeout(4500);
+      const asked = await n.page.evaluate(() => window.__asked);
+      check(who + ' gets ' + want + ' permission pop-ups at launch', asked.length === want, asked);
+      if (!want) {
+        const later = await n.page.evaluate(() => ({ now: firstVisitQuiet(), tomorrow: firstVisitQuiet(Date.now() + 25 * 3600 * 1000) }));
+        check('and is asked from the second day on', later.now && !later.tomorrow, later);
+      }
+      await n.ctx.close();
+    }
     const h = await open(browser, fresh);
     await clear(h.page); await h.page.click('text=Look around first'); await h.page.waitForTimeout(400);
     const hid = await h.page.evaluate(() => ({ card: !!document.getElementById('firstFlightCard'), list: /PREFLIGHT CHECKLIST/i.test(document.getElementById('mainPage').innerText) }));

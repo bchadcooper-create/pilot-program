@@ -6431,7 +6431,7 @@ function aiCoachTeaser(title, colorKey, blurb) {
       '<span style="font-family:var(--mono);font-size:0.625rem;letter-spacing:.1em;color:' + accent + '">' + title + '</span>' +
     '</div>' +
     '<div style="font-size:0.8438rem;color:var(--text);line-height:1.6;position:relative;z-index:1;' +
-      'filter:blur(3.5px);user-select:none;pointer-events:none">' + blurb + '</div>' +
+      'filter:blur(3.5px);user-select:none;pointer-events:none" aria-hidden="true">' + blurb + '</div>' +
     '<div style="position:relative;z-index:1;margin-top:12px;display:flex;justify-content:center">' +
       '<button class="btn btn-gold" style="width:auto;padding:8px 18px;font-size:0.6875rem" onclick="showPaywall(\'coach\')">🔒 UNLOCK WITH PRO</button>' +
     '</div>' +
@@ -9060,7 +9060,7 @@ async function triggerInstall() {
 function renderInstallPrompt() {
   if (!ST.showInstallPrompt) return '';
   const parts = ['<div class="card mb12" style="border-color:var(--gold)">'];
-  parts.push('<div class="fb" style="align-items:flex-start;margin-bottom:8px"><div style="font-size:0.8125rem;font-weight:700">📲 Get the full-screen app experience</div><div class="btn-ghost" style="font-size:1rem;padding:0 4px" onclick="dismissInstallPrompt()">✕</div></div>');
+  parts.push('<div class="fb" style="align-items:flex-start;margin-bottom:8px"><div style="font-size:0.8125rem;font-weight:700">📲 Get the full-screen app experience</div><button class="btn-ghost" aria-label="Dismiss" style="font-size:1rem;padding:0 4px" onclick="dismissInstallPrompt()">✕</button></div>');
   if (deferredInstallPrompt) {
     parts.push('<div style="font-size:0.75rem;color:var(--muted);margin-bottom:10px;line-height:1.5">Install Flight Crew Fitness on your home screen: opens instantly, no browser bar, works offline.</div>');
     parts.push('<button class="btn btn-outline" onclick="triggerInstall()">Install App</button>');
@@ -13180,7 +13180,10 @@ function calendarFromDevice() {
     // sessions saved locally while offline, deduped (mirror copy wins).
     let mirrored = [];
     try { mirrored = (JSON.parse(localStorage.getItem(CALENDAR_CACHE_KEY)||'null')?.sessions) || []; } catch(e2) {}
-    const all = withPendingSessions(mirrored);
+    // The full history on the phone too: the mirror only exists once Trends has
+    // been opened with signal, and without it every day looked untrained.
+    const have = new Set(mirrored.map(s => s.date));
+    const all = withPendingSessions(mirrored.concat(sessionCacheOnDevice().filter(s => !have.has(s.date))));
     const sessions = all.filter(s => {
       const t = new Date(s.date).getTime();
       return t >= windowStart.getTime() && t <= today.getTime();
@@ -15127,7 +15130,7 @@ async function renderPreflight(p) {
         list.forEach(mg => {
           const builtinSel = !ST.activeCustomProfileId && ST.muscleGroup===mg;
           const cls = 'mg-pill' + (builtinSel?' sel':'') + (mg===recommended && !builtinSel?' recommended':'');
-          parts.push('<div class="'+cls+'" onclick="ST.planOpen=null;selectMissionProfile(\''+mg+'\')">'+mg+(mg===recommended?' ★':'')+'</div>');
+          parts.push('<div role="button" class="'+cls+'" onclick="ST.planOpen=null;selectMissionProfile(\''+mg+'\')">'+mg+(mg===recommended?' ★':'')+'</div>');
         });
         parts.push('</div>');
       });
@@ -15135,7 +15138,7 @@ async function renderPreflight(p) {
       parts.push('<div class="mg-wrap">');
       ST.customProfiles.forEach(cp => {
         const cls = 'mg-pill' + (ST.activeCustomProfileId===cp.id?' sel':'');
-        parts.push('<div class="'+cls+'" style="border-style:dashed" onclick="ST.planOpen=null;selectCustomProfile(\''+cp.id+'\')">🛠 '+cp.name+'</div>');
+        parts.push('<div role="button" class="'+cls+'" style="border-style:dashed" onclick="ST.planOpen=null;selectCustomProfile(\''+cp.id+'\')">🛠 '+cp.name+'</div>');
       });
       parts.push('<div class="mg-pill" style="border-style:dashed;color:var(--gold)" onclick="openProfileBuilder()">＋ Build Your Own</div>');
       parts.push('</div>');
@@ -15149,7 +15152,7 @@ async function renderPreflight(p) {
       parts.push('<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">');
       [15,30,45,60,null].forEach(m => {
         const sel = ST.timeAvailMin === m;
-        parts.push('<div class="env-btn'+(sel?' sel':'')+'" style="padding:10px" onclick="ST.planOpen=null;ST.timeAvailMin='+(m===null?'null':m)+';persistDailyInputs();renderPage()"><div style="font-size:0.75rem;font-weight:600">'+(m===null?'Full Session':m+' min')+'</div>'+(m===null?'<div style="font-family:var(--mono);font-size:0.5625rem;color:var(--muted);margin-top:2px">~'+fullSessionMin+' min</div>':'')+'</div>');
+        parts.push('<div role="button" class="env-btn'+(sel?' sel':'')+'" style="padding:10px" onclick="ST.planOpen=null;ST.timeAvailMin='+(m===null?'null':m)+';persistDailyInputs();renderPage()"><div style="font-size:0.75rem;font-weight:600">'+(m===null?'Full Session':m+' min')+'</div>'+(m===null?'<div style="font-family:var(--mono);font-size:0.5625rem;color:var(--muted);margin-top:2px">~'+fullSessionMin+' min</div>':'')+'</div>');
       });
       parts.push('</div>');
       parts.push('<div style="font-size:0.6875rem;color:var(--muted);margin-top:8px;cursor:pointer" onclick="showBioInfo(\'timeAvail\')">How a shorter session is trimmed <span class="info-i">i</span></div>');
@@ -15158,10 +15161,10 @@ async function renderPreflight(p) {
 
     if (planRow('env', 'Mission environment', envLabel)) {
       parts.push('<div class="env-toggle">');
-      parts.push('<div class="env-btn '+(ST.env==='room'?'sel':'')+'" onclick="ST.planOpen=null;setEnvManually(\'room\')"><div class="ei">🛏️</div><div class="el">HOTEL ROOM</div></div>');
-      parts.push('<div class="env-btn '+(ST.env==='hotel'?'sel':'')+'" onclick="ST.planOpen=null;setEnvManually(\'hotel\')"><div class="ei">🏨</div><div class="el">HOTEL GYM</div></div>');
-      parts.push('<div class="env-btn '+(ST.env==='comm'?'sel':'')+'" onclick="ST.planOpen=null;setEnvManually(\'comm\')"><div class="ei">🏋️</div><div class="el">COMM GYM</div></div>');
-      parts.push('<div class="env-btn '+(ST.env==='band'?'sel':'')+'" onclick="ST.planOpen=null;ST.env=\'band\';renderPage()"><div class="ei">➰</div><div class="el">BAND WORK</div></div>');
+      parts.push('<div role="button" class="env-btn '+(ST.env==='room'?'sel':'')+'" onclick="ST.planOpen=null;setEnvManually(\'room\')"><div class="ei">🛏️</div><div class="el">HOTEL ROOM</div></div>');
+      parts.push('<div role="button" class="env-btn '+(ST.env==='hotel'?'sel':'')+'" onclick="ST.planOpen=null;setEnvManually(\'hotel\')"><div class="ei">🏨</div><div class="el">HOTEL GYM</div></div>');
+      parts.push('<div role="button" class="env-btn '+(ST.env==='comm'?'sel':'')+'" onclick="ST.planOpen=null;setEnvManually(\'comm\')"><div class="ei">🏋️</div><div class="el">COMM GYM</div></div>');
+      parts.push('<div role="button" class="env-btn '+(ST.env==='band'?'sel':'')+'" onclick="ST.planOpen=null;ST.env=\'band\';renderPage()"><div class="ei">➰</div><div class="el">BAND WORK</div></div>');
       parts.push('</div>');
     }
 
@@ -15200,9 +15203,9 @@ async function renderPreflight(p) {
 
     const condBtns =
       '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:10px">' +
-      '<div class="env-btn '+(ST.fatigue==='go'?'sel':'')+'" onclick="ST.fatigue=\'go\';ST.fatigueTouched=true;renderPage()"><div class="ei">'+statusDot('go', 18)+'</div><div class="el">GO</div><div style="font-size:0.5625rem;color:var(--muted);margin-top:2px">Full protocol</div></div>' +
-      '<div class="env-btn '+(ST.fatigue==='marginal'?'sel':'')+'" onclick="ST.fatigue=\'marginal\';ST.fatigueTouched=true;renderPage()"><div class="ei">'+statusDot('marginal', 18)+'</div><div class="el">MARGINAL</div><div style="font-size:0.5625rem;color:var(--muted);margin-top:2px">Light only</div></div>' +
-      '<div class="env-btn '+(ST.fatigue==='nogo'?'sel':'')+'" onclick="ST.fatigue=\'nogo\';ST.fatigueTouched=true;renderPage()"><div class="ei">'+statusDot('nogo', 18)+'</div><div class="el">NO-GO</div><div style="font-size:0.5625rem;color:var(--muted);margin-top:2px">Mobility only</div></div>' +
+      '<div role="button" class="env-btn '+(ST.fatigue==='go'?'sel':'')+'" onclick="ST.fatigue=\'go\';ST.fatigueTouched=true;renderPage()"><div class="ei">'+statusDot('go', 18)+'</div><div class="el">GO</div><div style="font-size:0.5625rem;color:var(--muted);margin-top:2px">Full protocol</div></div>' +
+      '<div role="button" class="env-btn '+(ST.fatigue==='marginal'?'sel':'')+'" onclick="ST.fatigue=\'marginal\';ST.fatigueTouched=true;renderPage()"><div class="ei">'+statusDot('marginal', 18)+'</div><div class="el">MARGINAL</div><div style="font-size:0.5625rem;color:var(--muted);margin-top:2px">Light only</div></div>' +
+      '<div role="button" class="env-btn '+(ST.fatigue==='nogo'?'sel':'')+'" onclick="ST.fatigue=\'nogo\';ST.fatigueTouched=true;renderPage()"><div class="ei">'+statusDot('nogo', 18)+'</div><div class="el">NO-GO</div><div style="font-size:0.5625rem;color:var(--muted);margin-top:2px">Mobility only</div></div>' +
       '</div>';
 
     if (ST.ouraConnected && ouraRowIsToday() && !forClient) {
@@ -15573,7 +15576,7 @@ function setRunPlan(field, value) {
 }
 function renderRunPlanPicker() {
   const p = activeRunPlan();
-  const chip = (sel, label, onclick) => '<div class="env-btn ' + (sel ? 'sel' : '') + '" style="padding:10px 2px" onclick="haptic(\'selection\');' + onclick + '"><div class="el">' + label + '</div></div>';
+  const chip = (sel, label, onclick) => '<div role="button" class="env-btn ' + (sel ? 'sel' : '') + '" style="padding:10px 2px" onclick="haptic(\'selection\');' + onclick + '"><div class="el">' + label + '</div></div>';
   const parts = ['<div class="divider"></div>'];
   parts.push('<div class="section-label" style="margin-top:0">RUN PLAN</div>');
   parts.push('<div style="font-size:0.75rem;color:var(--muted);margin-bottom:10px;line-height:1.5">Runs are the main work. The app picks each day: easy runs, one long run a week, and one strength day for durability.</div>');
@@ -15617,10 +15620,10 @@ function renderStepGoalPicker() {
   parts.push('<div style="display:grid;grid-template-columns:repeat('+chips.length+',1fr);gap:6px">');
   chips.forEach(n => {
     if (n === null) {
-      parts.push('<div class="env-btn '+(!goal?'sel':'')+'" style="padding:10px 2px" onclick="haptic(\'selection\');setStepGoal(null)"><div class="el">OFF</div></div>');
+      parts.push('<div role="button" class="env-btn '+(!goal?'sel':'')+'" style="padding:10px 2px" onclick="haptic(\'selection\');setStepGoal(null)"><div class="el">OFF</div></div>');
       return;
     }
-    parts.push('<div class="env-btn '+(goal===n?'sel':'')+'" style="padding:10px 2px" onclick="haptic(\'selection\');setStepGoal('+n+')"><div class="el">'+(n/1000)+'K</div></div>');
+    parts.push('<div role="button" class="env-btn '+(goal===n?'sel':'')+'" style="padding:10px 2px" onclick="haptic(\'selection\');setStepGoal('+n+')"><div class="el">'+(n/1000)+'K</div></div>');
   });
   parts.push('</div>');
   const custom = !goal || STEP_GOAL_CHOICES.includes(goal) ? '' : String(goal);
@@ -22482,7 +22485,7 @@ function renderProfile(p) {
   const _derivedAge = ageToday();
   const _shownAge = _derivedAge != null ? _derivedAge : (ST.age || null);
   parts.push('<div class="field"><label>Date of Birth <span class="info-i" onclick="showBioInfo(\'age\')">i</span></label>');
-  parts.push('<input id="bmDob" type="date" max="'+localDateStr(new Date())+'" value="'+(ST.dob||'')+'">');
+  parts.push('<input id="bmDob" type="date" aria-label="Date of birth" max="'+localDateStr(new Date())+'" value="'+(ST.dob||'')+'">');
   parts.push('<div style="font-size:0.6875rem;color:var(--muted);margin-top:4px">' +
     (_derivedAge != null ? 'That makes you ' + _derivedAge + '.'
       : _shownAge != null ? 'Currently recorded as ' + _shownAge + '. Add your date of birth so it stays right as you age.'
@@ -22510,7 +22513,7 @@ function renderProfile(p) {
   parts.push('<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">');
   Object.keys(GOALS).forEach(gid => {
     const g = GOALS[gid];
-    parts.push('<div class="env-btn '+(ST.goal===gid?'sel':'')+'" style="position:relative" onclick="selectGoal(\''+gid+'\')">');
+    parts.push('<div role="button" class="env-btn '+(ST.goal===gid?'sel':'')+'" style="position:relative" onclick="selectGoal(\''+gid+'\')">');
     parts.push('<div class="ei">'+g.icon+'</div><div class="el">'+g.label+'</div>');
     parts.push('<div style="font-size:0.5625rem;color:var(--muted);margin-top:3px;line-height:1.3">'+g.desc+'</div>');
     parts.push('</div>');
@@ -22524,9 +22527,9 @@ function renderProfile(p) {
   parts.push('<div class="card mb12">');
   parts.push('<div class="section-label" style="margin-top:0">FITNESS LEVEL</div>');
   parts.push('<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px">');
-  parts.push('<div class="env-btn '+(ST.level==='beginner'?'sel':'')+'" onclick="syncBodyMetricsFieldsToState();ST.level=\'beginner\';saveGoalLevel();renderPage()"><div class="ei">🌱</div><div class="el">BEGINNER</div></div>');
-  parts.push('<div class="env-btn '+(ST.level==='intermediate'?'sel':'')+'" onclick="syncBodyMetricsFieldsToState();ST.level=\'intermediate\';saveGoalLevel();renderPage()"><div class="ei">⚡</div><div class="el">INTERMED.</div></div>');
-  parts.push('<div class="env-btn '+(ST.level==='advanced'?'sel':'')+'" onclick="syncBodyMetricsFieldsToState();ST.level=\'advanced\';saveGoalLevel();renderPage()"><div class="ei">🔥</div><div class="el">ADVANCED</div></div>');
+  parts.push('<div role="button" class="env-btn '+(ST.level==='beginner'?'sel':'')+'" onclick="syncBodyMetricsFieldsToState();ST.level=\'beginner\';saveGoalLevel();renderPage()"><div class="ei">🌱</div><div class="el">BEGINNER</div></div>');
+  parts.push('<div role="button" class="env-btn '+(ST.level==='intermediate'?'sel':'')+'" onclick="syncBodyMetricsFieldsToState();ST.level=\'intermediate\';saveGoalLevel();renderPage()"><div class="ei">⚡</div><div class="el">INTERMED.</div></div>');
+  parts.push('<div role="button" class="env-btn '+(ST.level==='advanced'?'sel':'')+'" onclick="syncBodyMetricsFieldsToState();ST.level=\'advanced\';saveGoalLevel();renderPage()"><div class="ei">🔥</div><div class="el">ADVANCED</div></div>');
   parts.push('</div>');
   const freq = FREQUENCY_GUIDE[ST.level];
   parts.push('<div class="divider"></div>');
@@ -26553,7 +26556,7 @@ function buildSetupChecklistHTML() {
   parts.push('<div style="height:4px;background:var(--border);border-radius:2px;margin-bottom:12px"><div style="height:4px;width:'+Math.round(doneCount/items.length*100)+'%;background:var(--gold);border-radius:2px"></div></div>');
   items.forEach(i => {
     parts.push('<div class="fb" style="align-items:center;padding:8px 0;border-bottom:1px solid var(--border)" ' +
-      (i.done ? '' : 'onclick="haptic(\'light\');'+i.go+'"') + '>' +
+      (i.done ? '' : (i.skip ? '' : 'role="button" ') + 'onclick="haptic(\'light\');'+i.go+'"') + '>' +
       '<div style="width:22px;font-size:0.875rem;text-align:center;color:'+(i.done?'var(--green)':'var(--muted)')+'">'+(i.done?'✓':'○')+'</div>' +
       '<div style="flex:1;margin-left:8px"><div style="font-size:0.8125rem;font-weight:600;'+(i.done?'color:var(--muted);text-decoration:line-through':'')+'">'+i.icon+' '+i.label+'</div>' +
       (i.done ? '' : '<div style="font-size:0.6875rem;color:var(--muted)">'+i.hint+'</div>') + '</div>' +
@@ -26820,7 +26823,7 @@ function renderToday(p) {
     parts.push('<div class="section-label">STILL OPEN</div>');
     parts.push('<div class="card mb12">');
     gaps.forEach(g => {
-      parts.push('<div class="fb" style="padding:9px 0;cursor:pointer" onclick="'+g.fn+'"><span style="font-size:0.8125rem">'+g.icon+' '+g.text+'</span><span style="color:var(--muted);font-size:0.875rem">›</span></div>');
+      parts.push('<div class="fb" role="button" style="padding:12px 0;cursor:pointer" onclick="'+g.fn+'"><span style="font-size:0.8125rem">'+g.icon+' '+g.text+'</span><span style="color:var(--muted);font-size:0.875rem">›</span></div>');
     });
     parts.push('</div>');
   }
@@ -26978,13 +26981,33 @@ function renderNutritionGoalsSetup(p) {
   p.innerHTML = parts.join('');
 }
 
+// Dec 22 2026: this waited for the server before drawing anything, so on dead
+// hotel wifi Fuel was an empty page for six seconds, and "Log a meal" had
+// nowhere to put its form. Today now draws at once from the phone's copy and
+// is drawn again only if the server's answer is different.
 async function renderNutrition(p) {
-  const viewingToday = !ST.fuelDay;
-  if (viewingToday) {
-    await loadTodaysMeals();
-  } else if (!ST.fuelDayMeals) {
-    await loadMealsForDay(ST.fuelDay);
+  if (ST.fuelDay) {
+    if (!ST.fuelDayMeals) await loadMealsForDay(ST.fuelDay);
+    drawNutrition(p);
+    return;
   }
+  const from = fuelDayStart(null).getTime();
+  const held = (ST.todaysMeals || []).filter(m => new Date(m.logged_at).getTime() >= from);
+  ST.todaysMeals = held.length ? held : mealCacheInRange(from, Infinity);
+  const shown = JSON.stringify(ST.todaysMeals);
+  drawNutrition(p, true);
+  await loadTodaysMeals();
+  if (ST.tab !== 'nutrition' || ST.fuelDay) return;
+  if (JSON.stringify(ST.todaysMeals || []) === shown) { const w = document.getElementById('fuelWaiting'); if (w) w.textContent = 'Nothing logged yet today.'; return; }
+  // A meal being typed in right now is not worth interrupting for a total.
+  const form = document.getElementById('mealBuilderRoot');
+  if (form && form.contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+  drawNutrition(p);
+  const slot = document.getElementById('mealBuilderRoot');
+  if (form && slot && form.childNodes.length) slot.replaceWith(form);
+}
+function drawNutrition(p, waiting) {
+  const viewingToday = !ST.fuelDay;
   const parts = [moreBackLink()];
 
   // Day stepper. The forward arrow is dimmed and inert on today rather than
@@ -27070,8 +27093,8 @@ async function renderNutrition(p) {
   }
 
   if (!meals.length) {
-    parts.push('<div class="alert alert-info mb12"><div class="alert-icon">🍽️</div><div>' +
-      (viewingToday ? 'Nothing logged yet today.' : 'Nothing logged on this day.') + '</div></div>');
+    parts.push('<div class="alert alert-info mb12"><div class="alert-icon">🍽️</div><div' + (waiting ? ' id="fuelWaiting"' : '') + '>' +
+      (waiting ? 'Checking for today\'s meals…' : viewingToday ? 'Nothing logged yet today.' : 'Nothing logged on this day.') + '</div></div>');
   } else {
     // Manifest style: grouped by meal type, each item with its own line and
     // calories, a timestamp per meal, and a subtotal — replacing the flatter

@@ -46,6 +46,17 @@ const booted = page => page.waitForFunction(() => { try { return _bootRenderDone
     check('it is posted to the crew feed like any workout', fb.writes.some(w => w.table === 'crew_activities'));
     await page.reload(); await booted(page); await page.waitForTimeout(800);
     check('one more launch: still there, still once', await page.evaluate(() => ST.sessionCache.length) === before + 1 && fb.tables.workout_sessions.length === before + 1);
+    // No signal: Fuel draws at once and Trends still knows the training days.
+    fb.mode.down = true;
+    await page.evaluate(() => localStorage.removeItem('fcf_calendar_cache'));
+    const fuel = await page.evaluate(async () => { switchTab('nutrition'); await new Promise(r => setTimeout(r, 50)); return document.getElementById('mainPage').innerText; });
+    check('Fuel is drawn straight away with no signal', /Log a Meal/i.test(fuel) && /Checking for today/.test(fuel) && !/Nothing logged yet/.test(fuel), fuel.slice(0, 200));
+    const cal = await page.evaluate(() => calendarFromDevice().sessions.length);
+    check('the Trends calendar shows workouts from the phone', cal >= 3, cal);
+    // A small text button takes a tap a finger's width around it.
+    const hit = await page.evaluate(() => { switchTab('preflight'); const b = [...document.querySelectorAll('.btn-ghost')].find(x => /Back to Today/.test(x.innerText)), r = b.getBoundingClientRect(); return { h: r.height, above: document.elementFromPoint(r.left + 20, r.top - 8) === b, below: document.elementFromPoint(r.left + 20, r.bottom + 8) === b }; });
+    check('small text buttons can be tapped just outside the text', hit.above && hit.below, hit);
+    fb.mode.down = false;
     // Deleted before it was ever sent: it must not come back.
     fb.mode.down = true;
     await page.evaluate(async () => { ST.muscleGroup = 'Lower Body'; ST.env = 'room'; engageWorkout(); const e = ST.workout.takeoff[0]; ST.sets[e.id] = [{ reps: '9' }]; await setTheChocks(); await deleteSessionConfirmed(ST.lastDebrief ? ST.lastDebrief.key : ''); });

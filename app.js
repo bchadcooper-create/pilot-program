@@ -2956,6 +2956,7 @@ function cancelAllNativeNotifications() {
 }
 
 async function doSignOut() {
+  try { nextReminderClear(); } catch (e) { /* the next line cancels it on the phone anyway */ }
   cancelAllNativeNotifications();
   try { await SB.auth.signOut(); } catch(e) {/* best-effort remote signout — local state is cleared unconditionally below regardless */}
   ST.user = null;
@@ -19667,9 +19668,14 @@ function buildWorkoutSummary(session, allExDefs, weeklySessions, bodyWeightLb) {
   };
 }
 
-function buildDebriefMessages(summary) {
+// `early`: one of their first three workouts. Someone who did two moves in a
+// hotel room after a four-leg day was answered with two amber warnings: a
+// partial session, and a lecture about skipping the Landing phase.
+function buildDebriefMessages(summary, early) {
   const msgs = [];
-  if (summary.completionPct === 100) {
+  if (early && summary.completionPct < 100) {
+    msgs.push({ type:'ok', icon:'👍', text: summary.completedExCount + ' of ' + summary.totalPlanned + ' moves done and in your logbook. A short one counts.' });
+  } else if (summary.completionPct === 100) {
     msgs.push({ type:'ok', icon:'🎯', text:'Full mission complete: every exercise logged. That\'s the standard.' });
   } else if (summary.completionPct >= 70) {
     msgs.push({ type:'info', icon:'👍', text:'Solid session: '+summary.completionPct+'% of planned exercises logged.' });
@@ -19690,7 +19696,7 @@ function buildDebriefMessages(summary) {
     msgs.push({ type:'info', icon:'📅', text:summary.sessionsThisWeek+' of '+summary.targetDays+' sessions this week: '+remaining+' more to hit your target.' });
   }
 
-  if (summary.landingLogged === false) {
+  if (summary.landingLogged === false && !early) {
     msgs.push({ type:'warn', icon:'🛬', text:'You skipped the Landing phase. Decompression and CNS down-regulation is what actually starts the recovery process. Don\'t treat it as optional.' });
   }
 
@@ -19944,7 +19950,7 @@ async function setTheChocks() {
   // session too many ("2 of 3" after a first workout) and compared today's
   // lifts against their own saved copy, so a personal record never showed.
   const summary = buildWorkoutSummary(session, allEx, [...recentSessions.filter(s => s.date !== session.date), session], bodyWeight);
-  const debriefMsgs = buildDebriefMessages(summary);
+  const debriefMsgs = buildDebriefMessages(summary, memberSessions().filter(x => x.date !== session.date).length < 3);
   if (!savedToServer) debriefMsgs.unshift({ type:'info', icon:'📶', text:'Saved on your phone. There is no signal right now, so it syncs by itself when you are back online.' });
 
   ST.lastSession = session;
@@ -19958,6 +19964,7 @@ async function setTheChocks() {
   // late update could start the card again behind it.
   if (_laSetTimer) { clearTimeout(_laSetTimer); _laSetTimer = null; }
   liveActivity('end');
+  nextReminderClear(); // they trained: the reminder they asked for has done its job
   ST.calendarSessions = {}; // invalidate calendar cache so today's workout shows immediately
   // BUG FIX (reported): Today's "No session logged today" check reads
   // from ST.sessionCache, a COMPLETELY SEPARATE cache from the one just
@@ -20918,10 +20925,56 @@ function renderDebrief(p) {
   // session they just logged actually shows up — calendar, strength
   // trends, body weight — which is the natural next stop after finishing.
   parts.push(firstDebriefHtml());
+  parts.push(nextReminderHtml());
   parts.push(crewDebriefInviteHtml());
   parts.push(shareButtonHtml(registerShareCard('debrief', shareCardData(session, s, shareRowsFor(session, (s.prHits || []).map(pr => pr.name)))), 'mt16'));
   parts.push('<button class="btn btn-gold mt8" onclick="ST.lastDebrief=null;switchTab(\'trends\')">View in Trends</button>');
   p.innerHTML = parts.join('');
+}
+
+// ── A REMINDER THEY CHOOSE ─────────────────────────────────────────────────
+// Dec 22 2026: the only thing that brought anyone back was a fixed "You
+// haven't trained in 3 days" on the iPhone. Right after a workout is when
+// someone knows when the next one is, so the debrief asks, and the phone
+// reminds them then. It uses the iPhone's own timer alert (build 7 and up),
+// so nothing is sent from a server. Asked for the first dozen workouts, the
+// habit-forming ones; training again clears it.
+const NEXT_REMINDER_ID = 'next_workout', NEXT_REMINDER_MAX_SESSIONS = 12;
+function nextReminderKey() { return 'fcf_next_reminder_' + (ST.user ? ST.user.id : ''); }
+function nextReminderAt() {
+  let at = 0; try { at = parseInt(localStorage.getItem(nextReminderKey()) || '0', 10) || 0; } catch (e) {}
+  return at > Date.now() ? at : 0;
+}
+// About the same time of day, but never before 8 in the morning or after 8 at
+// night: a late workout must not become a late alarm.
+function nextReminderTime(days, now) {
+  const d = new Date(now || Date.now()); d.setDate(d.getDate() + days);
+  if (d.getHours() < 8) d.setHours(8, 0, 0, 0); else if (d.getHours() >= 20) d.setHours(20, 0, 0, 0);
+  return d;
+}
+function nextReminderHtml() {
+  if (!timerAlertsSupported() || !ST.user || ST.trainingFor || memberSessions().length > NEXT_REMINDER_MAX_SESSIONS) return '';
+  const at = nextReminderAt();
+  const btn = (label, fn) => '<button class="btn btn-outline" style="flex:1;padding:12px 4px;text-transform:none;letter-spacing:0" onclick="' + fn + '">' + label + '</button>';
+  return '<div class="card mt16" id="nextReminderCard">' + (at
+    ? '<div style="font-size:1rem;font-weight:600;margin-bottom:4px">Reminder set</div><div style="font-size:0.8125rem;color:var(--muted);line-height:1.6">' +
+      new Date(at).toLocaleDateString('en-US', { weekday: 'long' }) + ' at ' + new Date(at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) + '. It needs notifications turned on for this app in iPhone Settings.</div>' +
+      '<button class="btn-ghost" style="font-size:0.8125rem;padding:12px 0 0" onclick="haptic(\'light\');nextReminderClear();nextReminderRedraw()">Cancel it</button>'
+    : '<div style="font-size:1rem;font-weight:600;margin-bottom:4px">When is the next one?</div><div style="font-size:0.8125rem;color:var(--muted);line-height:1.6;margin-bottom:12px">Pick a day and your phone reminds you once.</div>' +
+      '<div style="display:flex;gap:8px">' + btn('Tomorrow', 'nextReminderSet(1)') + btn('In 2 days', 'nextReminderSet(2)') + btn('In 3 days', 'nextReminderSet(3)') + '</div>') + '</div>';
+}
+function nextReminderRedraw() { const c = document.getElementById('nextReminderCard'); if (c) c.outerHTML = nextReminderHtml(); }
+function nextReminderSet(days) {
+  const at = nextReminderTime(days).getTime();
+  if (!scheduleTimerAlert(NEXT_REMINDER_ID, Math.round((at - Date.now()) / 1000), 'Your next workout', 'You picked today. Ten minutes in your room counts.')) { showToast('Could not set the reminder.'); return; }
+  haptic('success');
+  try { localStorage.setItem(nextReminderKey(), String(at)); } catch (e) { /* still rings */ }
+  nextReminderRedraw();
+}
+function nextReminderClear() {
+  if (!nextReminderAt()) return;
+  try { localStorage.removeItem(nextReminderKey()); } catch (e) {}
+  cancelTimerAlert(NEXT_REMINDER_ID);
 }
 
 // Chad, Dec 12 2026: "I want the social crew to be more active." The feed

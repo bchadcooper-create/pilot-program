@@ -79,6 +79,14 @@ function nativeStub() {
     check('live distance shows (about 0.12 mi)', /^0\.1[0-3] mi/.test(stats), stats);
     check('the distance box waits for Stop (no early done or badges)', !(await page.evaluate(i => (ST.sets[i][0] || {}).miles, id)));
     check('the live map sits above the time and distance boxes', await page.evaluate(i => { const m = document.getElementById('routeLive_' + i), b = document.getElementById('tb_' + i); return !!(m && b && (m.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)); }, id));
+    // Chad, Dec 22: the boxes should fill as the walk goes.
+    await page.evaluate(() => { ST.stopwatch.startTs -= 125000; });
+    await page.waitForTimeout(1300);
+    const boxes = await page.evaluate(i => ({ min: document.getElementById('wkMin_' + i).value, mi: document.getElementById('wkMi_' + i).value, ro: document.getElementById('wkMin_' + i).readOnly && document.getElementById('wkMi_' + i).readOnly }), id);
+    check('the time box counts up while walking (2.0 min after 2:05)', ['2','2.1','2.2'].includes(boxes.min), boxes);
+    check('the distance box shows the route so far', /^0\.1[0-3]$/.test(boxes.mi), boxes);
+    check('both boxes are read-outs while timing', boxes.ro, boxes);
+    check('still nothing written to the log until Stop', !(await page.evaluate(i => (ST.sets[i][0] || {}).miles || (ST.sets[i][0] || {}).seconds, id)));
     const mapEl = await page.evaluate(i => { window.__firstMap = _routeLive && _routeLive.map; return !!window.__firstMap; }, id);
     await page.evaluate(() => window.__step(4));
     await page.evaluate(() => routeLivePeek());
@@ -96,6 +104,8 @@ function nativeStub() {
     check('the distance fills from the whole route', parseFloat(fin.mi) > 0.15, fin.mi);
     check('after Stop the live block gives way to the saved route', !fin.live);
     check('the recorder is off after Stop', fin.rec === null);
+    const after = await page.evaluate(i => { const a = document.getElementById('wkMin_' + i), b = document.getElementById('wkMi_' + i); return { min: a && a.value, mi: b && b.value, ro: a && a.readOnly }; }, id);
+    check('after Stop the boxes hold the saved values and can be edited', after.min && parseFloat(after.min) >= 2 && parseFloat(after.mi) > 0.15 && !after.ro, after);
     check('no handovers once stopped', !(await page.evaluate(() => routeLivePeek())));
 
     // A second walk on the same exercise starts a new line.

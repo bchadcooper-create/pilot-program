@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.113.0 / 20261222_03
+ * Version/build: fcf-v5.113.1 / 20261222_04
  */
 
-const FCF_VERSION = 'fcf-v5.113.0';
-const FCF_BUILD   = '20261222_03';
+const FCF_VERSION = 'fcf-v5.113.1';
+const FCF_BUILD   = '20261222_04';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -10140,6 +10140,22 @@ function routeLiveHookVisibility() {
   _routeLiveVisHooked = true;
   document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(routeLivePeek, 400); });
 }
+// The time and distance a walk has reached so far, as the boxes show them.
+function walkLiveValues(exId) {
+  const secs = ST.stopwatch && ST.stopwatch.exId === exId ? (ST.stopwatch.seconds || 0) : 0;
+  const min = secs > 0 ? Math.floor(secs / 6) / 10 : '';
+  const d = routeDraft(exId), rec = routeRecRead();
+  const pts = d && rec && d.recId === rec.id ? d.pts : [];
+  const miles = pts.length >= 2 ? Math.round((routeDistanceMiles(pts) || 0) * 100) / 100 : 0;
+  return { min: min === 0 ? '0' : String(min), dist: miles > 0 ? distInputVal(String(miles)) : '' };
+}
+function walkLiveFill(exId) {
+  if (typeof document === 'undefined' || !routeLiveOn(exId)) return;
+  const v = walkLiveValues(exId);
+  const a = document.getElementById('wkMin_' + exId), b = document.getElementById('wkMi_' + exId);
+  if (a) a.value = v.min;
+  if (b && v.dist) b.value = v.dist;
+}
 function routeLiveStats(pts, seconds) {
   const miles = routeDistanceMiles(pts || []) || 0;
   const km = typeof unitDist === 'function' && unitDist() === 'km';
@@ -10165,6 +10181,7 @@ async function routeLiveDraw(exId) {
   const d = routeDraft(exId);
   const rec = routeRecRead();
   const pts = d && rec && d.recId === rec.id ? d.pts : [];
+  walkLiveFill(exId);
   const st = document.getElementById('routeLiveStats_' + exId);
   if (st && pts.length >= 2) { const x = routeLiveStats(pts, ST.stopwatch.seconds || 0); st.textContent = x.dist + ' ' + x.unit + ' · ' + x.pace; }
   if (pts.length < 2 || !(await routeLoadLeaflet()) || !el.isConnected) return;
@@ -17744,17 +17761,24 @@ function buildExCard(exItem, phaseKey) {
       // Was falling through to the generic seconds-only branch below with no
       // distance field shown at all — meaning Treadmill/Outdoor Run could
       // never actually feed the running leaderboard from a live workout.
-      const valMin = sets[0]?.seconds ? Math.round((parseFloat(sets[0].seconds)/60)*10)/10 : '';
-      const valMi = distInputVal(sets[0]?.miles);
+      // Chad, Dec 22 2026: "the time and distance showing zero should
+      // actually populate as the walk progresses." While the stopwatch runs
+      // these two boxes are read-outs (locked, so a tick never fights his
+      // typing); Stop & Fill writes the real values as before.
+      const liveNow = routeLiveOn(exItem.id);
+      const liveVals = liveNow ? walkLiveValues(exItem.id) : null;
+      const valMin = liveVals ? liveVals.min : (sets[0]?.seconds ? Math.round((parseFloat(sets[0].seconds)/60)*10)/10 : '');
+      const valMi = liveVals ? liveVals.dist : distInputVal(sets[0]?.miles);
+      const liveAttr = liveNow ? ' readonly style="color:var(--gold)"' : '';
       // While the walk is timed, its live map comes first, where Oura has it.
-      if (routeLiveOn(exItem.id)) { parts.push(routeLiveHtml(exItem.id)); setTimeout(() => routeLiveDraw(exItem.id), 0); }
+      if (liveNow) { parts.push(routeLiveHtml(exItem.id)); setTimeout(() => routeLiveDraw(exItem.id), 0); }
       parts.push('<div class="timed-box '+(valMin?'ok':'')+'" id="tb_'+exItem.id+'">');
       parts.push('<div style="display:flex;gap:8px">');
       parts.push('<div style="flex:1"><div style="font-family:var(--mono);font-size:0.625rem;color:var(--muted);letter-spacing:0.08em;margin-bottom:8px">TIME</div>');
-      parts.push('<input class="timed-inp" type="text" inputmode="decimal" placeholder="0" value="'+valMin+'" oninput="liveSetValMin(\''+exItem.id+'\',0,\'seconds\',this.value);document.getElementById(\'tb_'+exItem.id+'\').className=\'timed-box\'+(this.value?\' ok\':\'\');">');
+      parts.push('<input class="timed-inp" id="wkMin_'+exItem.id+'"'+liveAttr+' type="text" inputmode="decimal" placeholder="0" value="'+valMin+'" oninput="liveSetValMin(\''+exItem.id+'\',0,\'seconds\',this.value);document.getElementById(\'tb_'+exItem.id+'\').className=\'timed-box\'+(this.value?\' ok\':\'\');">');
       parts.push('<div style="font-size:0.6875rem;color:var(--muted);margin-top:6px">min</div></div>');
       parts.push('<div style="flex:1"><div style="font-family:var(--mono);font-size:0.625rem;color:var(--muted);letter-spacing:0.08em;margin-bottom:8px">DISTANCE</div>');
-      parts.push('<input class="timed-inp" type="text" inputmode="decimal" placeholder="0" value="'+valMi+'" oninput="ensureSetEntry(\''+exItem.id+'\',0);ST.sets[\''+exItem.id+'\'][0].miles=distFromInput(this.value);persistWorkoutState();updateExDoneIndicator(\''+exItem.id+'\')">');
+      parts.push('<input class="timed-inp" id="wkMi_'+exItem.id+'"'+liveAttr+' type="text" inputmode="decimal" placeholder="0" value="'+valMi+'" oninput="ensureSetEntry(\''+exItem.id+'\',0);ST.sets[\''+exItem.id+'\'][0].miles=distFromInput(this.value);persistWorkoutState();updateExDoneIndicator(\''+exItem.id+'\')">');
       parts.push('<div style="font-size:0.6875rem;color:var(--muted);margin-top:6px">'+unitDist()+'</div></div>');
       parts.push('</div></div>');
       // Runs and walks had no stopwatch (every other timed card does). Timing
@@ -18662,6 +18686,7 @@ function tickStopwatch(exId, side) {
   const domId = side ? exId+'_'+side : exId;
   const el = document.getElementById('sw_disp_'+domId);
   if (el) el.textContent = formatStopwatch(ST.stopwatch.seconds);
+  if (!side) walkLiveFill(exId);
 }
 function stopStopwatch(exId, side) {
   if (ST.stopwatch.interval) clearInterval(ST.stopwatch.interval);

@@ -60,6 +60,8 @@ A 2018 analysis pooled 49 studies of people who lifted weights and ate extra pro
 
 The study's own margin was wide, from about 1.0 to 2.2, so there is no need to be exact. Land within 20 grams most days and move on.
 
+**The easy version:** aim for 1 gram per pound. A 180 pound pilot shoots for 180. It is more than the studies say you need, and you can work it out without a calculator. If you land at 130 on a bad day, you still hit the number that matters.
+
 **If you want to lose weight:** Examine suggests 1.2 to 1.6 grams per kilogram for people who are carrying extra weight. Protein helps you hold on to muscle while the scale comes down.
 
 **If you have kidney disease,** talk to your doctor before you raise your protein.
@@ -129,4 +131,4 @@ You can hit the same number. Edamame, tofu, lentil pouches, soy or pea protein p
 
 Extra protein in those 49 studies helped people who were training. If you are not lifting yet, start there. Two sessions a week is enough, and the [hotel gym workout](/blog/hotel-gym-workout-for-pilots.html) takes 30 minutes.
 
-For the rest of the plate, see [eating healthy on layovers](/blog/eating-healthy-on-layovers.html). The [Flight Crew Fitness app](/) spreads your protein across the duty day you actually have. Its default target is higher than the figure here, at 0.8 to 1.0 grams per pound depending on your goal.
+For the rest of the plate, see [eating healthy on layovers](/blog/eating-healthy-on-layovers.html). The [Flight Crew Fitness app](/) spreads your protein across the duty day you actually have. For building muscle or losing fat it uses 1 gram per pound, because that is easy math on a trip.

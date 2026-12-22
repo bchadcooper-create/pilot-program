@@ -68,7 +68,7 @@ The FAA blood pressure limit is 155 over 95, seated, for every class of medical.
 
 If you are under it, you pass that item. If you are over it, there is a process, and it has more room in it than crew room stories suggest. This article covers the limit, what happens after a high reading, the medication rules, and what lowers the number between exams.
 
-It is general information. Your AME and your doctor decide what applies to you.
+I am over 40, so I sit for that cuff twice a year. This is general information, and your AME and your doctor decide what applies to you.
 
 {{CTA}}
 

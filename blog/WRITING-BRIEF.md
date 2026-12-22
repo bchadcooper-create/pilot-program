@@ -33,7 +33,7 @@ Short sentences. Plain words. Direct. Dry humour, never jokey. Specific numbers 
 - No unnamed authorities ("studies show"). Name the study.
 - No wrap-up lines that restate or moralize, and no choppy one-word fragments on every line.
 
-**No invented stories about Chad.** Do not write "a four-day I flew recently", "I keep a log" or "I am over 40". Never give his show times, routes, age or readings. Use "you" or a sample trip. A first-person line is allowed only when it comes from one of his own posts.
+**No invented stories about Chad.** Do not make up trips, habits or readings for him. Use "you" or a sample trip. A first-person line is allowed when it comes from his own posts or from this list of things he has approved. **Approved by Chad (Dec 22 2026):** saying he is over 40 (never his exact age or birth date), and show times. Still off limits: routes, flight numbers, layover cities, weight and health readings. Also confirmed as his: the deficit squat with a foot on the frame of each treadmill.
 
 ## App facts you may reference (only these)
 - Free tier: workout logging, basic trends, hydration and pre-flight reminders, medication and supplement reminders. Pro adds the AI coach, unlimited food photo analysis, full trends history, Oura direct connect. Do not state prices.
@@ -53,7 +53,7 @@ Short sentences. Plain words. Direct. Dry humour, never jokey. Specific numbers 
 - Caffeine cutoff: about 9 hours for one coffee (Gardiner 2023). The FAA's 3 to 4 hours is the minimum.
 - Yogurt, cottage cheese and nut butter are gels at passenger security: 3.4 oz or less. Ice packs must be frozen solid.
 - Do not state "glutes stop firing" or "sitting shortens hip flexors and causes back pain" as fact. The evidence is a link only.
-- Protein: about 1.6 g per kg a day for people who lift (Morton 2018), 1.2 minimum.
+- Protein: about 1.6 g per kg (0.7 g per lb) a day for people who lift (Morton 2018), 1.2 minimum. The app uses 1 g per lb for muscle and fat loss on purpose, because it is easy math (Chad, Dec 22 2026). Say both; do not call the app's number a mistake or say research requires it.
 - The FAA has no BMI number that triggers a sleep study by itself. See the OSA protocol lines below.
 
 ## Verified sources (use these URLs; do not fabricate others)

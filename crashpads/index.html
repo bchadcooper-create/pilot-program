@@ -7,6 +7,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#1c1f22">
 <title>DFW Crashpads</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
 <style>
 /* Layout: one-screen phone app. Sticky header, scrolling body, fixed bottom tab bar. Checklist feel: mono for bed IDs and money. */
@@ -160,7 +163,7 @@ document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ checkUp
 // ---------- self-update ----------
 // GitHub Pages lets phones keep the page for 10 minutes. On open and on return to the app,
 // ask for the latest copy directly; if the version differs, reload onto it.
-const APP_VERSION = '2026.12.19-1';
+const APP_VERSION = '2026.12.22-1';
 async function checkUpdate(){
   try{
     const r = await fetch(location.pathname+'?check='+Date.now(), { cache:'no-store' });
@@ -169,6 +172,47 @@ async function checkUpdate(){
   }catch(e){}
 }
 checkUpdate();
+
+// ---------- phone alerts ----------
+// iPhones only allow alerts from an app on the Home Screen, not from a browser tab.
+const PUSH = { on:null, reg:null, can:('serviceWorker' in navigator)&&('PushManager' in window)&&('Notification' in window), apple:/iPhone|iPad|Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1 };
+async function pushCall(body){
+  const { data:{ session } } = await sb.auth.getSession();
+  if(!session) throw new Error('Sign in again.');
+  const r = await fetch(SUPABASE_URL+'/functions/v1/crashpads-push', { method:'POST', headers:{ 'content-type':'application/json', 'authorization':'Bearer '+session.access_token, 'apikey':SUPABASE_KEY }, body:JSON.stringify(body) });
+  let out={}; try{ out=await r.json(); }catch(e){}
+  if(!r.ok || !out.ok) throw new Error(out.message || 'The alert did not go through.');
+  return out;
+}
+async function pushInit(){
+  if(PUSH.reg || !('serviceWorker' in navigator)) return;
+  try{
+    PUSH.reg = await navigator.serviceWorker.register('sw.js',{scope:'./'});
+    navigator.serviceWorker.addEventListener('message',e=>{ if(e.data&&e.data.open){ S.go=e.data.open; load(); } });
+    if(!PUSH.can) return;
+    const sub = await PUSH.reg.pushManager.getSubscription();
+    PUSH.on = !!sub && Notification.permission==='granted';
+    if(PUSH.on) pushCall({action:'subscribe',sub:sub.toJSON(),device:pushDevice()}).catch(()=>{});  // keeps the address current
+    if(S.data) render();
+  }catch(e){ console.warn(e); }
+}
+function pushDevice(){ const u=navigator.userAgent; return /iPhone/.test(u)?'iPhone':(/iPad/.test(u)||PUSH.apple)?'iPad':/Android/.test(u)?'Android':'Computer'; }
+function pushCard(where){
+  if(where==='today' && ((PUSH.on===null && PUSH.can) || storage.getItem('push_later'))) return '';
+  if(PUSH.on) return where==='today'?'':`<h3>Phone alerts</h3><div class="card stack"><div>On for this ${pushDevice()}. You get one when someone applies, and a reminder while an application still says New.</div><div class="row"><button class="btn" data-act="pushtest" data-id="x">Send a test</button><button class="btn" data-act="pushoff" data-id="x">Turn off here</button></div></div>`;
+  const how = PUSH.can ? `<button class="btn pri" data-act="pushon" data-id="x">Turn on alerts</button>`
+    : PUSH.apple ? `<div class="small">Alerts need the app on your Home Screen:<br>1. Tap the Share button, then <b>Add to Home Screen</b>.<br>2. Open Crashpads from the new icon and sign in.<br>3. Tap Turn on alerts.</div>`
+    : `<div class="small">This browser cannot show alerts. Open the app in Chrome, Edge or Safari.</div>`;
+  return `<div><h3>Phone alerts</h3><div class="card stack"><div>Get an alert on this ${pushDevice()} the moment someone applies.</div>${how}${where==='today'?`<button class="btn sm" data-act="pushlater" data-id="x">Not on this device</button>`:''}</div></div>`;
+}
+/* A tapped alert lands on that application. */
+function goFromLink(){
+  const h = S.go || location.hash; if(!S.data || !/^#lead/.test(h)) return;
+  S.go=null; if(location.hash) history.replaceState(null,'',location.pathname);
+  S.tab='leads'; S.detail=null; render();
+  const id=(h.match(/^#lead=([0-9a-f-]{36})$/)||[])[1]; if(id && S.data.leads.some(l=>l.id===id)) openLead(id);
+}
+window.addEventListener('hashchange',goFromLink);
 
 // ---------- data ----------
 async function load(){
@@ -191,7 +235,7 @@ async function load(){
   const err = [beds,tenants,payments,leads,cleaning,contacts,rent,settings,locks,doorkeys].find(r=>r.error);
   if(err){ toast('Load failed: '+err.error.message); if(/JWT|auth/i.test(err.error.message)) sb.auth.signOut(); return; }
   S.data = { at:Date.now(), beds:beds.data, tenants:tenants.data, payments:payments.data, leads:leads.data, cleaning:cleaning.data, contacts:contacts.data, rent:rent.data, settings:Object.fromEntries(settings.data.map(s=>[s.key,s.value])), locks:locks.data||[], doorkeys:doorkeys.data||[], nightly:(nightly&&!nightly.error&&nightly.data)||[], doorlog:(doorlog&&!doorlog.error&&doorlog.data)||[], inbox:(inbox&&!inbox.error&&inbox.data)||[] };
-  render();
+  render(); pushInit(); goFromLink();
 }
 const T = ()=>S.data.tenants.find(t=>t.id===S.detail);
 const tenantById = (id)=>S.data.tenants.find(t=>t.id===id);
@@ -207,6 +251,7 @@ const TABS = [
 ];
 function renderNav(){
   const d=S.data; const newLeads=d.leads.filter(l=>l.status==='New').length;
+  if(navigator.setAppBadge) (newLeads?navigator.setAppBadge(newLeads):navigator.clearAppBadge()).catch(()=>{});
   const late=d.rent.filter(r=>r.rent_status==='late').length;
   // A count badge plus a red label, so an untouched lead is obvious at a glance.
   $('nav').innerHTML = TABS.map(([k,l,svg])=>{
@@ -321,6 +366,7 @@ function vToday(){
   const newLeads = d.leads.filter(l=>['New','Contacted','Approved','Agreement sent'].includes(l.status));
   const occ = d.beds.filter(b=>b.status==='Occupied').length;
   return `<div class="stack">
+    ${pushCard('today')}
     <div class="tiles">
       <div class="tile"><div class="n">${occ}/${d.beds.length}</div><div class="l">Occupied</div></div>
       <div class="tile"><div class="n" style="color:var(--bad)">${late.length}</div><div class="l">Late</div></div>
@@ -651,6 +697,7 @@ function vMore(){
     <div class="card"><div class="small muted" style="margin-bottom:6px">Income by month (all payment types except refunds)</div>
       ${months.map((m,i)=>`<div class="row small" style="margin:3px 0"><span style="width:56px">${monthLabel(m).replace(' 20',' ')}</span><div class="bar grow"><i style="width:${100*income[i]/max}%"></i></div><span class="mono" style="width:56px;text-align:right">${money(income[i])}</span></div>`).join('')}
       <div class="small muted" style="margin-top:6px">${occ} occupied, ${res} reserved, ${total-occ-res} open. Full house at list price: ${money(potential)}/mo.</div></div>
+    ${pushCard('more')}
     ${ttlockCard()}
     ${groupmeCard()}
     <h3>Settings <span class="small muted" style="text-transform:none;letter-spacing:0">· app version ${APP_VERSION}</span></h3>
@@ -750,6 +797,22 @@ const PAY_METHODS = ['Venmo','Zelle','Apple Pay','Cash App','PayPal','Cash','Oth
 // Move-in month prorated at rent / 30 per day, move-in date through month end (never more than the rent).
 function prorated(rent, moveIn){ if(!rent||!moveIn) return null; const d=new Date(moveIn+'T12:00:00'); const last=new Date(d.getFullYear(),d.getMonth()+1,0).getDate(); const days=last-d.getDate()+1; return { amt:Math.min(rent,Math.round(rent*days/30)), days }; }
 const ACT = {
+  pushon:async()=>{
+    try{
+      // The permission question has to come straight from the tap.
+      if(await Notification.requestPermission()!=='granted') return toast('Alerts are blocked. Turn them on in Settings, Notifications, Crashpads.');
+      toast('Turning on…');
+      const { key } = await pushCall({action:'key'});
+      const raw=atob((key+'==='.slice((key.length+3)%4)).replace(/-/g,'+').replace(/_/g,'/'));
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey:Uint8Array.from(raw,c=>c.charCodeAt(0)) });
+      await pushCall({action:'subscribe',sub:sub.toJSON(),device:pushDevice()});
+      PUSH.on=true; render(); await pushCall({action:'test',endpoint:sub.endpoint}); toast('Alerts are on. A test is on its way.');
+    }catch(e){ toast('Could not turn on alerts: '+(e.message||e)); }
+  },
+  pushlater:()=>{ storage.setItem('push_later','1'); render(); },
+  pushtest:async()=>{ try{ const sub=await PUSH.reg.pushManager.getSubscription(); await pushCall({action:'test',endpoint:sub.endpoint}); toast('Test sent'); }catch(e){ toast(e.message||String(e)); } },
+  pushoff:async()=>{ try{ const sub=await PUSH.reg.pushManager.getSubscription(); if(sub){ await pushCall({action:'unsubscribe',endpoint:sub.endpoint}); await sub.unsubscribe(); } PUSH.on=false; render(); toast('Alerts are off on this device'); }catch(e){ toast(e.message||String(e)); } },
   prorate:()=>{ const r=prorated(Number($('tf-rent').value), $('tf-in').value); if(!r) return toast('Set rent and move-in first'); $('tf-first').value=r.amt; $('tf-first-hint').textContent=`${r.days} days × $${(Number($('tf-rent').value)/30).toFixed(2)}/day`; },
   fullmonth:()=>{ $('tf-first').value=''; $('tf-first-hint').textContent='Full rent for the move-in month.'; },
   agropen:(id)=>openLead(id),

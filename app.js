@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.115.1 / 20261222_13
+ * Version/build: fcf-v5.115.2 / 20261222_14
  */
 
-const FCF_VERSION = 'fcf-v5.115.1';
-const FCF_BUILD   = '20261222_13';
+const FCF_VERSION = 'fcf-v5.115.2';
+const FCF_BUILD   = '20261222_14';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -6210,8 +6210,18 @@ async function bootAppInner() {
   setTimeout(planScheduleUploadAlert, 4000);
   setTimeout(todayCrewRequestsBoot, 2500);
 
-  // New members used to be sent to the Pilot Profile form here. They now
-  // start on Today, with one question and one tap: see FIRST FLIGHT.
+  // New members start with the guided setup. It was taken out for a few hours
+  // on Dec 22 2026 in favor of FIRST FLIGHT alone; Chad: "after a person
+  // downloads it I actually like the questionnaire where it walks them
+  // through. Things makes a lot more sense once you've set it up." Of the
+  // members who had saved a weight in setup, 10 of 27 had trained, against 2
+  // of 51 who had not. First Flight now follows it on Today. Once per phone,
+  // and only for a new account that has not trained.
+  if (setupWalkthroughDue()) {
+    try { localStorage.setItem(SETUP_REDIRECTED_KEY, '1'); } catch (e) {}
+    ST.tab = 'profile';
+    ST.firstRun = true; // the guided pass: no back link, a Done button at the end
+  }
   ST.muscleGroup = getRecommendedNext();
   renderRoot();
   _bootRenderDone = true;
@@ -26432,6 +26442,13 @@ function setupRemaining() { return setupSteps().filter(s => !s.done).length; }
 function setupIncomplete() { return setupRemaining() > 0; }
 
 // The guided setup pass: no back link, a Done button at the end.
+const SETUP_REDIRECTED_KEY = 'fcf_setup_redirected';
+function setupWalkthroughDue() {
+  if (!ST.user || (ST.sessionCache || []).length || !setupIncomplete()) return false;
+  const born = Date.parse(ST.user.created_at || '');
+  if (!(born > 0) || Date.now() - born > 7 * 86400000) return false;
+  try { return !localStorage.getItem(SETUP_REDIRECTED_KEY); } catch (e) { return false; }
+}
 function openGuidedSetup() { ST.firstRun = true; switchTab('profile'); }
 
 // ── GOAL AND LEVEL, TWO TAPS ───────────────────────────────────────────────
@@ -26589,11 +26606,12 @@ function firstFlightHtml() {
   const row = firstFlightRow;
   return '<div class="card mb12" id="firstFlightCard" style="border-color:var(--gold)">' +
     '<div style="font-size:1.25rem;font-weight:700;margin-bottom:4px">Where are you right now?</div>' +
-    '<div style="font-size:0.8125rem;color:var(--muted);line-height:1.55;margin-bottom:14px">Tap one and start. No setup needed.</div>' +
+    '<div style="font-size:0.8125rem;color:var(--muted);line-height:1.55;margin-bottom:14px">' + (ST.goalPicked ? 'Your plan is ready, or start with something short.' : 'Tap one and start. No setup needed.') + '</div>' +
+    (ST.goalPicked ? planPickerRow('🎯', 'Start my plan: ' + ST.muscleGroup, 'Built from your goal and level', "haptic(\'light\');switchTab(\'preflight\')") : '') +
     row('room', '🏨', FIRST_FLIGHT_ROOM, 'About 10 minutes, no equipment') +
     row('gym', '🏋️', FIRST_FLIGHT_GYM, 'About 15 minutes, a bench and one dumbbell') +
     row('walk', '🚶', FIRST_FLIGHT_WALK, routeRecorderAvailable() ? 'Any length, with your route on a map' : 'Any length, timed as you go') +
-    '<div class="fb" style="gap:12px;margin-top:4px"><button class="btn-ghost" style="font-size:0.8125rem;padding:10px 0" onclick="haptic(\'light\');openPlanPicker()">Set up my full plan</button>' +
+    '<div class="fb" style="gap:12px;margin-top:4px">' + (ST.goalPicked ? '<span></span>' : '<button class="btn-ghost" style="font-size:0.8125rem;padding:10px 0" onclick="haptic(\'light\');openGuidedSetup()">Set up my full plan</button>') +
     '<button class="btn-ghost" style="font-size:0.8125rem;color:var(--muted);padding:10px 0" onclick="hideFirstFlight()">Look around first</button></div></div>';
 }
 // ── THE NEXT ONE ───────────────────────────────────────────────────────────

@@ -1,5 +1,6 @@
-// First flight (Dec 22 2026): 78 sign-ups, 12 ever trained. A new member must
-// get from sign-in to a running workout in one tap, finish it, and only then
+// First flight (Dec 22 2026): 78 sign-ups, 12 ever trained. A brand new account
+// is walked through setup once, then lands on Today, where a member must get
+// from Today to a running workout in one tap, finish it, and only then
 // be asked about goals. Someone with history, or on a dropped signal, must
 // never see it.
 //   node tests/e2e/first-flight.js
@@ -36,7 +37,7 @@ async function open(browser, fixtures, extra) {
       const { ctx, page, fb } = await open(browser, fresh);
       const first = await page.evaluate(() => ({ tab: ST.tab, card: !!document.getElementById('firstFlightCard'), golds: [...document.querySelectorAll('#mainPage .btn-gold')].filter(b => b.offsetParent).length, top: (document.getElementById('firstFlightCard') || document.body).getBoundingClientRect().bottom, vh: innerHeight }));
       if (where === 'room') {
-        check('a new member lands on Today with the question, not a form', first.tab === 'today' && first.card, first);
+        check('someone who has not trained lands on Today with the question', first.tab === 'today' && first.card, first);
         check('the whole card fits on the first screen', first.top < first.vh - 60, first);
         check('no second Start button competes with it', first.golds === 0, first);
         await page.screenshot({ path: path.join(__dirname, 'first-flight.png') }).catch(() => {});
@@ -82,6 +83,22 @@ async function open(browser, fixtures, extra) {
       }
       await n.ctx.close();
     }
+    // The walkthrough: a new account, once, then Today with their plan on top.
+    const brandNew = JSON.parse(JSON.stringify(fresh)); brandNew.user.created_at = new Date().toISOString();
+    const g = await open(browser, brandNew);
+    const setup = await g.page.evaluate(() => ({ tab: ST.tab, text: document.getElementById('mainPage').innerText }));
+    check('a brand new account is walked through setup first', setup.tab === 'profile' && /Welcome aboard/.test(setup.text) && /Done\. Take me to Today/i.test(setup.text), setup);
+    await g.page.evaluate(() => { ST.level = 'beginner'; selectGoal('muscle'); }); await g.page.waitForTimeout(500); await clear(g.page);
+    await g.page.click('text=/Done\\. Take me to Today/i'); await g.page.waitForTimeout(700); await clear(g.page);
+    const after = await g.page.evaluate(() => { const c = document.getElementById('firstFlightCard'); return { tab: ST.tab, text: c && c.innerText, bottom: c && c.getBoundingClientRect().bottom, vh: innerHeight }; });
+    check('then Today offers the plan they just built, above the short ones', after.tab === 'today' && /Start my plan: Lower Body/.test(after.text || '') && !/Set up my full plan/.test(after.text) && after.bottom < after.vh - 60, after);
+    await g.page.screenshot({ path: path.join(__dirname, 'after-setup.png') }).catch(() => {});
+    await g.page.click('text=Start my plan'); await g.page.waitForTimeout(600);
+    check('and it opens that workout', await g.page.evaluate(() => ST.tab === 'preflight' && ST.muscleGroup === 'Lower Body'));
+    await g.page.reload(); await g.page.waitForFunction(() => { try { return _bootRenderDone && ST.authed; } catch (e) { return false; } }); await g.page.waitForTimeout(400);
+    check('the next launch opens on Today', await g.page.evaluate(() => ST.tab === 'today'));
+    check('walkthrough: no script errors', !g.page.errs.length, g.page.errs);
+    await g.ctx.close();
     const h = await open(browser, fresh);
     await clear(h.page); await h.page.click('text=Look around first'); await h.page.waitForTimeout(400);
     const hid = await h.page.evaluate(() => ({ card: !!document.getElementById('firstFlightCard'), list: /PREFLIGHT CHECKLIST/i.test(document.getElementById('mainPage').innerText) }));

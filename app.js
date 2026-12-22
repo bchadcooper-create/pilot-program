@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.113.5 / 20261222_08
+ * Version/build: fcf-v5.114.0 / 20261222_09
  */
 
-const FCF_VERSION = 'fcf-v5.113.5';
-const FCF_BUILD   = '20261222_08';
+const FCF_VERSION = 'fcf-v5.114.0';
+const FCF_BUILD   = '20261222_09';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -6196,15 +6196,8 @@ async function bootAppInner() {
   setTimeout(planScheduleUploadAlert, 4000);
   setTimeout(todayCrewRequestsBoot, 2500);
 
-  // The redirect happens once, so the app never hijacks a launch twice. The
-  // card itself keeps showing while setup is unfinished, which is what makes
-  // it resumable: see setupSteps().
-  if (setupIncomplete() && !localStorage.getItem(SETUP_REDIRECTED_KEY)) {
-    try { localStorage.setItem(SETUP_REDIRECTED_KEY, '1'); } catch (e) {}
-    ST.tab = 'profile';
-    ST.firstRun = true; // the guided pass: no back link, a Done button at the end
-  }
-
+  // New members used to be sent to the Pilot Profile form here. They now
+  // start on Today, with one question and one tap: see FIRST FLIGHT.
   ST.muscleGroup = getRecommendedNext();
   renderRoot();
   _bootRenderDone = true;
@@ -14981,7 +14974,7 @@ async function renderPreflight(p) {
   parts.push('<button class="btn-ghost" style="font-size:0.75rem;margin-bottom:10px" onclick="switchTab(\'today\')">← Back to Today</button>');
   parts.push('<div class="section-label">PREFLIGHT BRIEFING</div>');
   // (The add-to-home-screen card is pushed at the end of this page now; it sat above Engage.)
-  if (profileIncomplete) {
+  if (profileIncomplete && !isNewUser) {
     parts.push('<div class="card mb12" style="border-color:var(--gold);cursor:pointer" onclick="haptic(\'light\');switchTab(\'profile\')">');
     parts.push('<div class="fb"><div><div style="font-size:0.8125rem;font-weight:600">👤 Complete your profile</div>');
     parts.push('<div style="font-size:0.6875rem;color:var(--muted);margin-top:3px">Add sex and bodyweight for calorie targets and leaderboard scoring.</div></div>');
@@ -16133,6 +16126,7 @@ async function loadSessionCache(isRetry) {
   if (fresh) {
     if (ST.lastSession && !fresh.find(s => s.date === ST.lastSession.date)) fresh.push(ST.lastSession);
     ST.sessionCache = fresh;
+    ST.sessionsKnown = true; // a real answer: an empty list now means "never trained"
     try { localStorage.setItem(SESSION_CACHE_KEY, JSON.stringify({ user: ST.user.id, sessions: fresh })); } catch (e) {}
     return;
   }
@@ -17563,6 +17557,8 @@ function swapExercise(exId, alt) {
 }
 
 // ─── FLIGHT TAB ───────────────────────────────────────────────────────────────
+// Plain words for people new to this.
+const STARTER_PHASE_SUB = { taxi: 'Warm up', takeoff: 'Main moves', enroute: 'A little more', landing: 'Cool down' };
 const PHASES_META = [
   { key:'taxi',    label:'TAXI',     sub:'Pilot Protocol: mobilization and activation', icon:'🚕', cls:'phase-taxi'    },
   { key:'takeoff', label:'TAKEOFF',  sub:'Primary compound: the heavy work',             icon:'🛫', cls:'phase-takeoff' },
@@ -17628,11 +17624,11 @@ function renderFlight(p) {
     if (!exercises || !exercises.length) return;
     parts.push('<div class="phase-header"><div class="phase-badge '+phase.cls+'">'+phase.icon+' '+phase.label+'</div><div>');
     if (phase.key === 'landing') {
-      parts.push('<div class="phase-title" onclick="haptic(\'light\');showCNSInfo()" style="cursor:pointer">'+phase.sub+'</div>');
+      parts.push('<div class="phase-title" onclick="haptic(\'light\');showCNSInfo()" style="cursor:pointer">'+(ST.muscleGroup === 'Starter Strength' ? STARTER_PHASE_SUB.landing : phase.sub)+'</div>');
     } else {
       // A walk or run is the session, not "secondary movements".
       const cardioOnly = phase.key === 'enroute' && exercises.every(e => e.inputType === 'timed_distance');
-      parts.push('<div class="phase-title">'+(cardioOnly ? 'Main work: time and distance' : phase.sub)+'</div>');
+      parts.push('<div class="phase-title">'+(cardioOnly ? 'Main work: time and distance' : ST.muscleGroup === 'Starter Strength' ? STARTER_PHASE_SUB[phase.key] : phase.sub)+'</div>');
     }
     parts.push('</div></div>');
     exercises.forEach(exItem => parts.push(buildExCard(exItem, phase.key)));
@@ -20566,6 +20562,20 @@ function jumpWisdom(i) {
 }
 
 // ─── DEBRIEF SCREEN (post-flight summary) ────────────────────────────────────
+// Distance and pace of a session, from its walk and run entries. Pure apart
+// from the member's units. Pace uses the time of those entries, not the whole
+// session's, so a run inside a longer workout keeps its own pace.
+function debriefDistance(session) {
+  let miles = 0, secs = 0;
+  Object.values((session && session.sets) || {}).forEach(rows => (Array.isArray(rows) ? rows : []).forEach(r => {
+    const m = parseFloat(r && r.miles);
+    if (m > 0) { miles += m; secs += parseFloat(r.seconds) || 0; }
+  }));
+  if (!(miles > 0)) return null;
+  const dist = unitDist() === 'km' ? miles * 1.609344 : miles;
+  const per = secs > 0 ? Math.round(secs / dist) : 0;
+  return { dist: dist.toFixed(2), pace: per ? Math.floor(per / 60) + ':' + String(per % 60).padStart(2, '0') : '' };
+}
 function renderDebrief(p) {
   const d = ST.lastDebrief;
   if (!d) { switchTab('preflight'); return; }
@@ -20580,17 +20590,29 @@ function renderDebrief(p) {
   parts.push('<div style="font-size:0.6875rem;color:var(--muted);margin-top:4px">'+new Date(session.date).toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'})+'</div>');
   parts.push('</div>');
 
+  // Chad, Dec 22 2026: a walk's debrief said 0 reps and 0 lb and left out
+  // what the walk was. A walk or run shows its distance, pace and map.
+  const go = debriefDistance(session);
   parts.push('<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px">');
   parts.push(glowTile('MINUTES', s.durationMinutes||'–', 'gold'));
-  parts.push(glowTile('SETS', s.totalSets, 'blue'));
+  if (go) parts.push(glowTile(unitDist() === 'km' ? 'KM' : 'MILES', go.dist, 'blue'));
+  else parts.push(glowTile('SETS', s.totalSets, 'blue'));
   parts.push(glowTile('CALORIES', s.estCalories, 'teal'));
   parts.push('</div>');
   parts.push('<div style="text-align:center;margin:-4px 0 10px"><button class="btn-ghost" style="font-size:0.75rem;color:var(--gold)" onclick="debriefEditMinutes()">Wrong time? Set how long it took</button></div>');
-  parts.push('<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px">');
-  parts.push(glowTile('REPS', s.totalReps, 'amber'));
-  parts.push(glowTile('VOLUME LB', s.totalVolume.toLocaleString(), 'blue'));
-  parts.push(glowTile('DONE', s.completionPct+'%', s.completionPct>=100?'green':'teal'));
-  parts.push('</div>');
+  // Only numbers this session has: no reps for a walk, no weight for bodyweight.
+  const more = [];
+  if (go && go.pace) more.push(glowTile('PACE /' + unitDist().toUpperCase(), go.pace, 'amber'));
+  if (s.totalReps > 0) more.push(glowTile('REPS', s.totalReps, 'amber'));
+  if (s.totalVolume > 0) more.push(glowTile('VOLUME LB', s.totalVolume.toLocaleString(), 'blue'));
+  more.push(glowTile('DONE', s.completionPct+'%', s.completionPct>=100?'green':'teal'));
+  if (!(go && more.length === 1)) parts.push('<div style="display:grid;grid-template-columns:repeat(' + Math.min(more.length, 3) + ',1fr);gap:8px;margin-bottom:10px">' + more.join('') + '</div>');
+  const route = d.key ? routeStored(d.key) : null;
+  if (route && Array.isArray(route.pts) && route.pts.length >= 2) {
+    parts.push('<div class="section-label">YOUR ROUTE</div>' + routeMapHtml(route.pts, 240) +
+      '<div style="font-size:0.6875rem;color:var(--muted);line-height:1.5;margin-bottom:12px">' + (routeParts(route.pts).gaps.length ? ROUTE_GAP_NOTE + ' ' : '') +
+      (route.share ? 'Shared with your crew.' : 'Private. This map stays on this phone.') + '</div>');
+  }
 
   parts.push('<div class="section-label">DEBRIEF NOTES</div>');
   d.messages.forEach(m => {
@@ -20606,6 +20628,7 @@ function renderDebrief(p) {
   // app not having registered what just happened. Trends is where the
   // session they just logged actually shows up — calendar, strength
   // trends, body weight — which is the natural next stop after finishing.
+  parts.push(firstDebriefHtml());
   parts.push(crewDebriefInviteHtml());
   parts.push(shareButtonHtml(registerShareCard('debrief', shareCardData(session, s, shareRowsFor(session, (s.prHits || []).map(pr => pr.name)))), 'mt16'));
   parts.push('<button class="btn btn-gold mt8" onclick="ST.lastDebrief=null;switchTab(\'trends\')">View in Trends</button>');
@@ -25937,7 +25960,6 @@ const SETUP_DISMISS_KEY = 'fcf_setup_checklist_dismissed';
 // and nothing pointing them back in. Deriving it means setup can be picked up
 // on any launch and on any device, and finishes itself the moment the last
 // piece of data arrives.
-const SETUP_REDIRECTED_KEY = 'fcf_setup_redirected';
 function setupSteps() {
   return [
     { key: 'body',     label: 'Body metrics: sex, height, age, weight', done: !!(ST.sex && ST.lastWeight) },
@@ -25948,13 +25970,102 @@ function setupSteps() {
 function setupRemaining() { return setupSteps().filter(s => !s.done).length; }
 function setupIncomplete() { return setupRemaining() > 0; }
 
+// The guided setup pass: no back link, a Done button at the end.
+function openGuidedSetup() { ST.firstRun = true; switchTab('profile'); }
+
+// ── FIRST FLIGHT ─────────────────────────────────────────────────────────
+// Dec 22 2026, from the numbers: 78 people had signed up and 12 had ever
+// logged a workout. A new member landed on a settings form six screens long,
+// and past it the first thing offered was an eight-exercise gym leg day. The
+// first visit now asks where they are and starts something short they can do
+// there. Everything else waits until they have trained once.
+function firstFlightHiddenKey() { return 'fcf_first_flight_hidden_' + (ST.user ? ST.user.id : ''); }
+function firstFlightVisible() {
+  if (!ST.user || ST.workout || ST.trainingFor || ST.isTrainer) return false;
+  // Only on a real answer from the server: a weak signal must never tell
+  // someone with a year of training that this is their first time.
+  if (!ST.sessionsKnown || (ST.sessionCache || []).length) return false;
+  try { return localStorage.getItem(firstFlightHiddenKey()) !== '1'; } catch (e) { return true; }
+}
+function firstFlightWorkout(where) {
+  const find = (env, mg, name) => ['taxi', 'takeoff', 'enroute', 'landing'].map(ph => (WORKOUTS[env][mg][ph] || []).find(e => e.name === name)).find(Boolean);
+  const as = (e, target, sets, note) => Object.assign({}, e, { target, sets, note });
+  if (where === 'room') return {
+    taxi: [SS_MARCH],
+    takeoff: [
+      as(find('room', 'Lower Body', 'Bodyweight Squat'), '2×10', 2, 'Feet shoulder-width, sit back and down, stand up tall. Easier: sit down onto the bed and stand back up.'),
+      as(find('room', 'Upper Push', 'Push-Up'), '2×8', 2, 'Straight line from head to heels. Easier: hands on the desk or the wall. Harder: feet on the bed.'),
+    ],
+    enroute: [as(SS_GLUTE_BRIDGE, '2×12', 2, SS_GLUTE_BRIDGE.note)],
+    landing: [SS_HAM_STRETCH],
+  };
+  if (where === 'gym') return {
+    taxi: [SS_MARCH],
+    takeoff: [
+      as(SS_SIT_TO_STAND, '2×10', 2, 'Sit on a bench, stand up, sit back down slowly. Hold a dumbbell at your chest to make it harder.'),
+      as(find('hotel', 'Starter Strength', 'Incline Push-Up (Bench)'), '2×8', 2, 'Hands on a sturdy bench, body in a straight line. Lower your chest to the edge and push back up.'),
+    ],
+    enroute: [
+      as(starterFrom('h_ul_to2', '2×10/side', 2, ''), '2×10/side', 2, 'One hand and one knee on a bench, back flat. Pull the dumbbell to your hip and lower it slowly. Start light.'),
+      SS_GLUTE_BRIDGE,
+    ],
+    landing: [SS_HAM_STRETCH],
+  };
+  return null;
+}
+function startFirstFlight(where) {
+  haptic('light');
+  firstFlightNote(where);
+  if (where === 'walk') { startQuickCardio('Walk'); return; }
+  const wk = firstFlightWorkout(where);
+  if (!wk || ST.workout) { engageWorkout(); return; }
+  if (!ST._quickPrevMg) ST._quickPrevMg = ST.muscleGroup;
+  ST.muscleGroup = 'Starter Strength';
+  ST.env = where === 'gym' ? 'hotel' : 'room';
+  engageWorkout(JSON.parse(JSON.stringify(wk)));
+  ST.expanded = ST.expanded || {}; ST.expanded[wk.taxi[0].id] = true;
+  renderPage();
+}
+// Which door people take, so the next change is made from numbers too.
+function firstFlightNote(where) {
+  try { SB.from('app_diag').insert({ user_id: ST.user.id, kind: 'first_flight', data: { where, v: FCF_VERSION } }).then(() => {}, () => {}); } catch (e) { /* never in the way */ }
+}
+function hideFirstFlight() {
+  try { localStorage.setItem(firstFlightHiddenKey(), '1'); } catch (e) {}
+  firstFlightNote('hidden');
+  renderPage();
+}
+function firstFlightHtml() {
+  if (!firstFlightVisible()) return '';
+  const row = (where, icon, title, sub) =>
+    '<button class="btn btn-outline mb8" style="display:flex;align-items:center;gap:14px;text-align:left;text-transform:none;letter-spacing:0;padding:14px 16px;min-height:64px" onclick="startFirstFlight(\'' + where + '\')">' +
+    '<span style="font-size:1.375rem;line-height:1">' + icon + '</span><span style="flex:1;min-width:0"><span style="display:block;font-size:0.9375rem;font-weight:600">' + title + '</span>' +
+    '<span style="display:block;font-size:0.75rem;font-weight:400;color:var(--muted);margin-top:2px;line-height:1.4">' + sub + '</span></span><span style="color:var(--muted)">›</span></button>';
+  return '<div class="card mb12" id="firstFlightCard" style="border-color:var(--gold)">' +
+    '<div style="font-size:1.25rem;font-weight:700;margin-bottom:4px">Where are you right now?</div>' +
+    '<div style="font-size:0.8125rem;color:var(--muted);line-height:1.55;margin-bottom:14px">Tap one and start. No setup needed.</div>' +
+    row('room', '🏨', 'In a hotel room or at home', 'About 10 minutes, no equipment') +
+    row('gym', '🏋️', 'At a gym', 'About 15 minutes, a bench and one dumbbell') +
+    row('walk', '🚶', 'Heading out for a walk', routeRecorderAvailable() ? 'Any length, with your route on a map' : 'Any length, timed as you go') +
+    '<div class="fb" style="gap:12px;margin-top:4px"><button class="btn-ghost" style="font-size:0.8125rem;padding:10px 0" onclick="haptic(\'light\');openGuidedSetup()">Set up my full plan</button>' +
+    '<button class="btn-ghost" style="font-size:0.8125rem;color:var(--muted);padding:10px 0" onclick="hideFirstFlight()">Look around first</button></div></div>';
+}
+// After the first workout, and only then: the one bit of setup that makes
+// the next workout theirs.
+function firstDebriefHtml() {
+  if (ST.trainingFor || ST.goalPicked || (ST.sessionCache || []).length !== 1) return '';
+  return '<div class="card mt16" id="firstDebriefCard" style="border-color:var(--gold)"><div style="font-size:1rem;font-weight:600;margin-bottom:4px">First one in the logbook.</div>' +
+    '<div style="font-size:0.8125rem;color:var(--muted);line-height:1.6;margin-bottom:12px">Pick a goal and your level and the next workout is built for you. It takes about a minute.</div>' +
+    '<button class="btn btn-gold" onclick="haptic(\'light\');ST.lastDebrief=null;openGuidedSetup()">Build my next workout</button></div>';
+}
+
 function getSetupChecklist() {
   const isNative = typeof FCFBridge !== 'undefined' && FCFBridge.isNative;
   const hasSchedule = !!(ST.flightSchedule?.length || ST.calendarEvents?.length);
   const hasWearable = !!(ST.ouraConnected || ST.healthkit?.granted);
   return [
-    { icon: '🎯', label: 'Pick your mission and level', done: !!(ST.goal && ST.level),
-      hint: 'Builds the right program for you', go: "switchTab('profile')" },
+    { icon: '🎯', label: 'Pick your mission and level', done: !!(ST.goalPicked || (ST.sessionCache || []).length > 1),
+      hint: 'Builds the right program for you', go: "openGuidedSetup()" },
     { icon: '⚖️', label: 'Add sex and bodyweight', done: !!(ST.sex && ST.lastWeight),
       hint: 'Powers strength scoring and fuel targets', go: "switchTab('profile')" },
     { icon: '📅', label: isNative ? 'Connect your calendar' : 'Upload your schedule', done: hasSchedule,
@@ -26018,12 +26129,17 @@ function renderToday(p) {
   parts.push(todayCrewRequestsHtml());
   parts.push(todayCrewNewsHtml());
   setTimeout(crewCheckGoalShares, 1500);
-  parts.push('<div id="ouraTopSection">'+buildOuraTopSectionHTML(ctx)+'</div>');
-  parts.push(buildSetupChecklistHTML());
+  const firstFlight = firstFlightHtml();
+  parts.push(firstFlight);
+  // Its own "Start a workout" button would compete with the card above, and
+  // without a ring or Apple Health there is nothing else in it yet.
+  const topIsBare = firstFlight && !ST.ouraConnected && !ST.healthReadiness && !ST.healthkit?.granted;
+  parts.push('<div id="ouraTopSection"' + (topIsBare ? ' style="display:none"' : '') + '>'+buildOuraTopSectionHTML(ctx)+'</div>');
+  if (!firstFlight) parts.push(buildSetupChecklistHTML());
   parts.push(roleCardHtml());
   parts.push(heardCardHtml());
   parts.push(buildBodyClockHTML());
-  parts.push(todayCrewInviteHtml());
+  if (!firstFlight) parts.push(todayCrewInviteHtml());
 
   // AI Preflight Schedule Mapping — Pro only, shown before Fatigue
   // Calibration since a multi-day trip overview is more useful context to
@@ -26048,7 +26164,7 @@ function renderToday(p) {
   const hasAnySchedule = ST.flightSchedule?.length || ST.calendarEvents?.length;
   // While the Preflight Checklist is up it already carries "Upload your
   // schedule"; the same ask a third time pushed food and water off screen.
-  if (!hasAnySchedule && !buildSetupChecklistHTML()) {
+  if (!hasAnySchedule && !firstFlight && !buildSetupChecklistHTML()) {
     const isNative = typeof FCFBridge !== 'undefined' && FCFBridge.isNative;
     if (isNative && !ST.calendarGranted) {
       parts.push('<div class="card mb12"><div style="font-size:1.0625rem;font-weight:600;letter-spacing:-.01em;margin-bottom:7px">📅 Connect your calendar</div><div style="font-size:0.8125rem;color:var(--muted);line-height:1.65;margin-bottom:14px">Grant calendar access and FCF will automatically detect your flights, layovers, and free time. No manual upload needed.</div><button class="btn btn-outline" onclick="if(typeof FCFBridge!==\'undefined\')FCFBridge.requestCalendar(ST.baseTimezone)">Connect Calendar</button></div>');

@@ -33,6 +33,8 @@ jobs:
         run: node tests/e2e/crew-room.js
       - name: Quick walk run (WebKit)
         run: node tests/e2e/quick-walk.js
+      - name: First flight run (WebKit)
+        run: node tests/e2e/first-flight.js
       - name: Live route run (WebKit)
         run: node tests/e2e/live-route.js && node tests/e2e/live-route.js Run
       - name: Keep the screenshot of a failure

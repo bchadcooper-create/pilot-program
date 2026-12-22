@@ -172,6 +172,17 @@ function nativeStub() {
     await page.evaluate(i => document.getElementById('routeLive_' + i).scrollIntoView({ block: 'center' }), id);
     await page.evaluate(() => document.querySelectorAll('#fcf-big-toast,#fcf-big-toast-bg,.toast').forEach(e => e.remove()));
     await page.screenshot({ path: path.join(__dirname, 'live-route-gap.png') }).catch(() => {});
+    // The debrief shows what the walk was: distance, pace and the map.
+    await page.evaluate(i => stopStopwatch(i, null), id); await page.waitForTimeout(500);
+    await page.evaluate(i => { ST.sets[i] = [{ seconds: '1531', miles: '1.25', milesFrom: 'route' }]; return setTheChocks(); }, id);
+    await page.waitForTimeout(2500);
+    await page.evaluate(() => document.querySelectorAll('#fcf-big-toast,#fcf-big-toast-bg,.toast').forEach(e => e.remove()));
+    const deb = await page.evaluate(() => ({ tab: ST.tab, text: document.getElementById('mainPage').innerText, map: !!document.querySelector('#mainPage .route-map') }));
+    check('the debrief shows distance and pace', deb.tab === 'debrief' && /1\.25/.test(deb.text) && /20:25/.test(deb.text), deb);
+    check('and no reps or pounds for a ' + KIND.toLowerCase(), !/REPS|VOLUME LB/.test(deb.text), deb);
+    check('and the route map', deb.map);
+    await page.evaluate(() => { closeModal(); document.getElementById('mainPage').scrollTop = 0; });
+    await page.screenshot({ path: path.join(__dirname, 'walk-debrief.png') }).catch(() => {});
     // A treadmill has time but no route.
     await page.evaluate(() => { discardWorkout(); });
     await page.waitForTimeout(300);

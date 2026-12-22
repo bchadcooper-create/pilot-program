@@ -1,0 +1,76 @@
+// First flight (Dec 22 2026): 78 sign-ups, 12 ever trained. A new member must
+// get from sign-in to a running workout in one tap, finish it, and only then
+// be asked about goals. Someone with history, or on a dropped signal, must
+// never see it.
+//   node tests/e2e/first-flight.js
+const { webkit, devices } = require('playwright');
+const { spawn } = require('child_process');
+const path = require('path');
+const { fakeBackend } = require('./fake-backend');
+const base = require('./fixtures/weak-signal');
+const ROOT = path.resolve(__dirname, '..', '..'), PORT = 4336, url = 'http://127.0.0.1:' + PORT;
+let pass = 0, fail = 0;
+const check = (n, c, got) => { if (c) { pass++; console.log('PASS ' + n); } else { fail++; console.log('FAIL ' + n + (got !== undefined ? '  got ' + JSON.stringify(got).slice(0, 300) : '')); } };
+const clear = p => p.evaluate(() => document.querySelectorAll('#fcf-big-toast,#fcf-big-toast-bg,.toast').forEach(e => e.remove()));
+async function open(browser, fixtures, extra) {
+  const fb = fakeBackend(fixtures);
+  const ctx = await browser.newContext({ ...devices['iPhone 14'], timezoneId: 'America/Phoenix', serviceWorkers: 'block' });
+  await fb.install(ctx, url);
+  const page = await ctx.newPage(); page.errs = []; page.on('pageerror', e => page.errs.push(e.message));
+  await page.goto(url + '/robots.txt');
+  const s = fb.storedSession(3600);
+  await page.evaluate(([k, v]) => { localStorage.setItem(k, v); localStorage.setItem('fcf_disclaimer_accepted', '1'); }, [s.key, s.value]);
+  if (extra) await extra(fb, page);
+  await page.goto(url + '/?e2e=' + Date.now());
+  await page.waitForFunction(() => { try { return _bootRenderDone && ST.authed; } catch (e) { return false; } }, null, { timeout: 40000 });
+  await page.waitForTimeout(500);
+  return { ctx, page, fb };
+}
+(async () => {
+  const server = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1'], { cwd: ROOT, stdio: 'ignore' });
+  for (let i = 0; i < 50; i++) { try { if ((await fetch(url + '/index.html')).ok) break; } catch (e) {} await new Promise(r => setTimeout(r, 100)); }
+  const browser = await webkit.launch();
+  const fresh = JSON.parse(JSON.stringify(base)); Object.keys(fresh.tables).forEach(k => { fresh.tables[k] = []; });
+  try {
+    for (const [where, label, n] of [['room', 'In a hotel room or at home', 5], ['gym', 'At a gym', 6], ['walk', 'Heading out for a walk', 1]]) {
+      const { ctx, page } = await open(browser, fresh);
+      const first = await page.evaluate(() => ({ tab: ST.tab, card: !!document.getElementById('firstFlightCard'), golds: [...document.querySelectorAll('#mainPage .btn-gold')].filter(b => b.offsetParent).length, top: (document.getElementById('firstFlightCard') || document.body).getBoundingClientRect().bottom, vh: innerHeight }));
+      if (where === 'room') {
+        check('a new member lands on Today with the question, not a form', first.tab === 'today' && first.card, first);
+        check('the whole card fits on the first screen', first.top < first.vh - 60, first);
+        check('no second Start button competes with it', first.golds === 0, first);
+        await page.screenshot({ path: path.join(__dirname, 'first-flight.png') }).catch(() => {});
+      }
+      await clear(page); await page.click('text=' + label); await page.waitForTimeout(700);
+      const w = await page.evaluate(() => ({ tab: ST.tab, n: ['taxi', 'takeoff', 'enroute', 'landing'].reduce((a, k) => a + ST.workout[k].length, 0), ids: ['taxi', 'takeoff', 'enroute', 'landing'].flatMap(k => ST.workout[k].map(e => e.id)), mg: ST.muscleGroup }));
+      check(where + ': one tap opens a running workout of ' + n, w.tab === 'flight' && w.n === n && new Set(w.ids).size === n, w);
+      if (where === 'room') {
+        await page.screenshot({ path: path.join(__dirname, 'first-flight-room.png') }).catch(() => {});
+        await page.evaluate(() => { ['taxi', 'takeoff', 'enroute', 'landing'].forEach(k => ST.workout[k].forEach(e => { ST.sets[e.id] = ST.sets[e.id].map(s => { const o = {}; Object.keys(s).forEach(f => { o[f] = '10'; }); return o; }); })); return setTheChocks(); });
+        await page.waitForTimeout(2500); await clear(page);
+        const d = await page.evaluate(() => ({ tab: ST.tab, card: !!document.getElementById('firstDebriefCard'), n: (ST.sessionCache || []).length, mg: ST.lastDebrief && ST.lastDebrief.session.muscle_group }));
+        check('finishing it lands on the debrief with one next step', d.tab === 'debrief' && d.card && d.n === 1 && d.mg === 'Starter Strength', d);
+        await page.screenshot({ path: path.join(__dirname, 'first-flight-debrief.png') }).catch(() => {});
+        await page.click('text=Build my next workout'); await page.waitForTimeout(500);
+        check('which opens the guided setup', await page.evaluate(() => ST.tab === 'profile' && ST.firstRun === true));
+        await page.evaluate(() => { ST.firstRun = false; switchTab('today'); }); await page.waitForTimeout(500);
+        check('and the question is gone for good', !(await page.evaluate(() => !!document.getElementById('firstFlightCard'))));
+      }
+      check(where + ': no script errors', page.errs.length === 0, page.errs);
+      await ctx.close();
+    }
+    const h = await open(browser, fresh);
+    await clear(h.page); await h.page.click('text=Look around first'); await h.page.waitForTimeout(400);
+    const hid = await h.page.evaluate(() => ({ card: !!document.getElementById('firstFlightCard'), list: /PREFLIGHT CHECKLIST/i.test(document.getElementById('mainPage').innerText) }));
+    check('Look around first puts the normal Today back', !hid.card && hid.list, hid);
+    await h.ctx.close();
+    const old = await open(browser, base);
+    check('a member with history never sees it', !(await old.page.evaluate(() => !!document.getElementById('firstFlightCard'))));
+    await old.ctx.close();
+    const lost = await open(browser, base, async fb => { fb.mode.down = true; });
+    check('nor does anyone whose history could not be read', !(await lost.page.evaluate(() => !!document.getElementById('firstFlightCard'))));
+    await lost.ctx.close();
+  } catch (e) { fail++; console.log('FAIL run crashed: ' + e.message); }
+  await browser.close(); server.kill();
+  console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
+})();

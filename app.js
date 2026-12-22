@@ -25429,6 +25429,10 @@ function getTodayContext() {
   // Schedule Source preference — meaning this banner ignored the toggle
   // entirely while every other schedule-dependent display respected it.
   const sched = scheduleContextForToday(getActiveSchedule().events, now);
+  // Where they are between legs. A schedule with only flights on it has no
+  // layover event to read, so this uses the same reasoning Preflight does.
+  sched.hereAirport = sched.layoverAirport || (inferCurrentLayover(getActiveSchedule().events) || {}).airport || null;
+  if (sched.hereAirport && sched.hereAirport === String(ST.homeBase || '').trim().toUpperCase()) sched.hereAirport = null; // home
   const meals = ST.todaysMeals || [];
   const consumed = sumMealNutrients(meals.flatMap(m => m.meal_data?.items || []));
   const g = ST.nutritionGoals && ST.nutritionGoals.mode !== 'none' ? ST.nutritionGoals : null;
@@ -25789,8 +25793,17 @@ function buildTodayBriefing(ctx) {
   //   - how heavy the day was (legs flown) and last night's sleep:
   //     either one turns a full session into a moderate one, both together
   //     into a wind-down evening.
-  if (sched.legsCompleted > 0 && sched.legsRemaining === 0) {
-    const endStr = sched.dutyEndsAt ? new Date(sched.dutyEndsAt).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}) : null;
+  // BUG FIX (Dec 22 2026): this asked whether the whole TRIP was over, so on
+  // every layover evening before the last day, in the hotel with the night
+  // free, it was skipped and a card with nothing to say was shown instead.
+  const flownToday = sched.legsTodayCompleted > 0 && sched.legsTodayRemaining === 0;
+  // A trip that ended just before midnight still counts for a few hours; the
+  // next morning is a new day, not "done flying, then dinner".
+  const justOver = sched.legsCompleted > 0 && sched.legsRemaining === 0 && (ctx.now || new Date()).getTime() - sched.dutyEndsAt < 6 * 3600000;
+  if (flownToday || justOver) {
+    const endMs = flownToday && sched.lastDutyEndedAt ? sched.lastDutyEndedAt : sched.dutyEndsAt;
+    const doneHead = sched.hereAirport ? 'Layover in ' + sched.hereAirport : 'Done flying for the day';
+    const endStr = endMs ? new Date(endMs).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}) : null;
     const legs = sched.legsTodayCompleted || 0;
     const sleep = oura.sleep;
     const heavyDay = legs >= DONE_FLYING_HEAVY_LEGS;
@@ -25804,21 +25817,21 @@ function buildTodayBriefing(ctx) {
     const landed = (endStr ? 'Last leg landed at ' + endStr + (why ? ' after ' + why : '') + '. ' : (why ? 'After ' + why + '. ' : ''));
     if (earlyReport) {
       const rt = new Date(reportMs).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
-      return { tone:'rest', headline:'Done flying for the day',
+      return { tone:'rest', headline: doneHead,
         body: landed + 'First leg tomorrow at ' + rt + ', so tonight is about sleep: eat, wind down, and get to bed. Train on a later day.',
         action:null };
     }
     if (late || (heavyDay && poorSleep)) {
-      return { tone:'rest', headline:'Done flying for the day',
+      return { tone:'rest', headline: doneHead,
         body: landed + 'Make tonight a wind-down, not a training session: eat, stretch if you like, and protect your sleep.',
         action:{ label:'Start a light session', fn:"switchTab('preflight')" } };
     }
     if (heavyDay || poorSleep) {
-      return { tone:'ease', headline:'Done flying for the day',
+      return { tone:'ease', headline: doneHead,
         body: landed + 'Keep it moderate tonight: mobility or an easy session, not a hard one.',
         action:{ label:'Start a session', fn:"switchTab('preflight')" } };
     }
-    return { tone:'go', headline:'Done flying for the day',
+    return { tone:'go', headline: doneHead,
       body:(endStr ? 'Last leg landed at '+endStr+'. ' : '')+'This is your window: a full session now, then dinner, and you\'re still in good shape for tomorrow.',
       action:{ label:'Start a workout', fn:"switchTab('preflight')" } };
   }
@@ -25867,6 +25880,11 @@ function buildTodayBriefing(ctx) {
   // Checks flightsToday specifically, not todayEvents.length — a
   // duty-free block IS a today-event, so counting raw events never
   // recognized a genuinely open day.
+  // A day between two legs away from home is a hotel day, not a day off.
+  if (sched.hasSchedule && sched.flightsToday === 0 && sched.hereAirport) {
+    return { tone:'go', headline:'Layover in ' + sched.hereAirport, body:'No flying today. The hotel gym or your room is enough: pick one on the next screen.',
+      action:{ label:'Start a workout', fn:"switchTab('preflight')" } };
+  }
   if (sched.hasSchedule && sched.flightsToday === 0) {
     return { tone:'go', headline:'No duty today',
       body:'Nothing on the schedule. Best chance this week for a full session with real equipment.',

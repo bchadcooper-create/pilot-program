@@ -45,6 +45,7 @@ add_action( 'init', 'dfw_core_register_lead_type' );
 require_once __DIR__ . '/includes/agreements.php';
 require_once __DIR__ . '/includes/speed.php';
 require_once __DIR__ . '/includes/content.php';
+require_once __DIR__ . '/includes/analytics.php';
 require_once __DIR__ . '/includes/tally.php';
 
 /* =========================================================

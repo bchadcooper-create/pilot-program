@@ -838,7 +838,13 @@ function hydroPct()     { return Math.min(ST.waterIn / Math.max(hydroTarget(), 0
 function hydroPacedTarget(now)  { return hydroTarget() * dayElapsedPct(now || new Date()); }
 function hydroPacedDeficit(now) { return Math.max(hydroPacedTarget(now) - ST.waterIn, 0); }
 
+// Water tracking is on for everyone from the start, and 11 of 78 members had
+// ever logged a drink. The rest saw a red DEFICIT every day about a number
+// they never gave. Until a first drink is logged the app does not know, and
+// says that instead. Only on a real answer from the server (see below).
+function waterUnknown() { return !!(ST.neverLogged && ST.neverLogged.water) && !(ST.waterIn > 0); }
 function hydroStatus(now) {
+  if (waterUnknown()) return { label:'NOT LOGGED', color:'var(--muted)', icon:'', cls:'' };
   const paced = hydroPacedTarget(now);
   // Genuinely too early in the day to judge fairly — the first ~15% of
   // the paced window (about the first 90 minutes after 6am) always reads
@@ -849,6 +855,12 @@ function hydroStatus(now) {
   if (p >= 1)   return { label:'NOMINAL', color:'var(--green)', icon:'✅', cls:'status-ok' };
   if (p >= 0.6) return { label:'CAUTION', color:'var(--amber)', icon:'⚠️', cls:'status-warn' };
   return              { label:'DEFICIT',  color:'var(--red)',   icon:'🚨', cls:'status-no' };
+}
+function hydroAdviceHtml() {
+  if (waterUnknown()) return '<div class="alert alert-info mt8"><div class="alert-icon">💧</div><div>Log a drink and this shows whether you are on pace for the day.</div></div>';
+  const adv = hydroAdvice();
+  return adv ? '<div class="alert alert-warn mt8"><div class="alert-icon">💧</div><div>'+adv+'</div></div>'
+    : '<div class="alert alert-ok mt8"><div class="alert-icon">✅</div><div>Hydration nominal. Cleared for workout operations.</div></div>';
 }
 function hydroAdvice(now) {
   const paced = hydroPacedTarget(now);
@@ -934,7 +946,6 @@ function saveDailyInputsToDBDebounced() {
 function updateHydrationUI() {
   const hs = hydroStatus();
   const pct = hydroPct();
-  const adv = hydroAdvice();
 
   const noFlyBox = document.getElementById('noFlyBox');
   if (noFlyBox) noFlyBox.innerHTML = (ST.flightHrsTouched && ST.flightHrs === 0)
@@ -954,9 +965,7 @@ function updateHydrationUI() {
   if (pctEl) pctEl.textContent = Math.round(pct*100)+'% of target';
 
   const adviceBox = document.getElementById('hydroAdviceBox');
-  if (adviceBox) adviceBox.innerHTML = adv
-    ? '<div class="alert alert-warn mt8"><div class="alert-icon">💧</div><div>'+adv+'</div></div>'
-    : '<div class="alert alert-ok mt8"><div class="alert-icon">✅</div><div>Hydration nominal. Cleared for workout operations.</div></div>';
+  if (adviceBox) adviceBox.innerHTML = hydroAdviceHtml();
 
   persistWorkoutState();
   persistDailyInputs();
@@ -2234,6 +2243,11 @@ function lastMajorSessions(limit) {
 function getRecommendedNext() {
   if (ST.goal === 'walking') return walkingFirstNext();
   if (ST.goal === 'runner') return runnerNext().group;
+  // Nobody has told us a goal or level, and nothing harder has been logged:
+  // stay with the short beginner session. The default plan used to answer a
+  // first 10 minutes in a hotel room with an eight-exercise "Intermediate"
+  // leg day in a commercial gym.
+  if (!ST.goalPicked && !lastMajorSessions(200).some(x => x.muscle_group !== 'Starter Strength')) return 'Starter Strength';
   const order = (GOALS[ST.goal] || GOALS.longevity).order;
   const majors = order.filter(g => !NON_ROTATING_GROUPS.has(g));
   if (!majors.length) return order[0];
@@ -2833,10 +2847,8 @@ async function dbGetRecentSessions(days) {
     if (error) throw error;
     return sessionsFromRows(data);
   } catch(e) {
-    const keys = Object.keys(localStorage).filter(k => k.startsWith('fcf_session_'));
-    const sessions = keys.map(k => { try { return JSON.parse(localStorage.getItem(k)); } catch(e){ return null; } }).filter(Boolean);
     const sinceTs = Date.now() - days*24*60*60*1000;
-    return sessions.filter(s => new Date(s.date).getTime() >= sinceTs).sort((a,b) => new Date(a.date)-new Date(b.date));
+    return withPendingSessions(sessionCacheOnDevice()).filter(s => new Date(s.date).getTime() >= sinceTs);
   }
 }
 
@@ -2853,22 +2865,13 @@ async function dbGetLastSession() {
     ST.prevSession = data?.[1]?.session_data || null;
     return data?.[0]?.session_data || null;
   } catch(e) {
-    const keys = Object.keys(localStorage).filter(k => k.startsWith('fcf_session_'));
-    if (!keys.length) return null;
-    keys.sort();
-    // BUG FIX (independent code review finding, verified real): these two
-    // parses had no guard at all, unlike the identical pattern in
-    // dbGetRecentSessions right above, which already wraps each parse
-    // individually and treats a bad entry as a cache miss. Worse than a
-    // normal missing guard: this is INSIDE the fallback for when the real
-    // DB call already failed, so an uncaught parse error here would throw
-    // at exactly the moment — a DB failure during boot — when this
-    // fallback most needs to actually work instead of taking the whole
-    // boot down with it.
-    try { ST.prevSession = keys.length > 1 ? JSON.parse(localStorage.getItem(keys[keys.length-2])) : null; }
-    catch(e2) { console.warn('Parsing cached previous session failed:', e2); ST.prevSession = null; }
-    try { return JSON.parse(localStorage.getItem(keys[keys.length-1])); }
-    catch(e2) { console.warn('Parsing cached last session failed:', e2); return null; }
+    // BUG FIX (Dec 22 2026): this picked the last 'fcf_session_...' key by
+    // name, and 'fcf_session_cache_v1' sorts after every saved workout. So
+    // offline the "last session" was the whole cache object, with no date,
+    // and it was then counted as a workout of its own.
+    const list = withPendingSessions(sessionCacheOnDevice());
+    ST.prevSession = list[list.length - 2] || null;
+    return list[list.length - 1] || null;
   }
 }
 
@@ -2953,6 +2956,7 @@ function cancelAllNativeNotifications() {
 }
 
 async function doSignOut() {
+  try { nextReminderClear(); } catch (e) { /* the next line cancels it on the phone anyway */ }
   cancelAllNativeNotifications();
   try { await SB.auth.signOut(); } catch(e) {/* best-effort remote signout — local state is cleared unconditionally below regardless */}
   ST.user = null;
@@ -5703,7 +5707,10 @@ function applyProfileToState(profile) {
   // never saved or hydrated, so step 2 of the setup card un-ticked itself on
   // every reload. goal and level both have defaults, so nothing else can tell
   // a deliberate pick from one nobody has touched.
-  if (profile.goalPicked)                   ST.goalPicked = true;
+  // Dec 22 2026: most members picked a goal or level before that flag existed
+  // and were still told "Pick your mission and level". A saved value other
+  // than the default can only have come from a choice.
+  if (profile.goalPicked || (profile.goal && profile.goal !== 'longevity') || (profile.level && profile.level !== 'intermediate')) ST.goalPicked = true;
   if (profile.sex)                          ST.sex = profile.sex;
   // BUG FIX (reported: weight/height "not remembering" — confirmed real,
   // but not the field the report assumed. weight_lbs/height_in are dead
@@ -5886,7 +5893,13 @@ function applyScheduleEnvironmentSuggestion() {
   ST.scheduleEnvNote = null;
   if (localStorage.getItem(ENV_PIN_KEY) === new Date().toDateString()) return;
   const events = getActiveSchedule().events;
-  if (!events || !events.length) return;
+  if (!events || !events.length) {
+    // No schedule to go by: the place they trained last beats a guess. It was
+    // always "Commercial Gym", even for someone who only trains in their room.
+    const last = lastMajorSessions(1)[0];
+    if (!ST.workout && last && WORKOUTS[last.env]) { ST.env = last.env; ST.scheduleEnvNote = 'Set to where you trained last time.'; }
+    return;
+  }
   const layover = inferCurrentLayover(events);
   if (layover) {
     if (ST.env !== 'hotel' && ST.env !== 'room') ST.env = 'hotel';
@@ -6266,6 +6279,7 @@ async function bootAppInner() {
   scheduleEntitlementRefresh();
   syncPendingBioEntries().catch(e => console.warn('syncPendingBioEntries failed at boot:', e));
   syncPendingMeals().catch(e => console.warn('syncPendingMeals failed at boot:', e));
+  syncPendingSessions();
   // BUG FIX (regression from a prior edit pass — this whole block was
   // silently deleted, not intentionally removed): returning from Stripe
   // Checkout. The webhook may land a moment after the redirect, so this
@@ -6416,8 +6430,7 @@ function aiCoachTeaser(title, colorKey, blurb) {
       '<span style="font-size:0.75rem">✦</span>' +
       '<span style="font-family:var(--mono);font-size:0.625rem;letter-spacing:.1em;color:' + accent + '">' + title + '</span>' +
     '</div>' +
-    '<div style="font-size:0.8438rem;color:var(--text);line-height:1.6;position:relative;z-index:1;' +
-      'filter:blur(3.5px);user-select:none;pointer-events:none">' + blurb + '</div>' +
+    '<div style="font-size:0.8438rem;color:var(--text);line-height:1.6;position:relative;z-index:1">' + blurb + '</div>' +
     '<div style="position:relative;z-index:1;margin-top:12px;display:flex;justify-content:center">' +
       '<button class="btn btn-gold" style="width:auto;padding:8px 18px;font-size:0.6875rem" onclick="showPaywall(\'coach\')">🔒 UNLOCK WITH PRO</button>' +
     '</div>' +
@@ -7070,6 +7083,25 @@ async function setTrackingPref(key, on) {
 // skip logging for exactly that stretch without having disengaged from
 // the feature at all; a trailing 7-day window is much more forgiving of
 // that and a better signal of genuine disuse.
+// Has this member ever logged a meal, or a drink? "Gone quiet" and "behind
+// pace" only make sense for someone who has. Kept on the phone once true. A
+// failed read leaves it unknown, and the app behaves as it always has.
+async function loadNeverLogged() {
+  const uid = ST.user.id, out = {};
+  const ask = async (kind, on, query) => {
+    if (!on || devCacheGet('ever_' + kind)) return;
+    try {
+      const { data, error } = await netQuery(query(), 4000);
+      if (error) throw error;
+      if (data && data.length) devCacheSet('ever_' + kind, 1); else out[kind] = true;
+    } catch (e) { /* unknown */ }
+  };
+  await Promise.all([
+    ask('food', ST.trackNutrition, () => SB.from('meal_logs').select('id').eq('user_id', uid).limit(1)),
+    ask('water', ST.trackHydration, () => SB.from('daily_inputs').select('date').eq('user_id', uid).gt('water_in', 0).limit(1)),
+  ]);
+  if (ST.user && ST.user.id === uid) ST.neverLogged = out;
+}
 async function computeTrackingNudges() {
   if (!ST.user) return;
   const now = Date.now();
@@ -7083,6 +7115,7 @@ async function computeTrackingNudges() {
   // Tracking button. There is no quiet week to judge until the account has
   // existed for one.
   const joinedMs = ST.user.created_at ? new Date(ST.user.created_at).getTime() : 0;
+  await loadNeverLogged();
   if (joinedMs && (now - joinedMs) < suppressMs) return;
 
   // BUG FIX (reported Nov 30 2026): turning food tracking back on was
@@ -7098,7 +7131,7 @@ async function computeTrackingNudges() {
   // Nutrition
   try {
     if (ST.trackNutrition) {
-      if (!dismissedRecently(ST.nutritionNudgeDismissedAt) && onForAWeek(ST.nutritionTrackingEnabledAt)) {
+      if (!(ST.neverLogged && ST.neverLogged.food) && !dismissedRecently(ST.nutritionNudgeDismissedAt) && onForAWeek(ST.nutritionTrackingEnabledAt)) {
         // Bug-class sweep (Dec 12 2026): a failed read was taken as "nothing there". A failed read
         // counted as a week of no meals and suggested turning tracking off.
         const { data, error } = await SB.from('meal_logs').select('logged_at')
@@ -7117,7 +7150,7 @@ async function computeTrackingNudges() {
   // Hydration — same logic, keyed off daily_inputs.water_in instead of meal_logs.
   try {
     if (ST.trackHydration) {
-      if (!dismissedRecently(ST.hydrationNudgeDismissedAt) && onForAWeek(ST.hydrationTrackingEnabledAt)) {
+      if (!(ST.neverLogged && ST.neverLogged.water) && !dismissedRecently(ST.hydrationNudgeDismissedAt) && onForAWeek(ST.hydrationTrackingEnabledAt)) {
         const { data, error } = await SB.from('daily_inputs').select('date, water_in')
           .eq('user_id', ST.user.id).gte('date', sevenDaysAgo.slice(0, 10)).gt('water_in', 0);
         if (error) throw error;   // same as meals above
@@ -8942,10 +8975,11 @@ async function refreshOnReconnect() {
   checkDB();
   syncPendingBioEntries().catch(e => console.warn('syncPendingBioEntries failed:', e));
   syncPendingMeals().catch(e => console.warn('syncPendingMeals failed:', e));
+  syncPendingSessions();
   if (ST.ouraConnected && ST.ouraAccessToken) syncOuraData().catch(() => {});
   renderPage();
 }
-window.addEventListener('online', () => { ST.authOffline = false; refreshOnReconnect(); });
+window.addEventListener('online', () => { ST.authOffline = false; refreshOnReconnect(); syncPendingSessions(); });
 window.addEventListener('offline', () => { _wasEverOffline = true; setDbStatus('local'); });
 
 // Resync all active timers the instant the app returns to the foreground.
@@ -8955,6 +8989,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
   const calCached = ST.calendarSessions['range_'+CALENDAR_DAYS];
   if ((calCached?.offline || ST.profileFromCache) && navigator.onLine !== false) refreshOnReconnect();
+  syncPendingSessions(); // hotel wifi often comes back without an "online" event
   if (ST.restTimer.active) tickRestTimer(ST.restTimer.exId);
   if (ST.stopwatch.active) tickStopwatch(ST.stopwatch.exId, ST.stopwatch.side||null);
   if (ST.nsdrTimer.active) tickNSDR(ST.nsdrTimer.exId);
@@ -9024,7 +9059,7 @@ async function triggerInstall() {
 function renderInstallPrompt() {
   if (!ST.showInstallPrompt) return '';
   const parts = ['<div class="card mb12" style="border-color:var(--gold)">'];
-  parts.push('<div class="fb" style="align-items:flex-start;margin-bottom:8px"><div style="font-size:0.8125rem;font-weight:700">📲 Get the full-screen app experience</div><div class="btn-ghost" style="font-size:1rem;padding:0 4px" onclick="dismissInstallPrompt()">✕</div></div>');
+  parts.push('<div class="fb" style="align-items:flex-start;margin-bottom:8px"><div style="font-size:0.8125rem;font-weight:700">📲 Get the full-screen app experience</div><button class="btn-ghost" aria-label="Dismiss" style="font-size:1rem;padding:0 4px" onclick="dismissInstallPrompt()">✕</button></div>');
   if (deferredInstallPrompt) {
     parts.push('<div style="font-size:0.75rem;color:var(--muted);margin-bottom:10px;line-height:1.5">Install Flight Crew Fitness on your home screen: opens instantly, no browser bar, works offline.</div>');
     parts.push('<button class="btn btn-outline" onclick="triggerInstall()">Install App</button>');
@@ -12202,9 +12237,12 @@ async function scheduleNotifications(justTrainedNow) {
     .map(s => new Date(s.date).getTime())
     .filter(ms => !isNaN(ms))
     .reduce((max, ms) => Math.max(max, ms), 0);
-  // No history at all (brand new account) still gets a nudge — anchored
-  // to right now rather than left unscheduled indefinitely.
-  const workoutReminderBase = lastWorkoutMs || Date.now();
+  // Dec 22 2026: the iPhone's fixed wording is "You haven't trained in 3
+  // days", which went to people who have never trained, and three days after a
+  // reminder a member had picked for the third day. No history: a nudge in
+  // words that are true (firstNudge). A picked reminder goes first.
+  firstNudge(!lastWorkoutMs && ST.sessionsKnown);
+  const workoutReminderBase = Math.max(lastWorkoutMs, nextReminderAt());
   const workoutReminderDate = new Date(workoutReminderBase + 3 * 86400000).toISOString();
 
   // NEW FEATURE (was advertised in the Pro upgrade comparison table as
@@ -12249,8 +12287,8 @@ async function scheduleNotifications(justTrainedNow) {
 
   const prefs = {
     action:            'schedule',
-    workoutReminder:   true,                           // free — always on
-    workoutReminderDate,
+    workoutReminder:   !!workoutReminderBase,          // free, for anyone who has trained
+    workoutReminderDate: workoutReminderBase ? workoutReminderDate : null,
     waterReminder:     !!(ST.trackHydration),          // free if hydration on
     preflightCheck:    upcomingFlights.length > 0,     // free if flights detected
     upcomingFlights,
@@ -13115,13 +13153,14 @@ async function loadCalendarRange() {
     // waiting on a promise that may never settle.
     const { data, error } = await netQuery(query, 6000);
     if (error) throw error;
-    const sessions = (data||[]).map(r => r.session_data ? {...r.session_data, _key: r.session_key} : null).filter(Boolean);
+    let sessions = (data||[]).map(r => r.session_data ? {...r.session_data, _key: r.session_key} : null).filter(Boolean);
     // An empty window while the phone's history has sessions in it is a read
     // that went out without the sign-in (Dec 12 2026), not an empty month.
     if (!sessions.length && sessionCacheOnDevice().some(x => { const t = new Date(x.date).getTime(); return t >= windowStart.getTime() && t <= today.getTime(); })) throw new Error('empty answer while the phone holds sessions');
     // Mirror the fetched window locally so a future cold offline launch can
     // still show real training history — same pattern as the profile cache.
     try { localStorage.setItem(CALENDAR_CACHE_KEY, JSON.stringify({ savedAt: Date.now(), sessions })); } catch(e2) {}
+    sessions = withPendingSessions(sessions, windowStart.getTime());
     ST.calendarSessions[cacheKey] = { sessions, windowStart, windowEnd: today };
     return ST.calendarSessions[cacheKey];
   } catch(e) {
@@ -13143,10 +13182,10 @@ function calendarFromDevice() {
     // sessions saved locally while offline, deduped (mirror copy wins).
     let mirrored = [];
     try { mirrored = (JSON.parse(localStorage.getItem(CALENDAR_CACHE_KEY)||'null')?.sessions) || []; } catch(e2) {}
-    const keys = Object.keys(localStorage).filter(k => k.startsWith('fcf_session_'));
-    const locals = keys.map(k => { try { return JSON.parse(localStorage.getItem(k)); } catch(e2){ return null; } }).filter(Boolean);
-    const seen = new Set(mirrored.map(s => s.date));
-    const all = [...mirrored, ...locals.filter(s => !seen.has(s.date))];
+    // The full history on the phone too: the mirror only exists once Trends has
+    // been opened with signal, and without it every day looked untrained.
+    const have = new Set(mirrored.map(s => s.date));
+    const all = withPendingSessions(mirrored.concat(sessionCacheOnDevice().filter(s => !have.has(s.date))));
     const sessions = all.filter(s => {
       const t = new Date(s.date).getTime();
       return t >= windowStart.getTime() && t <= today.getTime();
@@ -14566,6 +14605,10 @@ async function debriefSaveMinutes() {
   d.summary.durationMinutes = n;
   closeModal(); renderPage();
   if (!ST.user || !d.key) return;
+  if (isPendingSession(d.key)) { // not on the server yet: change the copy that will be sent
+    savePendingSession(d.session, d.key);
+    ST.calendarSessions = {}; showToast('Time saved: ' + n + ' min.'); syncPendingSessions(); return;
+  }
   try {
     const { error } = await SB.from('workout_sessions').update({ session_data: d.session }).eq('session_key', d.key).eq('user_id', ST.user.id);
     if (error) throw error;
@@ -14606,16 +14649,28 @@ async function saveEditedSession() {
     s.userEdited = true;
   }
 
+  let waiting = false;
   try {
     if (ed.isNew) {
-      const { error } = await SB.from('workout_sessions').insert([{
-        user_id: ST.user?.id || null,
-        session_key: String(Date.now()),
-        session_data: s,
-        workout_key: s.muscle_group,
-        started_at: s.date,
-      }]);
-      if (error) throw error;
+      const newKey = String(Date.now());
+      try {
+        const { error } = await netQuery(SB.from('workout_sessions').insert([{
+          user_id: ST.user?.id || null,
+          session_key: newKey,
+          session_data: s,
+          workout_key: s.muscle_group,
+          started_at: s.date,
+        }]), 12000);
+        if (error) throw error;
+      } catch (e) {
+        // No connection: kept on the phone and sent later, like a finished workout.
+        if (!mealNetFailure(e) || !savePendingSession(s, newKey)) throw e;
+        waiting = true;
+      }
+    } else if (isPendingSession(ed.key)) {
+      if (!savePendingSession(s, ed.key)) throw new Error('this phone is out of storage');
+      waiting = true;
+      syncPendingSessions();
     } else {
       let q = SB.from('workout_sessions').update({ session_data: s, workout_key: s.muscle_group }).eq('session_key', ed.key);
       if (ST.user) q = q.eq('user_id', ST.user.id);
@@ -14627,7 +14682,7 @@ async function saveEditedSession() {
     await withDialogSpinner('Saving workout…', () => loadSessionCache());
     closeModal();
     renderPage();
-    showToast(ed.isNew ? '✅ Workout added.' : '✅ Workout updated.');
+    showToast((ed.isNew ? '✅ Workout added.' : '✅ Workout updated.') + (waiting ? ' It syncs when you are back online.' : ''));
   } catch(e) {
     showToast('Save failed: '+e.message);
   }
@@ -14648,6 +14703,17 @@ function confirmDeleteSession(key) {
 }
 async function deleteSessionConfirmed(key) {
   try {
+    if (isPendingSession(key)) {
+      // Never reached the server, so removing the phone's copy is the delete.
+      // The server is asked too in case the first try landed without an answer.
+      dropPendingSession(key);
+      if (ST.user) netQuery(SB.from('workout_sessions').delete().eq('session_key', key).eq('user_id', ST.user.id), 10000).catch(() => {});
+      ST.calendarSessions = {};
+      ST.sessionCache = (ST.sessionCache || []).filter(x => x._key !== key);
+      if (ST.lastSession && ST.lastSession._key === key) ST.lastSession = ST.sessionCache[ST.sessionCache.length - 1] || null;
+      closeModal(); renderPage(); showToast('Session deleted.');
+      return;
+    }
     let q = SB.from('workout_sessions').delete().eq('session_key', key);
     if (ST.user) q = q.eq('user_id', ST.user.id);
     const { error } = await withDialogSpinner('Deleting workout…', async () => {
@@ -14972,7 +15038,6 @@ async function renderPreflight(p) {
   }
   const hs    = hydroStatus();
   const pct   = hydroPct();
-  const adv   = hydroAdvice();
   const rawWk = getCombinedWorkout(ST.env, ST.muscleGroup);
   const profileIncomplete = !ST.sex;
   const wk    = getActiveWorkout();
@@ -15016,7 +15081,7 @@ async function renderPreflight(p) {
     parts.push('<div class="card mb12" style="border-color:var(--gold);background:linear-gradient(160deg, rgba(201,168,76,0.08), var(--bg3))">');
     parts.push('<div style="font-family:var(--mono);font-size:0.625rem;color:var(--gold);letter-spacing:0.1em;margin-bottom:6px">TODAY\'S MISSION</div>');
     parts.push('<div style="font-size:1.1875rem;font-weight:800;margin-bottom:4px">'+planName+'</div>');
-    parts.push('<div style="font-size:0.75rem;color:var(--muted);margin-bottom:14px">'+planSummary+(ST.activeCustomProfileId?'':' · '+levelLabel+(ST.fatigue!=='go'?' / '+fatigueLabel:''))+'</div>');
+    parts.push('<div style="font-size:0.75rem;color:var(--muted);margin-bottom:14px">'+planSummary+(ST.activeCustomProfileId||ST.muscleGroup==='Starter Strength'?'':' · '+levelLabel+(ST.fatigue!=='go'?' / '+fatigueLabel:''))+'</div>');
     parts.push('<button class="btn btn-gold" onclick="engageWorkout()">'+(ST.workout ? '↩ RETURN TO WORKOUT' : '⚡ ENGAGE WORKOUT')+'</button>');
     parts.push('</div>');
   } else {
@@ -15034,7 +15099,7 @@ async function renderPreflight(p) {
     parts.push('<div class="alert alert-info mb12"><div class="alert-icon">🏃</div><div><b>' + (rn.kind === 'long' ? 'Long run day' : 'Easy run') + '.</b> ' + rn.note + '</div></div>');
   }
   parts.push('<div class="edit-row-fb" style="display:flex;justify-content:space-between;align-items:center;padding:8px 2px;font-size:0.75rem;color:var(--muted)" onclick="ST.showChangePlan=!ST.showChangePlan;renderPage()">');
-  parts.push('<span>'+(ST.scheduleEnvNote || (ST.activeCustomProfileId ? 'Custom routine, used as saved.' : (isNewUser ? 'Built from your objective and level.' : 'Same as your usual plan.')))+'</span>');
+  parts.push('<span>'+(ST.scheduleEnvNote || (ST.activeCustomProfileId ? 'Custom routine, used as saved.' : (isNewUser && ST.goalPicked ? 'Built from your objective and level.' : 'Change the workout, time or place.')))+'</span>');
   parts.push('<span style="font-family:var(--mono);font-size:0.75rem;font-weight:700;color:var(--gold);cursor:pointer;padding:8px 14px;border:1.5px solid var(--gold);border-radius:8px;background:rgba(201,168,76,0.1);white-space:nowrap">'+(showPlan?'HIDE ▴':'CHANGE PLAN ▾')+'</span>');
   parts.push('</div>');
 
@@ -15067,7 +15132,7 @@ async function renderPreflight(p) {
         list.forEach(mg => {
           const builtinSel = !ST.activeCustomProfileId && ST.muscleGroup===mg;
           const cls = 'mg-pill' + (builtinSel?' sel':'') + (mg===recommended && !builtinSel?' recommended':'');
-          parts.push('<div class="'+cls+'" onclick="ST.planOpen=null;selectMissionProfile(\''+mg+'\')">'+mg+(mg===recommended?' ★':'')+'</div>');
+          parts.push('<div role="button" class="'+cls+'" onclick="ST.planOpen=null;selectMissionProfile(\''+mg+'\')">'+mg+(mg===recommended?' ★':'')+'</div>');
         });
         parts.push('</div>');
       });
@@ -15075,7 +15140,7 @@ async function renderPreflight(p) {
       parts.push('<div class="mg-wrap">');
       ST.customProfiles.forEach(cp => {
         const cls = 'mg-pill' + (ST.activeCustomProfileId===cp.id?' sel':'');
-        parts.push('<div class="'+cls+'" style="border-style:dashed" onclick="ST.planOpen=null;selectCustomProfile(\''+cp.id+'\')">🛠 '+cp.name+'</div>');
+        parts.push('<div role="button" class="'+cls+'" style="border-style:dashed" onclick="ST.planOpen=null;selectCustomProfile(\''+cp.id+'\')">🛠 '+cp.name+'</div>');
       });
       parts.push('<div class="mg-pill" style="border-style:dashed;color:var(--gold)" onclick="openProfileBuilder()">＋ Build Your Own</div>');
       parts.push('</div>');
@@ -15089,7 +15154,7 @@ async function renderPreflight(p) {
       parts.push('<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">');
       [15,30,45,60,null].forEach(m => {
         const sel = ST.timeAvailMin === m;
-        parts.push('<div class="env-btn'+(sel?' sel':'')+'" style="padding:10px" onclick="ST.planOpen=null;ST.timeAvailMin='+(m===null?'null':m)+';persistDailyInputs();renderPage()"><div style="font-size:0.75rem;font-weight:600">'+(m===null?'Full Session':m+' min')+'</div>'+(m===null?'<div style="font-family:var(--mono);font-size:0.5625rem;color:var(--muted);margin-top:2px">~'+fullSessionMin+' min</div>':'')+'</div>');
+        parts.push('<div role="button" class="env-btn'+(sel?' sel':'')+'" style="padding:10px" onclick="ST.planOpen=null;ST.timeAvailMin='+(m===null?'null':m)+';persistDailyInputs();renderPage()"><div style="font-size:0.75rem;font-weight:600">'+(m===null?'Full Session':m+' min')+'</div>'+(m===null?'<div style="font-family:var(--mono);font-size:0.5625rem;color:var(--muted);margin-top:2px">~'+fullSessionMin+' min</div>':'')+'</div>');
       });
       parts.push('</div>');
       parts.push('<div style="font-size:0.6875rem;color:var(--muted);margin-top:8px;cursor:pointer" onclick="showBioInfo(\'timeAvail\')">How a shorter session is trimmed <span class="info-i">i</span></div>');
@@ -15098,10 +15163,10 @@ async function renderPreflight(p) {
 
     if (planRow('env', 'Mission environment', envLabel)) {
       parts.push('<div class="env-toggle">');
-      parts.push('<div class="env-btn '+(ST.env==='room'?'sel':'')+'" onclick="ST.planOpen=null;setEnvManually(\'room\')"><div class="ei">🛏️</div><div class="el">HOTEL ROOM</div></div>');
-      parts.push('<div class="env-btn '+(ST.env==='hotel'?'sel':'')+'" onclick="ST.planOpen=null;setEnvManually(\'hotel\')"><div class="ei">🏨</div><div class="el">HOTEL GYM</div></div>');
-      parts.push('<div class="env-btn '+(ST.env==='comm'?'sel':'')+'" onclick="ST.planOpen=null;setEnvManually(\'comm\')"><div class="ei">🏋️</div><div class="el">COMM GYM</div></div>');
-      parts.push('<div class="env-btn '+(ST.env==='band'?'sel':'')+'" onclick="ST.planOpen=null;ST.env=\'band\';renderPage()"><div class="ei">➰</div><div class="el">BAND WORK</div></div>');
+      parts.push('<div role="button" class="env-btn '+(ST.env==='room'?'sel':'')+'" onclick="ST.planOpen=null;setEnvManually(\'room\')"><div class="ei">🛏️</div><div class="el">HOTEL ROOM</div></div>');
+      parts.push('<div role="button" class="env-btn '+(ST.env==='hotel'?'sel':'')+'" onclick="ST.planOpen=null;setEnvManually(\'hotel\')"><div class="ei">🏨</div><div class="el">HOTEL GYM</div></div>');
+      parts.push('<div role="button" class="env-btn '+(ST.env==='comm'?'sel':'')+'" onclick="ST.planOpen=null;setEnvManually(\'comm\')"><div class="ei">🏋️</div><div class="el">COMM GYM</div></div>');
+      parts.push('<div role="button" class="env-btn '+(ST.env==='band'?'sel':'')+'" onclick="ST.planOpen=null;setEnvManually(\'band\')"><div class="ei">➰</div><div class="el">BAND WORK</div></div>');
       parts.push('</div>');
     }
 
@@ -15140,9 +15205,9 @@ async function renderPreflight(p) {
 
     const condBtns =
       '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:10px">' +
-      '<div class="env-btn '+(ST.fatigue==='go'?'sel':'')+'" onclick="ST.fatigue=\'go\';ST.fatigueTouched=true;renderPage()"><div class="ei">'+statusDot('go', 18)+'</div><div class="el">GO</div><div style="font-size:0.5625rem;color:var(--muted);margin-top:2px">Full protocol</div></div>' +
-      '<div class="env-btn '+(ST.fatigue==='marginal'?'sel':'')+'" onclick="ST.fatigue=\'marginal\';ST.fatigueTouched=true;renderPage()"><div class="ei">'+statusDot('marginal', 18)+'</div><div class="el">MARGINAL</div><div style="font-size:0.5625rem;color:var(--muted);margin-top:2px">Light only</div></div>' +
-      '<div class="env-btn '+(ST.fatigue==='nogo'?'sel':'')+'" onclick="ST.fatigue=\'nogo\';ST.fatigueTouched=true;renderPage()"><div class="ei">'+statusDot('nogo', 18)+'</div><div class="el">NO-GO</div><div style="font-size:0.5625rem;color:var(--muted);margin-top:2px">Mobility only</div></div>' +
+      '<div role="button" class="env-btn '+(ST.fatigue==='go'?'sel':'')+'" onclick="ST.fatigue=\'go\';ST.fatigueTouched=true;renderPage()"><div class="ei">'+statusDot('go', 18)+'</div><div class="el">GO</div><div style="font-size:0.5625rem;color:var(--muted);margin-top:2px">Full protocol</div></div>' +
+      '<div role="button" class="env-btn '+(ST.fatigue==='marginal'?'sel':'')+'" onclick="ST.fatigue=\'marginal\';ST.fatigueTouched=true;renderPage()"><div class="ei">'+statusDot('marginal', 18)+'</div><div class="el">MARGINAL</div><div style="font-size:0.5625rem;color:var(--muted);margin-top:2px">Light only</div></div>' +
+      '<div role="button" class="env-btn '+(ST.fatigue==='nogo'?'sel':'')+'" onclick="ST.fatigue=\'nogo\';ST.fatigueTouched=true;renderPage()"><div class="ei">'+statusDot('nogo', 18)+'</div><div class="el">NO-GO</div><div style="font-size:0.5625rem;color:var(--muted);margin-top:2px">Mobility only</div></div>' +
       '</div>';
 
     if (ST.ouraConnected && ouraRowIsToday() && !forClient) {
@@ -15250,7 +15315,7 @@ async function renderPreflight(p) {
   parts.push('<div class="fb" style="margin-bottom:6px"><span style="font-family:var(--mono);font-size:0.6875rem;color:var(--muted)">TARGET: <span id="hydroTargetVal" style="color:var(--text)">'+waterStr(hydroTarget())+'</span></span><span id="hydroStatusLbl" style="font-family:var(--mono);font-size:0.6875rem;color:'+hs.color+'">'+hs.label+'</span></div>');
   parts.push('<div class="hydro-bar-wrap"><div id="hydroBar" class="hydro-bar '+(pct>=1?'hydro-ok':'hydro-warn')+'" style="width:'+Math.round(pct*100)+'%"></div></div>');
   parts.push('<div id="hydroPctText" style="font-family:var(--mono);font-size:0.625rem;color:var(--muted);margin-top:4px;text-align:right">'+Math.round(pct*100)+'% of target</div>');
-  parts.push('<div id="hydroAdviceBox">'+(adv ? '<div class="alert alert-warn mt8"><div class="alert-icon">💧</div><div>'+adv+'</div></div>' : '<div class="alert alert-ok mt8"><div class="alert-icon">✅</div><div>Hydration nominal. Cleared for workout operations.</div></div>')+'</div>');
+  parts.push('<div id="hydroAdviceBox">'+hydroAdviceHtml()+'</div>');
   parts.push('</div>');
   } // end hydration tracking block
 
@@ -15477,6 +15542,7 @@ function selectGoal(gid) {
   ST.goal = gid;
   if (gid === 'walking' && !ST.stepGoal) ST.stepGoal = STEP_GOAL_DEFAULT;
   if (gid === 'runner' && !ST.runPlan) ST.runPlan = cleanRunPlan(null);
+  ST.goalPicked = true; // before asking what is next: without a goal that is the beginner session
   ST.muscleGroup = getRecommendedNext();
   saveGoalLevel();
   renderPage();
@@ -15513,7 +15579,7 @@ function setRunPlan(field, value) {
 }
 function renderRunPlanPicker() {
   const p = activeRunPlan();
-  const chip = (sel, label, onclick) => '<div class="env-btn ' + (sel ? 'sel' : '') + '" style="padding:10px 2px" onclick="haptic(\'selection\');' + onclick + '"><div class="el">' + label + '</div></div>';
+  const chip = (sel, label, onclick) => '<div role="button" class="env-btn ' + (sel ? 'sel' : '') + '" style="padding:10px 2px" onclick="haptic(\'selection\');' + onclick + '"><div class="el">' + label + '</div></div>';
   const parts = ['<div class="divider"></div>'];
   parts.push('<div class="section-label" style="margin-top:0">RUN PLAN</div>');
   parts.push('<div style="font-size:0.75rem;color:var(--muted);margin-bottom:10px;line-height:1.5">Runs are the main work. The app picks each day: easy runs, one long run a week, and one strength day for durability.</div>');
@@ -15557,10 +15623,10 @@ function renderStepGoalPicker() {
   parts.push('<div style="display:grid;grid-template-columns:repeat('+chips.length+',1fr);gap:6px">');
   chips.forEach(n => {
     if (n === null) {
-      parts.push('<div class="env-btn '+(!goal?'sel':'')+'" style="padding:10px 2px" onclick="haptic(\'selection\');setStepGoal(null)"><div class="el">OFF</div></div>');
+      parts.push('<div role="button" class="env-btn '+(!goal?'sel':'')+'" style="padding:10px 2px" onclick="haptic(\'selection\');setStepGoal(null)"><div class="el">OFF</div></div>');
       return;
     }
-    parts.push('<div class="env-btn '+(goal===n?'sel':'')+'" style="padding:10px 2px" onclick="haptic(\'selection\');setStepGoal('+n+')"><div class="el">'+(n/1000)+'K</div></div>');
+    parts.push('<div role="button" class="env-btn '+(goal===n?'sel':'')+'" style="padding:10px 2px" onclick="haptic(\'selection\');setStepGoal('+n+')"><div class="el">'+(n/1000)+'K</div></div>');
   });
   parts.push('</div>');
   const custom = !goal || STEP_GOAL_CHOICES.includes(goal) ? '' : String(goal);
@@ -15776,7 +15842,7 @@ function getCurrentExerciseId() {
   if (!ST.workout) return null;
   const allEx = [...ST.workout.taxi, ...ST.workout.takeoff, ...ST.workout.enroute, ...ST.workout.landing];
   const isSetFilled = (exItem, s) => {
-    if (exItem.inputType === 'timed_bilateral') return !!(s.seconds_left || s.seconds_right);
+    if (exItem.inputType === 'timed_bilateral' || (exItem.timed && String(exItem.target || '').includes('/side'))) return !!(s.seconds_left || s.seconds_right);
     if (exItem.timed || exItem.inputType === 'nsdr') return !!s.seconds;
     if (exItem.inputType === 'reps_only') return !!s.reps;
     if (exItem.inputType === 'reps_height') return !!(s.reps || s.height);
@@ -16119,6 +16185,109 @@ function sessionsFromRows(rows) {
   // _key (the row's session_key) lets crew sharing and editing find the row.
   return (rows || []).map(r => r.session_data ? Object.assign({}, r.session_data, { _key: r.session_key }) : null).filter(Boolean);
 }
+// ─── WORKOUTS FINISHED WITHOUT SIGNAL ────────────────────────────────────────
+// BUG FIX (found Dec 22 2026 by finishing a workout with the network off).
+// The app said "Saved locally. Will sync when online." and nothing ever sent
+// it. The workout sat in localStorage, and the next good read of the history
+// replaced the list without it, so a session done in a hotel basement or on
+// a plane disappeared the next time the app was opened with signal.
+//
+// Now each one is kept as 'fcf_session_<session_key>' until the server has
+// it, shows in the history the whole time, and is sent at launch, when the
+// connection returns, when the app comes back on screen, and after the next
+// save that gets through. (user_id, session_key) is unique in the database,
+// so sending the same one twice can never make two workouts. A workout is
+// never dropped because the server refused it.
+//
+// Phones may still hold workouts from before this fix. Those carry no owner
+// (_uid), so they are only sent if they are not older than the account, and
+// only after checking the server does not already have one at that time.
+const SESSION_PENDING_PREFIX = 'fcf_session_';
+function sessionForServer(s) { const c = Object.assign({}, s); delete c._uid; delete c._key; delete c._pending; return c; }
+function pendingSessions() {
+  const out = [];
+  Object.keys(localStorage).forEach(k => {
+    if (!k.startsWith(SESSION_PENDING_PREFIX) || k === SESSION_CACHE_KEY) return;
+    let s = null; try { s = JSON.parse(localStorage.getItem(k)); } catch (e) { return; }
+    if (!s || !s.date || isNaN(new Date(s.date).getTime())) return;
+    if (s._uid && (!ST.user || s._uid !== ST.user.id)) return;   // another account on this phone
+    out.push(Object.assign({}, s, { _key: k.slice(SESSION_PENDING_PREFIX.length), _pending: true }));
+  });
+  return out.sort((a, b) => new Date(a.date) - new Date(b.date));
+}
+// A list of sessions with the unsent ones laid on top, oldest first. The
+// phone's copy wins for the same key: it holds the member's latest edit.
+function withPendingSessions(list, fromMs) {
+  const q = pendingSessions().filter(s => !(new Date(s.date).getTime() < fromMs));
+  if (!q.length) return (list || []).slice();
+  const keys = new Set(q.map(s => s._key)), dates = new Set(q.map(s => s.date));
+  return (list || []).filter(s => !(s._key ? keys.has(s._key) : dates.has(s.date)) && !dates.has(s.date)).concat(q)
+    .sort((a, b) => new Date(a.date) - new Date(b.date));
+}
+function isPendingSession(key) { return !!key && pendingSessions().some(s => s._key === String(key)); }
+// False when the phone's storage is full, so the caller can say so.
+function savePendingSession(session, key) {
+  try {
+    localStorage.setItem(SESSION_PENDING_PREFIX + key, JSON.stringify(Object.assign(sessionForServer(session), { _uid: ST.user ? ST.user.id : null })));
+    return true;
+  } catch (e) { console.warn('Keeping a workout on the phone failed:', e); return false; }
+}
+function dropPendingSession(key) { try { localStorage.removeItem(SESSION_PENDING_PREFIX + key); } catch (e) { /* nothing to drop */ } }
+let _sessionSyncRunning = null;
+function syncPendingSessions() {
+  if (_sessionSyncRunning) return _sessionSyncRunning;
+  _sessionSyncRunning = (async () => {
+    if (!ST.user || deviceOffline()) return 0;
+    const uid = ST.user.id, born = Date.parse(ST.user.created_at || '') || 0;
+    const sent = [];
+    for (const s of pendingSessions()) {
+      const storeKey = SESSION_PENDING_PREFIX + s._key;
+      const raw = localStorage.getItem(storeKey);
+      if (!s._uid && new Date(s.date).getTime() < born - 864e5) continue;
+      try {
+        if (!s._uid) {
+          const { data, error } = await netQuery(SB.from('workout_sessions').select('session_key').eq('user_id', uid).eq('started_at', s.date).limit(1), 10000);
+          if (error) throw error;
+          if (data && data.length) { dropPendingSession(s._key); continue; }
+        }
+        const { error } = await netQuery(SB.from('workout_sessions').upsert([{
+          user_id: uid, session_key: s._key, session_data: sessionForServer(s), workout_key: s.muscle_group, started_at: s.date,
+        }], { onConflict: 'user_id,session_key' }), 15000);
+        if (error) throw error;
+        // Edited while it was being sent: keep the newer copy for the next go.
+        if (localStorage.getItem(storeKey) === raw) dropPendingSession(s._key);
+        sent.push(s);
+      } catch (e) {
+        console.warn('Sending a saved workout failed, will retry:', e && e.message);
+        if (mealNetFailure(e)) break;
+      }
+      if (!ST.user || ST.user.id !== uid) return sent.length;   // signed out meanwhile
+    }
+    if (sent.length) {
+      try { showToast(sent.length === 1 ? 'Your saved workout is synced.' : sent.length + ' saved workouts are synced.'); } catch (e) {}
+      ST.calendarSessions = {};
+      await loadSessionCache();
+      try { if (['today', 'trends', 'leaderboard'].includes(ST.tab)) renderPage(); } catch (e) {}
+      if (ST.crew && !ST.crew.loaded) await loadCrewProfile().catch(() => {});
+      for (const s of sent) await afterSessionOnServer(sessionForServer(s), s._key);
+    }
+    return sent.length;
+  })().catch(e => { console.warn('syncPendingSessions failed:', e); return 0; }).finally(() => { _sessionSyncRunning = null; });
+  return _sessionSyncRunning;
+}
+// The parts of finishing a workout that need the server, for one sent late.
+// All of these are upserts, so running one twice changes nothing.
+async function afterSessionOnServer(session, key) {
+  // The crew feed is news: joining shares the last 14 days, so does this.
+  if (Date.now() - new Date(session.date).getTime() < 14 * 864e5) {
+    const row = await crewPostSession(session, key).catch(() => null);
+    const route = routeStored(key);
+    if (row && route && route.share) await crewShareRoute(key, route.pts).catch(() => {});
+  }
+  await submitLeaderboardPRs(session).catch(() => {});
+  await submitRunningPR(session).catch(() => {});
+  await logRunningVolume(session).catch(() => {});
+}
 let _sessionRetryTimer = null;
 function sessionCacheOnDevice() {
   try {
@@ -16147,18 +16316,16 @@ async function loadSessionCache(isRetry) {
     } catch (e) { console.warn('session history fetch failed:', e && e.message); fresh = null; }
   }
   if (fresh) {
-    if (ST.lastSession && !fresh.find(s => s.date === ST.lastSession.date)) fresh.push(ST.lastSession);
-    ST.sessionCache = fresh;
+    if (ST.lastSession && !ST.lastSession._pending && !fresh.find(s => s.date === ST.lastSession.date)) fresh.push(ST.lastSession);
+    // Workouts still waiting to be sent are history too, but they stay out of
+    // the phone's copy of the server list (see pendingSessions).
+    ST.sessionCache = withPendingSessions(fresh);
     ST.sessionsKnown = true; // a real answer: an empty list now means "never trained"
     try { localStorage.setItem(SESSION_CACHE_KEY, JSON.stringify({ user: ST.user.id, sessions: fresh })); } catch (e) {}
     return;
   }
   // Failed: use the best list we have, never shrink.
-  const device = sessionCacheOnDevice();
-  const local = Object.keys(localStorage).filter(k => k.startsWith('fcf_session_') && k !== SESSION_CACHE_KEY)
-    .map(k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }).filter(Boolean);
-  const merged = device.slice();
-  local.forEach(s => { if (!merged.find(m => m.date === s.date)) merged.push(s); });
+  const merged = withPendingSessions(sessionCacheOnDevice());
   if (ST.lastSession && !merged.find(s => s.date === ST.lastSession.date)) merged.push(ST.lastSession);
   merged.sort((x, y) => new Date(x.date) - new Date(y.date));
   if (!ST.sessionCache || merged.length >= ST.sessionCache.length) ST.sessionCache = merged;
@@ -17686,7 +17853,7 @@ function renderFlight(p) {
   if (!ST.trainingFor && !['taxi','takeoff','enroute','landing'].some(k => (ST.workout[k] || []).length)) {
     parts.push('<button class="btn btn-outline mb8" onclick="discardWorkout()">Discard this workout</button>');
   }
-  parts.push('<button class="btn btn-green" '+(ST.chocksSaving?'disabled':'')+' onclick="confirmSetChocks()">'+(ST.chocksSaving?'⏳ SAVING…':MARSHALL_STOP_ICON+(ST.trainingFor?('SET THE CHOCKS · SEND TO '+crewEsc(trainerShortName(ST.trainingFor)).toUpperCase()):'SET THE CHOCKS · FINISH WORKOUT'))+'</button>');
+  parts.push('<button class="btn btn-green" id="finishWorkoutBtn" '+(ST.chocksSaving?'disabled':'')+' onclick="confirmSetChocks()">'+(ST.chocksSaving?'⏳ SAVING…':MARSHALL_STOP_ICON+(ST.trainingFor?('SET THE CHOCKS · SEND TO '+crewEsc(trainerShortName(ST.trainingFor)).toUpperCase()):'SET THE CHOCKS · FINISH WORKOUT'))+'</button>');
 
   p.innerHTML = parts.join('');
 }
@@ -17830,6 +17997,75 @@ function blankSetsFor(exItem) {
   return Array.from({ length: n }, () => ({ reps: '', weight: '' }));
 }
 
+// ── DID IT AS WRITTEN ──────────────────────────────────────────────────────
+// Dec 22 2026: logging ten squats twice meant opening the keyboard twice to
+// type a number that was already on the card, and a finished workout with
+// nothing typed could only be thrown away. For moves with no weight, one tap
+// says "I did what it says", fills the sets still empty and opens the next
+// exercise. Anything different is still typed, and typed sets are kept.
+function plannedSet(exItem) {
+  const t = exItem.inputType || (exItem.timed ? 'timed' : 'reps_weight'), target = String(exItem.target || '');
+  if (['nsdr', 'timed_distance', 'reps_height', 'reps_distance'].includes(t) || repValueUnit(exItem)) return null;
+  if (t === 'timed_bilateral' || exItem.timed) {
+    const sec = parseTargetSeconds(target);
+    if (!sec) return null;
+    if (t === 'timed_bilateral' || target.includes('/side')) return { seconds_left: String(sec), seconds_right: String(sec) };
+    return { seconds: String(/each way/i.test(target) ? sec * 2 : sec) };
+  }
+  if (t !== 'reps_only') return null;   // a weight is never assumed
+  const reps = parseTargetReps(target);
+  return reps ? { reps: String(reps) } : null;
+}
+// What is typed or timed stays; only the empty boxes take the written number
+// (a stretch timed on the left side alone still gets its right side).
+function setMissing(x, p) { return Object.keys(p).some(k => !(x && x[k])); }
+function fillPlanned(exItem) {
+  const p = plannedSet(exItem); if (!p) return;
+  const cur = ST.sets[exItem.id] && ST.sets[exItem.id].length ? ST.sets[exItem.id] : blankSetsFor(exItem);
+  ST.sets[exItem.id] = cur.map(x => { const o = Object.assign({}, x); Object.keys(p).forEach(k => { if (!o[k]) o[k] = p[k]; }); return o; });
+}
+function didItLabel(exItem, sets) {
+  const p = plannedSet(exItem), left = p ? (sets || []).filter(x => setMissing(x, p)).length : 0;
+  if (!p || !left) return '';
+  const sec = p.seconds || p.seconds_left, each = /\/\s*(leg|side|direction|arm)/i.exec(exItem.target || '');
+  const what = p.reps ? p.reps + (each ? ' per ' + each[1].toLowerCase() : ' reps') : (sec % 60 ? sec + ' seconds' : sec / 60 + ' min') + (p.seconds_left ? ' per side' : each ? ' per ' + each[1].toLowerCase() : '');
+  return 'Did it: ' + (sets.length > 1 ? (left < sets.length ? left + ' more ' + (left === 1 ? 'set' : 'sets') : sets.length + ' sets') + ' of ' : '') + what;
+}
+function didItAsWritten(exId) {
+  const item = ['taxi', 'takeoff', 'enroute', 'landing'].flatMap(k => (ST.workout && ST.workout[k]) || []).find(e => e.id === exId);
+  const p = item && plannedSet(item);
+  if (!p) return;
+  haptic('success');
+  // A running stopwatch has the real time: use it, then fill the rest.
+  if (ST.stopwatch.active && ST.stopwatch.exId === exId) stopStopwatch(exId, ST.stopwatch.side || null);
+  fillPlanned(item);
+  ST.expanded[exId] = false;
+  persistWorkoutState();
+  const next = getCurrentExerciseId();
+  if (next) ST.expanded[next] = true;
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  renderFlight(document.getElementById('mainPage'));
+  liveActivityNudge(next || exId);
+  requestAnimationFrame(() => { const el = document.getElementById(next ? 'excard_' + next : 'finishWorkoutBtn'); if (el) el.scrollIntoView({ block: next ? 'start' : 'center' }); });
+}
+function didAllAsWritten() {
+  if (!ST.workout) return;
+  ['taxi', 'takeoff', 'enroute', 'landing'].flatMap(k => ST.workout[k] || []).forEach(e => { if (!(ST.sets[e.id] || []).some(setHasData)) fillPlanned(e); });
+  persistWorkoutState();
+  setTheChocks();
+}
+// The same idea for lifts: set 1 is typed, the rest were the same.
+function copyFirstSet(exId) {
+  const sets = ST.sets[exId] || [];
+  if (!setHasData(sets[0] || {})) { showToast('Fill in set 1 first.'); return; }
+  haptic('light');
+  ST.sets[exId] = sets.map((x, i) => i && !setHasData(x) ? Object.assign({}, x, sets[0]) : x);
+  persistWorkoutState();
+  // An iPhone keeps the keyboard on the box after a button tap, and a redraw waits for it.
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  renderFlight(document.getElementById('mainPage'));
+  liveActivityNudge(exId);
+}
 function buildExCard(exItem, phaseKey) {
   const isOpen = !!ST.expanded[exItem.id];
   // Self-healing: an exercise with no set list (a swap that went wrong, a
@@ -18028,7 +18264,7 @@ function buildExCard(exItem, phaseKey) {
         parts.push('<input class="set-inp" type="number" inputmode="decimal" placeholder="'+unitWt()+'" value="'+wtInputVal(s.weight)+'" oninput="ensureSetEntry(\''+exItem.id+'\','+i+');ST.sets[\''+exItem.id+'\']['+i+'].weight=wtFromInput(this.value);document.getElementById(\'st_'+exItem.id+'_'+i+'\').className=\'set-tile\'+(ST.sets[\''+exItem.id+'\']['+i+'].reps||this.value?\' ok\':\'\');persistWorkoutState();updateExDoneIndicator(\''+exItem.id+'\');queueSetFeedback(\''+exItem.id+'\','+i+',false)" onchange="queueSetFeedback(\''+exItem.id+'\','+i+',true)">');
         parts.push('<div class="set-hint">reps / '+unitWt()+'</div></div>');
       });
-      parts.push('</div></div>'+(sets.length>2?'<div class="swipe-hint">← swipe for all sets</div>':'')+'<div class="fb" style="margin-top:6px;justify-content:space-between"><button class="btn-ghost" style="font-size:0.6875rem" onclick="removeLiveSet(\''+exItem.id+'\')">− Remove Set</button><button class="btn-ghost" style="font-size:0.6875rem" onclick="addLiveSet(\''+exItem.id+'\')">+ Add Set</button></div>');
+      parts.push('</div></div>'+(sets.length>2?'<div class="swipe-hint">← swipe for all sets</div>':'')+'<div class="fb" style="margin-top:6px;justify-content:space-between"><button class="btn-ghost" style="font-size:0.6875rem" onclick="removeLiveSet(\''+exItem.id+'\')">− Remove Set</button>'+(sets.length > 1 && sets.slice(1).some(x => !setHasData(x)) ? '<button class="btn-ghost" style="font-size:0.6875rem;color:var(--gold)" onclick="copyFirstSet(\''+exItem.id+'\')">Copy set 1 to the rest</button>' : '')+'<button class="btn-ghost" style="font-size:0.6875rem" onclick="addLiveSet(\''+exItem.id+'\')">+ Add Set</button></div>');
       // Always present, even when empty, so refreshSetFeedback() has a
       // slot to write into without re-rendering the card.
       parts.push('<div id="ar_'+exItem.id+'">'+autoregBoxHtml(setFeedbackFor(exItem, phaseKey, sets), exItem.id)+'</div>');
@@ -18037,6 +18273,8 @@ function buildExCard(exItem, phaseKey) {
       }
     }
 
+    const didIt = didItLabel(exItem, sets);
+    if (didIt) parts.push('<button class="btn btn-green mt12" onclick="didItAsWritten(\'' + exItem.id + '\')">✓ ' + didIt + '</button>');
     if (!exItem.custom) {
       parts.push('<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">');
       parts.push('<button class="btn-info" style="border-color:rgba(167,170,255,0.4);color:var(--violet)" onclick="showAlternates(\''+exItem.id+'\',\''+jsArg(exItem.name)+'\',\''+phaseKey+'\')">⇄ Alternate</button>');
@@ -19436,9 +19674,14 @@ function buildWorkoutSummary(session, allExDefs, weeklySessions, bodyWeightLb) {
   };
 }
 
-function buildDebriefMessages(summary) {
+// `early`: one of their first three workouts. Someone who did two moves in a
+// hotel room after a four-leg day was answered with two amber warnings: a
+// partial session, and a lecture about skipping the Landing phase.
+function buildDebriefMessages(summary, early) {
   const msgs = [];
-  if (summary.completionPct === 100) {
+  if (early && summary.completionPct < 100) {
+    msgs.push({ type:'ok', icon:'👍', text: summary.completedExCount + ' of ' + summary.totalPlanned + ' moves done and in your logbook. A short one counts.' });
+  } else if (summary.completionPct === 100) {
     msgs.push({ type:'ok', icon:'🎯', text:'Full mission complete: every exercise logged. That\'s the standard.' });
   } else if (summary.completionPct >= 70) {
     msgs.push({ type:'info', icon:'👍', text:'Solid session: '+summary.completionPct+'% of planned exercises logged.' });
@@ -19459,7 +19702,7 @@ function buildDebriefMessages(summary) {
     msgs.push({ type:'info', icon:'📅', text:summary.sessionsThisWeek+' of '+summary.targetDays+' sessions this week: '+remaining+' more to hit your target.' });
   }
 
-  if (summary.landingLogged === false) {
+  if (summary.landingLogged === false && !early) {
     msgs.push({ type:'warn', icon:'🛬', text:'You skipped the Landing phase. Decompression and CNS down-regulation is what actually starts the recovery process. Don\'t treat it as optional.' });
   }
 
@@ -19494,13 +19737,18 @@ function confirmSetChocks() {
   // an empty session. Nothing logged always gets the discard sheet now.
   if (done > 0 && done >= allEx.length) { setTheChocks(); return; }
   const root = document.getElementById('modalRoot');
+  // Someone who did the whole thing and typed nothing used to be offered only
+  // "Discard". When what is left has no weights to ask about, they can say so.
+  const open = allEx.filter(e => !(ST.sets[e.id] || []).some(setHasData));
+  const allDid = !ST.trainingFor && open.length && open.every(plannedSet)
+    ? '<button class="btn btn-green mb8" onclick="closeModal();didAllAsWritten()">' + (done ? 'I did the rest as written' : 'I did it all as written') + '</button>' : '';
   if (done === 0) {
     root.innerHTML =
       '<div class="modal-bg" onclick="if(event.target===this)closeModal()">' +
       '<div class="modal-sheet">' +
       '<div class="modal-handle"></div>' +
       '<div class="modal-title">Nothing logged yet</div>' +
-      '<div class="modal-body" style="margin-bottom:14px">There\'s nothing to save: no exercise has any reps, weight, or time logged. You can discard this workout and head back, or keep going if you\'re not done.</div>' +
+      '<div class="modal-body" style="margin-bottom:14px">There\'s nothing to save: no exercise has any reps, weight, or time logged. You can discard this workout and head back, or keep going if you\'re not done.</div>' + allDid +
       '<button class="btn btn-outline" onclick="closeModal();discardWorkout()">Discard Workout</button>' +
       '<button class="btn btn-green mt8" onclick="closeModal()">Keep Training</button>' +
       '</div></div>';
@@ -19512,8 +19760,8 @@ function confirmSetChocks() {
     '<div class="modal-sheet">' +
     '<div class="modal-handle"></div>' +
     '<div class="modal-title">Finish this workout now?</div>' +
-    '<div class="modal-body" style="margin-bottom:14px">You still have '+remaining+' exercise'+(remaining===1?'':'s')+' left ('+done+'/'+allEx.length+' done). Setting the chocks finishes and saves the workout as-is. Anything not logged won\'t be recorded.</div>' +
-    '<button class="btn btn-green" '+(ST.chocksSaving?'disabled':'')+' onclick="closeModal();setTheChocks()">'+(ST.chocksSaving?'⏳ Saving…':MARSHALL_STOP_ICON+'Finish Anyway')+'</button>' +
+    '<div class="modal-body" style="margin-bottom:14px">You still have '+remaining+' exercise'+(remaining===1?'':'s')+' left ('+done+'/'+allEx.length+' done). Setting the chocks finishes and saves the workout as-is. Anything not logged won\'t be recorded.</div>' + allDid +
+    '<button class="btn '+(allDid?'btn-outline':'btn-green')+'" '+(ST.chocksSaving?'disabled':'')+' onclick="closeModal();setTheChocks()">'+(ST.chocksSaving?'⏳ Saving…':MARSHALL_STOP_ICON+'Finish Anyway')+'</button>' +
     '<button class="btn btn-outline mt8" onclick="closeModal()">Keep Training</button>' +
     '</div></div>';
 }
@@ -19660,41 +19908,56 @@ async function setTheChocks() {
   const savedRoute = routeTakeForSession(session, savedKey);
   let savedToServer = false;
   try {
-    const { error } = await SB.from('workout_sessions').insert([{
+    // A time limit, because one bar of signal does not fail, it hangs, and the
+    // button sat on SAVING. If the save did land after all, sending it again
+    // under the same key changes nothing (see WORKOUTS FINISHED WITHOUT SIGNAL).
+    const { error } = await netQuery(SB.from('workout_sessions').insert([{
       user_id: ST.user?.id || null,
       session_key: savedKey,
       session_data: session,
       workout_key: ST.muscleGroup,
       started_at: session.date,
-    }]);
+    }]), 12000);
     if (error) throw error;
     showToast('✅ Chocks set. Data synced.');
     savedToServer = true;
-    // Build 11: Apple Health gets the session if the member turned that on.
-    try {
-      const endMs = Date.now(); const startMs = endMs - Math.max(1, durationMinutes) * 60000;
-      const act = /run/i.test(ST.muscleGroup) ? 'running' : /walk/i.test(ST.muscleGroup) ? 'walking' : /cardio/i.test(ST.muscleGroup) ? 'cardio' : /stretch|longevity/i.test(ST.muscleGroup) ? 'flexibility' : 'strength';
-      const eff = computeSessionEffort(wk, ST.sets, ST.lastWeight);
-      healthWrite('workout', { startMs, endMs, activity: act, kcal: eff && eff.calories ? Math.round(eff.calories) : null, distanceMeters: savedRoute && savedRoute.miles ? Math.round(savedRoute.miles * 1609.344) : null, title: String(ST.muscleGroup || 'Workout') });
-    } catch (e) {}
+  } catch(e) {
+    console.warn('Saving the workout to the server failed, keeping it on the phone:', e && e.message);
+    if (!savePendingSession(session, savedKey)) {
+      showBigToast('This phone is out of storage and there is no connection, so the workout is not saved yet. Keep it open and try again with signal.', 'warn');
+      return;
+    }
+    showToast('Saved on your phone. It syncs when you are back online.');
+    setTimeout(() => syncPendingSessions(), 30000);
+  }
+  // On the phone itself, so these do not depend on the signal.
+  // Build 11: Apple Health gets the session if the member turned that on.
+  try {
+    const endMs = Date.now(); const startMs = endMs - Math.max(1, durationMinutes) * 60000;
+    const act = /run/i.test(ST.muscleGroup) ? 'running' : /walk/i.test(ST.muscleGroup) ? 'walking' : /cardio/i.test(ST.muscleGroup) ? 'cardio' : /stretch|longevity/i.test(ST.muscleGroup) ? 'flexibility' : 'strength';
+    const eff = computeSessionEffort(wk, ST.sets, ST.lastWeight);
+    healthWrite('workout', { startMs, endMs, activity: act, kcal: eff && eff.calories ? Math.round(eff.calories) : null, distanceMeters: savedRoute && savedRoute.miles ? Math.round(savedRoute.miles * 1609.344) : null, title: String(ST.muscleGroup || 'Workout') });
+  } catch (e) {}
+  cancelWorkoutReminderNative(); // suppress 3-day reminder: user just trained
+  scheduleWidgetPush();
+  if (savedToServer) {
     maybeAskForRating().catch(() => {});
     crewPostSession(session, savedKey).then(row => { if (row && savedRoute && savedRoute.share) return crewShareRoute(savedKey, savedRoute.pts); }).catch(() => {});
-    cancelWorkoutReminderNative(); // suppress 3-day reminder: user just trained
-    scheduleWidgetPush();
-  } catch(e) {
-    showToast('⚠️ Saved locally. Will sync when online.');
-    localStorage.setItem('fcf_session_' + Date.now(), JSON.stringify(session));
+    syncPendingSessions(); // the connection is up: send anything kept earlier
   }
 
-  const recentSessions = await dbGetRecentSessions(7);
-  const profile = await dbGetProfile();
-  const bodyWeight = profile?.lastWeight || null;
+  // With no connection these two reads only make the debrief wait.
+  const weekAgo = Date.now() - 7 * 864e5;
+  const recentSessions = savedToServer ? await dbGetRecentSessions(7) : (ST.sessionCache || []).filter(x => new Date(x.date).getTime() >= weekAgo);
+  const profile = savedToServer ? await dbGetProfile() : null;
+  const bodyWeight = profile?.lastWeight || ST.lastWeight || null;
   // BUG FIX (Nov 19 2026 test run): the workout was just saved, so the list
   // read back from the server already holds it. Adding it again counted one
   // session too many ("2 of 3" after a first workout) and compared today's
   // lifts against their own saved copy, so a personal record never showed.
   const summary = buildWorkoutSummary(session, allEx, [...recentSessions.filter(s => s.date !== session.date), session], bodyWeight);
-  const debriefMsgs = buildDebriefMessages(summary);
+  const debriefMsgs = buildDebriefMessages(summary, memberSessions().filter(x => x.date !== session.date).length < 3);
+  if (!savedToServer) debriefMsgs.unshift({ type:'info', icon:'📶', text:'Saved on your phone. The server could not be reached just now, so it syncs by itself later. Nothing for you to do.' });
 
   ST.lastSession = session;
   ST.lastDebrief = { summary, messages: debriefMsgs, session, key: savedKey };
@@ -19707,6 +19970,7 @@ async function setTheChocks() {
   // late update could start the card again behind it.
   if (_laSetTimer) { clearTimeout(_laSetTimer); _laSetTimer = null; }
   liveActivity('end');
+  nextReminderClear(); // they trained: the reminder they asked for has done its job
   ST.calendarSessions = {}; // invalidate calendar cache so today's workout shows immediately
   // BUG FIX (reported): Today's "No session logged today" check reads
   // from ST.sessionCache, a COMPLETELY SEPARATE cache from the one just
@@ -19717,7 +19981,8 @@ async function setTheChocks() {
   // The saved key rides along (as it does on sessions loaded at start-up):
   // joining the crew feed shares "your last 14 days" from this list and
   // skipped anything logged since the app was opened (Nov 19 2026 test run).
-  if (savedToServer) session._key = savedKey;
+  session._key = savedKey;
+  if (!savedToServer) session._pending = true;
   ST.sessionCache = [...(ST.sessionCache || []), session];
   ST.muscleGroup = getRecommendedNext(); // pre-select tomorrow's recommended profile
   clearWorkoutState();
@@ -20068,7 +20333,10 @@ async function renderTrends(p) {
     parts.push(aiCoachCard('aiProgressionCard', 'aiProgressionText', 'AI COACH · YOUR PATTERNS', 'gold', aiTextGet('weekly')));
   } else {
     parts.push(aiCoachTeaser('AI COACH · YOUR PATTERNS', 'gold',
-      'You\'ve been consistent with your upper body work this week, and your recovery scores are trending in the right direction, but there\'s a pattern in your training around long duty days worth knowing about.'));
+      // Says what it does. It used to be a blurred, made-up result ("your
+      // recovery scores are trending in the right direction") shown to
+      // everyone, whatever their scores were.
+      'Reads your logged workouts and points out what is moving, what has stalled and what to do about it.'));
   }
 
   // Shown only when free-tier trimming actually hid data (set in loadAndDrawCharts)
@@ -20666,10 +20934,65 @@ function renderDebrief(p) {
   // session they just logged actually shows up — calendar, strength
   // trends, body weight — which is the natural next stop after finishing.
   parts.push(firstDebriefHtml());
+  parts.push(nextReminderHtml());
   parts.push(crewDebriefInviteHtml());
   parts.push(shareButtonHtml(registerShareCard('debrief', shareCardData(session, s, shareRowsFor(session, (s.prHits || []).map(pr => pr.name)))), 'mt16'));
   parts.push('<button class="btn btn-gold mt8" onclick="ST.lastDebrief=null;switchTab(\'trends\')">View in Trends</button>');
   p.innerHTML = parts.join('');
+}
+
+// ── A REMINDER THEY CHOOSE ─────────────────────────────────────────────────
+// Dec 22 2026: the only thing that brought anyone back was a fixed "You
+// haven't trained in 3 days" on the iPhone. Right after a workout is when
+// someone knows when the next one is, so the debrief asks, and the phone
+// reminds them then. It uses the iPhone's own timer alert (build 7 and up),
+// so nothing is sent from a server. Asked for the first dozen workouts, the
+// habit-forming ones; training again clears it.
+const NEXT_REMINDER_ID = 'next_workout', NEXT_REMINDER_MAX_SESSIONS = 12;
+function nextReminderKey() { return 'fcf_next_reminder_' + (ST.user ? ST.user.id : ''); }
+function nextReminderAt() {
+  let at = 0; try { at = parseInt(localStorage.getItem(nextReminderKey()) || '0', 10) || 0; } catch (e) {}
+  return at > Date.now() ? at : 0;
+}
+// About the same time of day, but never before 8 in the morning or after 8 at
+// night: a late workout must not become a late alarm.
+function nextReminderTime(days, now) {
+  const d = new Date(now || Date.now()); d.setDate(d.getDate() + days);
+  if (d.getHours() < 8) d.setHours(8, 0, 0, 0); else if (d.getHours() >= 20) d.setHours(20, 0, 0, 0);
+  return d;
+}
+function nextReminderHtml() {
+  if (!timerAlertsSupported() || !ST.user || ST.trainingFor || memberSessions().length > NEXT_REMINDER_MAX_SESSIONS) return '';
+  const at = nextReminderAt();
+  const btn = (label, fn) => '<button class="btn btn-outline" style="flex:1;padding:12px 4px;text-transform:none;letter-spacing:0" onclick="' + fn + '">' + label + '</button>';
+  return '<div class="card mt16" id="nextReminderCard">' + (at
+    ? '<div style="font-size:1rem;font-weight:600;margin-bottom:4px">Reminder set</div><div style="font-size:0.8125rem;color:var(--muted);line-height:1.6">' +
+      new Date(at).toLocaleDateString('en-US', { weekday: 'long' }) + ' at ' + new Date(at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) + '. It needs notifications turned on for this app in iPhone Settings.</div>' +
+      '<button class="btn-ghost" style="font-size:0.8125rem;padding:12px 0 0" onclick="haptic(\'light\');nextReminderClear();nextReminderRedraw()">Cancel it</button>'
+    : '<div style="font-size:1rem;font-weight:600;margin-bottom:4px">When is the next one?</div><div style="font-size:0.8125rem;color:var(--muted);line-height:1.6;margin-bottom:12px">Pick a day and your phone reminds you once.</div>' +
+      '<div style="display:flex;gap:8px">' + btn('Tomorrow', 'nextReminderSet(1)') + btn('In 2 days', 'nextReminderSet(2)') + btn('In 3 days', 'nextReminderSet(3)') + '</div>') + '</div>';
+}
+function nextReminderRedraw() { const c = document.getElementById('nextReminderCard'); if (c) c.outerHTML = nextReminderHtml(); }
+function nextReminderSet(days) {
+  const at = nextReminderTime(days).getTime();
+  if (!scheduleTimerAlert(NEXT_REMINDER_ID, Math.round((at - Date.now()) / 1000), 'Your next workout', 'You picked today. Ten minutes in your room counts.')) { showToast('Could not set the reminder.'); return; }
+  haptic('success');
+  try { localStorage.setItem(nextReminderKey(), String(at)); } catch (e) { /* still rings */ }
+  scheduleNotifications();   // moves the fixed 3-day reminder past the day they picked
+  nextReminderRedraw();
+}
+// For someone who has not logged a workout: three days after they last opened
+// the app, at a decent hour, and gone once they train.
+const FIRST_NUDGE_ID = 'first_workout';
+function firstNudge(neverTrained) {
+  if (!timerAlertsSupported() || !ST.user) return;
+  if (!neverTrained) { if ((ST.sessionCache || []).length) cancelTimerAlert(FIRST_NUDGE_ID); return; }
+  scheduleTimerAlert(FIRST_NUDGE_ID, Math.round((nextReminderTime(3).getTime() - Date.now()) / 1000), 'Ten minutes, no gym', 'Tap where you are and start a short workout. No setup needed.');
+}
+function nextReminderClear() {
+  if (!nextReminderAt()) return;
+  try { localStorage.removeItem(nextReminderKey()); } catch (e) {}
+  cancelTimerAlert(NEXT_REMINDER_ID);
 }
 
 // Chad, Dec 12 2026: "I want the social crew to be more active." The feed
@@ -21398,7 +21721,7 @@ async function importOuraWorkout(ouraEvent, exDef) {
     // case so it isn't queued for a retry that would just fail again.
     if (e.code !== '23505') {
       console.warn('importOuraWorkout insert failed:', e);
-      localStorage.setItem('fcf_session_oura_' + ouraEvent.id, JSON.stringify(session));
+      savePendingSession(session, 'oura_' + ouraEvent.id);
     }
   }
   if (!ST.sessionCache.find(s => s.ouraWorkoutId === ouraEvent.id)) ST.sessionCache.push(session);
@@ -22177,7 +22500,7 @@ function renderProfile(p) {
   const _derivedAge = ageToday();
   const _shownAge = _derivedAge != null ? _derivedAge : (ST.age || null);
   parts.push('<div class="field"><label>Date of Birth <span class="info-i" onclick="showBioInfo(\'age\')">i</span></label>');
-  parts.push('<input id="bmDob" type="date" max="'+localDateStr(new Date())+'" value="'+(ST.dob||'')+'">');
+  parts.push('<input id="bmDob" type="date" aria-label="Date of birth" max="'+localDateStr(new Date())+'" value="'+(ST.dob||'')+'">');
   parts.push('<div style="font-size:0.6875rem;color:var(--muted);margin-top:4px">' +
     (_derivedAge != null ? 'That makes you ' + _derivedAge + '.'
       : _shownAge != null ? 'Currently recorded as ' + _shownAge + '. Add your date of birth so it stays right as you age.'
@@ -22205,7 +22528,7 @@ function renderProfile(p) {
   parts.push('<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">');
   Object.keys(GOALS).forEach(gid => {
     const g = GOALS[gid];
-    parts.push('<div class="env-btn '+(ST.goal===gid?'sel':'')+'" style="position:relative" onclick="selectGoal(\''+gid+'\')">');
+    parts.push('<div role="button" class="env-btn '+(ST.goal===gid?'sel':'')+'" style="position:relative" onclick="selectGoal(\''+gid+'\')">');
     parts.push('<div class="ei">'+g.icon+'</div><div class="el">'+g.label+'</div>');
     parts.push('<div style="font-size:0.5625rem;color:var(--muted);margin-top:3px;line-height:1.3">'+g.desc+'</div>');
     parts.push('</div>');
@@ -22219,9 +22542,9 @@ function renderProfile(p) {
   parts.push('<div class="card mb12">');
   parts.push('<div class="section-label" style="margin-top:0">FITNESS LEVEL</div>');
   parts.push('<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px">');
-  parts.push('<div class="env-btn '+(ST.level==='beginner'?'sel':'')+'" onclick="syncBodyMetricsFieldsToState();ST.level=\'beginner\';saveGoalLevel();renderPage()"><div class="ei">🌱</div><div class="el">BEGINNER</div></div>');
-  parts.push('<div class="env-btn '+(ST.level==='intermediate'?'sel':'')+'" onclick="syncBodyMetricsFieldsToState();ST.level=\'intermediate\';saveGoalLevel();renderPage()"><div class="ei">⚡</div><div class="el">INTERMED.</div></div>');
-  parts.push('<div class="env-btn '+(ST.level==='advanced'?'sel':'')+'" onclick="syncBodyMetricsFieldsToState();ST.level=\'advanced\';saveGoalLevel();renderPage()"><div class="ei">🔥</div><div class="el">ADVANCED</div></div>');
+  parts.push('<div role="button" class="env-btn '+(ST.level==='beginner'?'sel':'')+'" onclick="syncBodyMetricsFieldsToState();ST.level=\'beginner\';saveGoalLevel();renderPage()"><div class="ei">🌱</div><div class="el">BEGINNER</div></div>');
+  parts.push('<div role="button" class="env-btn '+(ST.level==='intermediate'?'sel':'')+'" onclick="syncBodyMetricsFieldsToState();ST.level=\'intermediate\';saveGoalLevel();renderPage()"><div class="ei">⚡</div><div class="el">INTERMED.</div></div>');
+  parts.push('<div role="button" class="env-btn '+(ST.level==='advanced'?'sel':'')+'" onclick="syncBodyMetricsFieldsToState();ST.level=\'advanced\';saveGoalLevel();renderPage()"><div class="ei">🔥</div><div class="el">ADVANCED</div></div>');
   parts.push('</div>');
   const freq = FREQUENCY_GUIDE[ST.level];
   parts.push('<div class="divider"></div>');
@@ -25120,6 +25443,10 @@ function getTodayContext() {
   // Schedule Source preference — meaning this banner ignored the toggle
   // entirely while every other schedule-dependent display respected it.
   const sched = scheduleContextForToday(getActiveSchedule().events, now);
+  // Where they are between legs. A schedule with only flights on it has no
+  // layover event to read, so this uses the same reasoning Preflight does.
+  sched.hereAirport = sched.layoverAirport || (inferCurrentLayover(getActiveSchedule().events) || {}).airport || null;
+  if (sched.hereAirport && sched.hereAirport === String(ST.homeBase || '').trim().toUpperCase()) sched.hereAirport = null; // home
   const meals = ST.todaysMeals || [];
   const consumed = sumMealNutrients(meals.flatMap(m => m.meal_data?.items || []));
   const g = ST.nutritionGoals && ST.nutritionGoals.mode !== 'none' ? ST.nutritionGoals : null;
@@ -25480,8 +25807,17 @@ function buildTodayBriefing(ctx) {
   //   - how heavy the day was (legs flown) and last night's sleep:
   //     either one turns a full session into a moderate one, both together
   //     into a wind-down evening.
-  if (sched.legsCompleted > 0 && sched.legsRemaining === 0) {
-    const endStr = sched.dutyEndsAt ? new Date(sched.dutyEndsAt).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}) : null;
+  // BUG FIX (Dec 22 2026): this asked whether the whole TRIP was over, so on
+  // every layover evening before the last day, in the hotel with the night
+  // free, it was skipped and a card with nothing to say was shown instead.
+  const flownToday = sched.legsTodayCompleted > 0 && sched.legsTodayRemaining === 0;
+  // A trip that ended just before midnight still counts for a few hours; the
+  // next morning is a new day, not "done flying, then dinner".
+  const justOver = sched.legsCompleted > 0 && sched.legsRemaining === 0 && (ctx.now || new Date()).getTime() - sched.dutyEndsAt < 6 * 3600000;
+  if (flownToday || justOver) {
+    const endMs = flownToday && sched.lastDutyEndedAt ? sched.lastDutyEndedAt : sched.dutyEndsAt;
+    const doneHead = sched.hereAirport ? 'Layover in ' + sched.hereAirport : 'Done flying for the day';
+    const endStr = endMs ? new Date(endMs).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}) : null;
     const legs = sched.legsTodayCompleted || 0;
     const sleep = oura.sleep;
     const heavyDay = legs >= DONE_FLYING_HEAVY_LEGS;
@@ -25495,21 +25831,21 @@ function buildTodayBriefing(ctx) {
     const landed = (endStr ? 'Last leg landed at ' + endStr + (why ? ' after ' + why : '') + '. ' : (why ? 'After ' + why + '. ' : ''));
     if (earlyReport) {
       const rt = new Date(reportMs).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
-      return { tone:'rest', headline:'Done flying for the day',
+      return { tone:'rest', headline: doneHead,
         body: landed + 'First leg tomorrow at ' + rt + ', so tonight is about sleep: eat, wind down, and get to bed. Train on a later day.',
         action:null };
     }
     if (late || (heavyDay && poorSleep)) {
-      return { tone:'rest', headline:'Done flying for the day',
+      return { tone:'rest', headline: doneHead,
         body: landed + 'Make tonight a wind-down, not a training session: eat, stretch if you like, and protect your sleep.',
         action:{ label:'Start a light session', fn:"switchTab('preflight')" } };
     }
     if (heavyDay || poorSleep) {
-      return { tone:'ease', headline:'Done flying for the day',
+      return { tone:'ease', headline: doneHead,
         body: landed + 'Keep it moderate tonight: mobility or an easy session, not a hard one.',
         action:{ label:'Start a session', fn:"switchTab('preflight')" } };
     }
-    return { tone:'go', headline:'Done flying for the day',
+    return { tone:'go', headline: doneHead,
       body:(endStr ? 'Last leg landed at '+endStr+'. ' : '')+'This is your window: a full session now, then dinner, and you\'re still in good shape for tomorrow.',
       action:{ label:'Start a workout', fn:"switchTab('preflight')" } };
   }
@@ -25558,13 +25894,29 @@ function buildTodayBriefing(ctx) {
   // Checks flightsToday specifically, not todayEvents.length — a
   // duty-free block IS a today-event, so counting raw events never
   // recognized a genuinely open day.
+  // A day between two legs away from home is a hotel day, not a day off.
+  if (sched.hasSchedule && sched.flightsToday === 0 && sched.hereAirport) {
+    return { tone:'go', headline:'Layover in ' + sched.hereAirport, body:'No flying today. The hotel gym or your room is enough: pick one on the next screen.',
+      action:{ label:'Start a workout', fn:"switchTab('preflight')" } };
+  }
   if (sched.hasSchedule && sched.flightsToday === 0) {
     return { tone:'go', headline:'No duty today',
       body:'Nothing on the schedule. Best chance this week for a full session with real equipment.',
       action:{ label:'Start a workout', fn:"switchTab('preflight')" } };
   }
 
-  // 9. Fallback — still actionable, never a dead end.
+  // 9. Fallback: still actionable, never a dead end. With history it says
+  // what was last and what comes next, instead of asking for a schedule the
+  // checklist right below already asks for.
+  const past = memberSessions(), lastOne = past[past.length - 1], lastMajor = lastMajorSessions(1)[0];
+  if (lastOne) {
+    const next = getRecommendedNext();
+    const inPlan = !ST.activeCustomProfileId && WORKOUTS.comm[next] && (!lastMajor || WORKOUTS.comm[lastMajor.muscle_group]);
+    const was = 'Your last workout was ' + lastWorkoutWhen(lastOne.date, ctx.now) + ': ' + crewEsc(String(lastOne.muscle_group || 'Workout')) + '.';
+    return { tone:'neutral', headline: inPlan ? 'Next up: ' + next : hour < 11 ? 'Good morning' : hour < 17 ? 'Afternoon check-in' : 'Evening check-in',
+      body: was + (inPlan && next !== 'Walk' && next !== 'Run' ? ' Short on time? Pick the minutes you have on the next screen.' : ''),
+      action:{ label:'Start a workout', fn: inPlan ? "selectMissionProfile('" + next + "');switchTab('preflight')" : "switchTab('preflight')" } };
+  }
   return { tone:'neutral', headline: hour < 11 ? 'Good morning' : hour < 17 ? 'Afternoon check-in' : 'Evening check-in',
     body: ST.flightSchedule ? 'Nothing pressing on the schedule right now.' : 'Upload your crew schedule in Data & Import/Export and this gets a lot more specific.',
     action:{ label:'Start a workout', fn:"switchTab('preflight')" } };
@@ -25575,8 +25927,8 @@ function buildTodayBriefing(ctx) {
 function buildTodayGaps(ctx) {
   const gaps = [];
   const { nutrition, training, hour } = ctx;
-  if (ST.trackNutrition && !nutrition.mealCount && hour >= 11) gaps.push({ icon:'🍽️', text:'Nothing logged yet today', fn:"switchTab('nutrition')" });
-  else if (ST.trackNutrition && nutrition.goals && nutrition.proteinPct !== null && nutrition.proteinPct < 70 && hour >= 15) {
+  if (ST.trackNutrition && !nutrition.mealCount && hour >= 11 && !(ST.neverLogged && ST.neverLogged.food)) gaps.push({ icon:'🍽️', text:'No meals logged yet today', fn:"switchTab('nutrition')" });
+  else if (ST.trackNutrition && nutrition.goals && nutrition.proteinPct !== null && nutrition.proteinPct < 70 && hour >= 15 && (nutrition.mealCount || !(ST.neverLogged && ST.neverLogged.food))) {
     gaps.push({ icon:'🥩', text:'Protein at '+nutrition.proteinPct+'% of target', fn:"switchTab('nutrition')" });
   }
   // Steps are not listed here (Chad, Nov 16 2026): the count is already at
@@ -25605,6 +25957,24 @@ function buildTodayGaps(ctx) {
 // see updateOuraTopSection() below. The "still open" gaps section
 // deliberately stays out of this: it's schedule/logging-state driven,
 // not something a fresh Oura reading changes.
+// This week's workouts, Monday to Sunday, for anyone who has logged one.
+// Trends had this and Today did not, so opening the app never showed what a
+// member had already done. A runner has a week bar of their own just below.
+function trainingWeekHtml(now) {
+  const list = memberSessions();
+  if (!list.length || isRunner()) return '';
+  const start = weekStartStr(now), today = localDateStr(now), days = new Set(list.map(x => localDateStr(new Date(x.date))));
+  const week = [0, 1, 2, 3, 4, 5, 6].map(i => shiftDateStr(start, i));
+  const n = list.filter(x => { const d = localDateStr(new Date(x.date)); return d >= start && d <= today; }).length;
+  const line = n ? n + (n === 1 ? ' workout' : ' workouts') + ' this week' : 'This week';
+  return '<div id="trainingWeek" class="fb" role="button" tabindex="0" aria-label="' + line + '. Open Trends" onclick="switchTab(\'trends\')" style="cursor:pointer;gap:12px;align-items:center;margin:-4px 0 14px;min-height:44px">' +
+    '<span style="font-size:0.8125rem;color:var(--text)">' + line + '</span>' +
+    '<span aria-hidden="true" style="display:flex;gap:5px">' + week.map((d, i) => {
+      const hit = days.has(d);
+      return '<span style="width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:0.625rem;' +
+        (hit ? 'background:var(--green-fill);color:var(--on-green);font-weight:700' : 'color:var(--muted);border:1px solid ' + (d === today ? 'var(--gold)' : 'var(--border)')) + '">' + (hit ? '✓' : 'MTWTFSS'[i]) + '</span>';
+    }).join('') + '</span></div>';
+}
 function buildOuraTopSectionHTML(ctx) {
   const brief = buildTodayBriefing(ctx);
   const toneColor = { go:'var(--green)', ease:'var(--amber)', rest:'var(--blue)', neutral:'var(--muted)' }[brief.tone];
@@ -25616,6 +25986,7 @@ function buildOuraTopSectionHTML(ctx) {
   if (ctx.oura.steps !== null && !activeStepGoal()) parts.push('<span onclick="openStepGoal()" style="cursor:pointer;font-family:var(--mono);font-size:0.75rem;color:var(--text)">'+ctx.oura.steps.toLocaleString()+' <span style="font-size:0.5625rem;color:var(--muted);letter-spacing:.1em">STEPS</span></span>');
   parts.push('</div>');
   noteStepsToday(ctx.oura.steps);
+  parts.push(trainingWeekHtml(ctx.now));
   parts.push(runWeekProgressHtml());
   parts.push(stepGoalProgressHtml(ctx.oura.steps));
 
@@ -26010,6 +26381,48 @@ function setupIncomplete() { return setupRemaining() > 0; }
 // The guided setup pass: no back link, a Done button at the end.
 function openGuidedSetup() { ST.firstRun = true; switchTab('profile'); }
 
+// ── GOAL AND LEVEL, TWO TAPS ───────────────────────────────────────────────
+// Dec 22 2026: "Build my next workout. It takes about a minute" opened the
+// whole profile page, 3,700 pixels of picture, units, birthday, medication and
+// tracking switches, with the goal half way down and Done at the very end. A
+// plan needs two answers. This asks those two and shows what comes next. The
+// rest stays on the profile page and the checklist.
+const PLAN_GOAL_ORDER = ['longevity', 'fatloss', 'muscle', 'strength', 'walking', 'runner', 'chest', 'glute', 'jump'];
+const PLAN_LEVELS = [['beginner', '🌱', 'New to it, or coming back'], ['intermediate', '⚡', 'Training most weeks already'], ['advanced', '🔥', 'Years of steady training']];
+let _planGoal = null;
+function planPickerRow(icon, title, sub, fn) {
+  return '<button class="btn btn-outline mb8" style="display:flex;align-items:center;gap:14px;text-align:left;text-transform:none;letter-spacing:0;padding:12px 16px;min-height:56px" onclick="' + fn + '"><span style="font-size:1.25rem;line-height:1">' + icon + '</span>' +
+    '<span style="flex:1;min-width:0"><span style="display:block;font-size:0.9375rem;font-weight:600">' + title + '</span><span style="display:block;font-size:0.75rem;font-weight:400;color:var(--muted);margin-top:2px;line-height:1.4">' + sub + '</span></span></button>';
+}
+function planPickerSheet(title, sub, body) {
+  const root = document.getElementById('modalRoot'); if (!root) return;
+  root.innerHTML = '<div class="modal-bg" onclick="if(event.target===this)closeModal()"><div class="modal-sheet" id="planPicker" role="dialog" aria-label="' + title + '"><div class="modal-handle"></div>' +
+    '<div class="modal-title">' + title + '</div><div style="font-size:0.8125rem;color:var(--muted);line-height:1.55;margin-bottom:14px">' + sub + '</div>' + body + '</div></div>';
+}
+function openPlanPicker() {
+  _planGoal = null;
+  const keys = PLAN_GOAL_ORDER.filter(k => GOALS[k]).concat(Object.keys(GOALS).filter(k => !PLAN_GOAL_ORDER.includes(k)));
+  planPickerSheet('What do you want from training?', 'Step 1 of 2. You can change it any time.',
+    keys.map(k => planPickerRow(GOALS[k].icon, GOALS[k].label, GOALS[k].desc, "planPickGoal('" + k + "')")).join('') +
+    '<button class="btn-ghost" style="display:block;width:100%;text-align:center;font-size:0.8125rem;padding:10px 0" onclick="closeModal()">Not now</button>');
+}
+function planPickGoal(k) {
+  haptic('selection'); _planGoal = k;
+  planPickerSheet('How much have you trained lately?', 'Step 2 of 2. This sets how many exercises you get.',
+    PLAN_LEVELS.map(([l, icon, sub]) => planPickerRow(icon, l[0].toUpperCase() + l.slice(1), sub, "planPickLevel('" + l + "')")).join('') +
+    '<button class="btn-ghost" style="display:block;width:100%;text-align:center;font-size:0.8125rem;padding:10px 0" onclick="openPlanPicker()">← Back</button>');
+}
+function planPickLevel(l) {
+  if (!GOALS[_planGoal]) { openPlanPicker(); return; }
+  haptic('success');
+  ST.level = l;
+  selectGoal(_planGoal);   // saves goal and level together, and picks what is next
+  const trained = memberSessions().some(x => isSessionOnLocalDay(x, new Date()));
+  const days = _planGoal === 'walking' ? 'A walk most days and two short strength sessions a week.' : _planGoal === 'runner' ? 'Runs on most training days and one strength day a week.' : FREQUENCY_GUIDE[l].days + ' days a week is the aim. Any day you can manage counts.';
+  planPickerSheet('Your plan is ready', days, '<div class="card" style="margin-bottom:14px"><div style="font-size:0.75rem;color:var(--muted)">Next up</div><div style="font-size:1.0625rem;font-weight:700;margin-top:2px">' + ST.muscleGroup + '</div></div>' +
+    '<button class="btn btn-gold" onclick="closeModal();' + (trained ? "ST.lastDebrief=null;switchTab('today')" : "switchTab('preflight')") + '">' + (trained ? 'Done for today' : 'See the workout') + '</button>');
+}
+
 // ── FIRST FLIGHT ─────────────────────────────────────────────────────────
 // Dec 22 2026, from the numbers: 78 people had signed up and 12 had ever
 // logged a workout. A new member landed on a settings form six screens long,
@@ -26031,7 +26444,40 @@ function firstVisitQuiet(now) {
   const born = Date.parse(ST.user.created_at || '');
   return born > 0 && (now || Date.now()) - born < 24 * 3600 * 1000;
 }
-function firstFlightWorkout(where) {
+// `done` is how many of these short sessions they have finished. Every other
+// one is the second version, so the next workout is never the same five moves
+// again, and from the third on each main move gets one more set.
+function firstFlightWorkout(where, done) {
+  const wk = done % 2 ? secondFlightMoves(where) : firstFlightMoves(where);
+  if (wk && done >= 2) ['takeoff', 'enroute'].forEach(ph => { wk[ph] = wk[ph].map(e => Object.assign({}, e, { sets: 3, target: String(e.target).replace(/^2(?=\s*[x\u00d7])/i, '3') })); });
+  return wk;
+}
+function secondFlightMoves(where) {
+  const as = (id, target, note) => starterFrom(id, target, 2, note);
+  if (where === 'room') return {
+    taxi: [SS_MARCH],
+    takeoff: [
+      as('r_lb_er4', '2\u00d76/leg', 'Step back, lower the back knee toward the floor, push through the front heel to stand. Easier: hold the desk or a wall and take a shorter step.'),
+      as('r_up_er4', '2\u00d720s', 'Forearms on the floor, straight line from head to heels. Easier: knees down, or hands on the edge of the bed.'),
+    ],
+    enroute: [as('r_lg_er4', '2\u00d78/side', 'On hands and knees, reach one arm forward and the opposite leg back, pause, and swap. Keep your hips level.')],
+    landing: [SS_CALF_STRETCH],
+  };
+  if (where === 'gym') return {
+    taxi: [SS_MARCH],
+    takeoff: [
+      as('c_lg_to1', '2\u00d710', 'Hold one light dumbbell at your chest, sit down between your hips, stand up tall. Start lighter than you think.'),
+      as('h_up_to2', '2\u00d710', 'Two light dumbbells, or one held in both hands. Press from your shoulders to overhead, lower slowly. Sit on the bench if that feels steadier.'),
+    ],
+    enroute: [
+      as('h_lb_to2', '2\u00d710', 'Dumbbells in front of your thighs, soft knees. Push your hips back until you feel your hamstrings, then stand up. Keep your back flat.'),
+      as('r_up_er4', '2\u00d720s', 'Forearms on the floor or a mat, straight line from head to heels. Easier: knees down.'),
+    ],
+    landing: [SS_CALF_STRETCH],
+  };
+  return null;
+}
+function firstFlightMoves(where) {
   const find = (env, mg, name) => ['taxi', 'takeoff', 'enroute', 'landing'].map(ph => (WORKOUTS[env][mg][ph] || []).find(e => e.name === name)).find(Boolean);
   const as = (e, target, sets, note) => Object.assign({}, e, { target, sets, note });
   if (where === 'room') return {
@@ -26061,7 +26507,7 @@ function startFirstFlight(where) {
   haptic('light');
   firstFlightNote(where);
   if (where === 'walk') { startQuickCardio('Walk'); return; }
-  const wk = firstFlightWorkout(where);
+  const wk = firstFlightWorkout(where, starterSessionsDone());
   if (!wk || ST.workout) { engageWorkout(); return; }
   if (!ST._quickPrevMg) ST._quickPrevMg = ST.muscleGroup;
   ST.muscleGroup = 'Starter Strength';
@@ -26072,35 +26518,74 @@ function startFirstFlight(where) {
 }
 // Which door people take, so the next change is made from numbers too.
 function firstFlightNote(where) {
-  try { SB.from('app_diag').insert({ user_id: ST.user.id, kind: 'first_flight', data: { where, v: FCF_VERSION } }).then(() => {}, () => {}); } catch (e) { /* never in the way */ }
+  try { SB.from('app_diag').insert({ user_id: ST.user.id, kind: 'first_flight', data: { where, n: memberSessions().length, v: FCF_VERSION } }).then(() => {}, () => {}); } catch (e) { /* never in the way */ }
 }
 function hideFirstFlight() {
   try { localStorage.setItem(firstFlightHiddenKey(), '1'); } catch (e) {}
   firstFlightNote('hidden');
   renderPage();
 }
-function firstFlightHtml() {
-  if (!firstFlightVisible()) return '';
-  const row = (where, icon, title, sub) =>
-    '<button class="btn btn-outline mb8" style="display:flex;align-items:center;gap:14px;text-align:left;text-transform:none;letter-spacing:0;padding:14px 16px;min-height:64px" onclick="startFirstFlight(\'' + where + '\')">' +
+function firstFlightRow(where, icon, title, sub) {
+  return '<button class="btn btn-outline mb8" style="display:flex;align-items:center;gap:14px;text-align:left;text-transform:none;letter-spacing:0;padding:14px 16px;min-height:64px" onclick="startFirstFlight(\'' + where + '\')">' +
     '<span style="font-size:1.375rem;line-height:1">' + icon + '</span><span style="flex:1;min-width:0"><span style="display:block;font-size:0.9375rem;font-weight:600">' + title + '</span>' +
     '<span style="display:block;font-size:0.75rem;font-weight:400;color:var(--muted);margin-top:2px;line-height:1.4">' + sub + '</span></span><span style="color:var(--muted)">›</span></button>';
+}
+const FIRST_FLIGHT_ROOM = 'In a hotel room or at home', FIRST_FLIGHT_GYM = 'At a gym', FIRST_FLIGHT_WALK = 'Heading out for a walk';
+function firstFlightHtml() {
+  if (!firstFlightVisible()) return '';
+  const row = firstFlightRow;
   return '<div class="card mb12" id="firstFlightCard" style="border-color:var(--gold)">' +
     '<div style="font-size:1.25rem;font-weight:700;margin-bottom:4px">Where are you right now?</div>' +
     '<div style="font-size:0.8125rem;color:var(--muted);line-height:1.55;margin-bottom:14px">Tap one and start. No setup needed.</div>' +
-    row('room', '🏨', 'In a hotel room or at home', 'About 10 minutes, no equipment') +
-    row('gym', '🏋️', 'At a gym', 'About 15 minutes, a bench and one dumbbell') +
-    row('walk', '🚶', 'Heading out for a walk', routeRecorderAvailable() ? 'Any length, with your route on a map' : 'Any length, timed as you go') +
-    '<div class="fb" style="gap:12px;margin-top:4px"><button class="btn-ghost" style="font-size:0.8125rem;padding:10px 0" onclick="haptic(\'light\');openGuidedSetup()">Set up my full plan</button>' +
+    row('room', '🏨', FIRST_FLIGHT_ROOM, 'About 10 minutes, no equipment') +
+    row('gym', '🏋️', FIRST_FLIGHT_GYM, 'About 15 minutes, a bench and one dumbbell') +
+    row('walk', '🚶', FIRST_FLIGHT_WALK, routeRecorderAvailable() ? 'Any length, with your route on a map' : 'Any length, timed as you go') +
+    '<div class="fb" style="gap:12px;margin-top:4px"><button class="btn-ghost" style="font-size:0.8125rem;padding:10px 0" onclick="haptic(\'light\');openPlanPicker()">Set up my full plan</button>' +
     '<button class="btn-ghost" style="font-size:0.8125rem;color:var(--muted);padding:10px 0" onclick="hideFirstFlight()">Look around first</button></div></div>';
+}
+// ── THE NEXT ONE ───────────────────────────────────────────────────────────
+// Dec 22 2026, from the numbers: half of everyone who logged a workout logged
+// exactly one. Coming back showed them a page that did not know they had ever
+// trained ("Afternoon check-in", 0 of 5 set up) and a workout far harder than
+// the one they had done. Until they pick a goal, the first few visits after a
+// workout ask the same one question, say what they did last, and start
+// something new in one tap.
+const NEXT_FLIGHT_MAX = 6;
+function memberSessions() { return (ST.sessionCache || []).filter(x => x && x.date && !x.importedFromOura && !isNaN(new Date(x.date).getTime())).sort((a, b) => new Date(a.date) - new Date(b.date)); }
+function starterSessionsDone() { return memberSessions().filter(x => x.muscle_group === 'Starter Strength').length; }
+function nextFlightVisible(now) {
+  if (!ST.user || ST.workout || ST.trainingFor || ST.isTrainer || ST.goalPicked || !ST.sessionsKnown) return false;
+  const list = memberSessions();
+  if (!list.length || list.length > NEXT_FLIGHT_MAX) return false;
+  if (list.some(x => isSessionOnLocalDay(x, now || new Date()))) return false;   // done for today
+  return !list.some(x => isRotationStep(x) && x.muscle_group !== 'Starter Strength');
+}
+// "yesterday", "on Sunday", "on Dec 2": how a person says when.
+function lastWorkoutWhen(iso, now) {
+  const d = new Date(iso), n = now || new Date();
+  const days = Math.round((new Date(n.getFullYear(), n.getMonth(), n.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
+  return days <= 0 ? 'today' : days === 1 ? 'yesterday' : days < 7 ? 'on ' + d.toLocaleDateString('en-US', { weekday: 'long' }) : 'on ' + d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+function nextFlightHtml() {
+  if (!nextFlightVisible()) return '';
+  const list = memberSessions(), last = list[list.length - 1], done = starterSessionsDone();
+  const mins = done >= 2 ? 15 : 10;
+  const sub = where => { const w = firstFlightWorkout(where, done); return 'About ' + (where === 'gym' ? mins + 5 : mins) + ' minutes: ' + [...w.takeoff, ...w.enroute].slice(0, 3).map(e => e.name.replace(/\s*\([^)]*\)/g, '').toLowerCase().replace(/^(db|kettlebell|dumbbell) /, '').replace('romanian', 'Romanian')).join(', '); };
+  return '<div class="card mb12" id="nextFlightCard" style="border-color:var(--gold)">' +
+    '<div style="font-size:1.25rem;font-weight:700;margin-bottom:4px">Ready for number ' + (list.length + 1) + '?</div>' +
+    '<div style="font-size:0.8125rem;color:var(--muted);line-height:1.55;margin-bottom:14px">Your last workout was ' + lastWorkoutWhen(last.date) + ': ' + crewEsc(String(last.muscle_group || 'Workout')) + '. Where are you now?</div>' +
+    firstFlightRow('room', '🏨', FIRST_FLIGHT_ROOM, sub('room')) +
+    firstFlightRow('gym', '🏋️', FIRST_FLIGHT_GYM, sub('gym')) +
+    firstFlightRow('walk', '🚶', FIRST_FLIGHT_WALK, routeRecorderAvailable() ? 'Any length, with your route on a map' : 'Any length, timed as you go') +
+    '<button class="btn-ghost" style="font-size:0.8125rem;padding:10px 0;margin-top:4px" onclick="haptic(\'light\');openPlanPicker()">Pick a goal and get a full plan</button></div>';
 }
 // After the first workout, and only then: the one bit of setup that makes
 // the next workout theirs.
 function firstDebriefHtml() {
   if (ST.trainingFor || ST.goalPicked || (ST.sessionCache || []).length !== 1) return '';
   return '<div class="card mt16" id="firstDebriefCard" style="border-color:var(--gold)"><div style="font-size:1rem;font-weight:600;margin-bottom:4px">First one in the logbook.</div>' +
-    '<div style="font-size:0.8125rem;color:var(--muted);line-height:1.6;margin-bottom:12px">Pick a goal and your level and the next workout is built for you. It takes about a minute.</div>' +
-    '<button class="btn btn-gold" onclick="haptic(\'light\');ST.lastDebrief=null;openGuidedSetup()">Build my next workout</button></div>';
+    '<div style="font-size:0.8125rem;color:var(--muted);line-height:1.6;margin-bottom:12px">Two taps, your goal and your level, and the next workout is built for you.</div>' +
+    '<button class="btn btn-gold" onclick="haptic(\'light\');openPlanPicker()">Build my next workout</button></div>';
 }
 
 function getSetupChecklist() {
@@ -26109,7 +26594,7 @@ function getSetupChecklist() {
   const hasWearable = !!(ST.ouraConnected || ST.healthkit?.granted);
   return [
     { icon: '🎯', label: 'Pick your mission and level', done: !!(ST.goalPicked || (ST.sessionCache || []).length > 1),
-      hint: 'Builds the right program for you', go: "openGuidedSetup()" },
+      hint: 'Builds the right program for you', go: "openPlanPicker()" },
     { icon: '⚖️', label: 'Add sex and bodyweight', done: !!(ST.sex && ST.lastWeight),
       hint: 'Powers strength scoring and fuel targets', go: "switchTab('profile')" },
     { icon: '📅', label: isNative ? 'Connect your calendar' : 'Upload your schedule', done: hasSchedule,
@@ -26146,7 +26631,7 @@ function buildSetupChecklistHTML() {
   parts.push('<div style="height:4px;background:var(--border);border-radius:2px;margin-bottom:12px"><div style="height:4px;width:'+Math.round(doneCount/items.length*100)+'%;background:var(--gold);border-radius:2px"></div></div>');
   items.forEach(i => {
     parts.push('<div class="fb" style="align-items:center;padding:8px 0;border-bottom:1px solid var(--border)" ' +
-      (i.done ? '' : 'onclick="haptic(\'light\');'+i.go+'"') + '>' +
+      (i.done ? '' : (i.skip ? '' : 'role="button" ') + 'onclick="haptic(\'light\');'+i.go+'"') + '>' +
       '<div style="width:22px;font-size:0.875rem;text-align:center;color:'+(i.done?'var(--green)':'var(--muted)')+'">'+(i.done?'✓':'○')+'</div>' +
       '<div style="flex:1;margin-left:8px"><div style="font-size:0.8125rem;font-weight:600;'+(i.done?'color:var(--muted);text-decoration:line-through':'')+'">'+i.icon+' '+i.label+'</div>' +
       (i.done ? '' : '<div style="font-size:0.6875rem;color:var(--muted)">'+i.hint+'</div>') + '</div>' +
@@ -26177,7 +26662,9 @@ function renderToday(p) {
   parts.push(firstFlight);
   // Its own "Start a workout" button would compete with the card above, and
   // without a ring or Apple Health there is nothing else in it yet.
-  const topIsBare = firstFlight && !ST.ouraConnected && !ST.healthReadiness && !ST.healthkit?.granted;
+  const nextFlight = nextFlightHtml();
+  parts.push(nextFlight);
+  const topIsBare = (firstFlight || nextFlight) && !ST.ouraConnected && !ST.healthReadiness && !ST.healthkit?.granted;
   parts.push('<div id="ouraTopSection"' + (topIsBare ? ' style="display:none"' : '') + '>'+buildOuraTopSectionHTML(ctx)+'</div>');
   if (!firstFlight) parts.push(buildSetupChecklistHTML());
   parts.push(roleCardHtml());
@@ -26208,7 +26695,7 @@ function renderToday(p) {
   const hasAnySchedule = ST.flightSchedule?.length || ST.calendarEvents?.length;
   // While the Preflight Checklist is up it already carries "Upload your
   // schedule"; the same ask a third time pushed food and water off screen.
-  if (!hasAnySchedule && !firstFlight && !buildSetupChecklistHTML()) {
+  if (!hasAnySchedule && !firstFlight && !nextFlight && !buildSetupChecklistHTML()) {
     const isNative = typeof FCFBridge !== 'undefined' && FCFBridge.isNative;
     if (isNative && !ST.calendarGranted) {
       parts.push('<div class="card mb12"><div style="font-size:1.0625rem;font-weight:600;letter-spacing:-.01em;margin-bottom:7px">📅 Connect your calendar</div><div style="font-size:0.8125rem;color:var(--muted);line-height:1.65;margin-bottom:14px">Grant calendar access and FCF will automatically detect your flights, layovers, and free time. No manual upload needed.</div><button class="btn btn-outline" onclick="if(typeof FCFBridge!==\'undefined\')FCFBridge.requestCalendar(ST.baseTimezone)">Connect Calendar</button></div>');
@@ -26411,14 +26898,14 @@ function renderToday(p) {
     parts.push('<div class="section-label">STILL OPEN</div>');
     parts.push('<div class="card mb12">');
     gaps.forEach(g => {
-      parts.push('<div class="fb" style="padding:9px 0;cursor:pointer" onclick="'+g.fn+'"><span style="font-size:0.8125rem">'+g.icon+' '+g.text+'</span><span style="color:var(--muted);font-size:0.875rem">›</span></div>');
+      parts.push('<div class="fb" role="button" style="padding:12px 0;cursor:pointer" onclick="'+g.fn+'"><span style="font-size:0.8125rem">'+g.icon+' '+g.text+'</span><span style="color:var(--muted);font-size:0.875rem">›</span></div>');
     });
     parts.push('</div>');
   }
 
   parts.push('<button class="btn btn-outline" onclick="quickLogMeal()">🍽️ Log a meal</button>');
   parts.push(todayWisdomCardHtml());
-  parts.push(whatsNewCardHtml());
+  if (!firstFlight) parts.push(whatsNewCardHtml()); // nothing is "new" to someone who has not started
   const html = parts.join('');
   // A repaint that produces the same markup (HealthKit arriving with no
   // visible change, say) is skipped entirely: nothing to redraw, and the
@@ -26569,13 +27056,33 @@ function renderNutritionGoalsSetup(p) {
   p.innerHTML = parts.join('');
 }
 
+// Dec 22 2026: this waited for the server before drawing anything, so on dead
+// hotel wifi Fuel was an empty page for six seconds, and "Log a meal" had
+// nowhere to put its form. Today now draws at once from the phone's copy and
+// is drawn again only if the server's answer is different.
 async function renderNutrition(p) {
-  const viewingToday = !ST.fuelDay;
-  if (viewingToday) {
-    await loadTodaysMeals();
-  } else if (!ST.fuelDayMeals) {
-    await loadMealsForDay(ST.fuelDay);
+  if (ST.fuelDay) {
+    if (!ST.fuelDayMeals) await loadMealsForDay(ST.fuelDay);
+    drawNutrition(p);
+    return;
   }
+  const from = fuelDayStart(null).getTime();
+  const held = (ST.todaysMeals || []).filter(m => new Date(m.logged_at).getTime() >= from);
+  ST.todaysMeals = held.length ? held : mealCacheInRange(from, Infinity);
+  const shown = JSON.stringify(ST.todaysMeals);
+  drawNutrition(p, true);
+  await loadTodaysMeals();
+  if (ST.tab !== 'nutrition' || ST.fuelDay) return;
+  if (JSON.stringify(ST.todaysMeals || []) === shown) { const w = document.getElementById('fuelWaiting'); if (w) w.textContent = 'Nothing logged yet today.'; fuelCoachLoad(); return; }
+  // A meal being typed in right now is not worth interrupting for a total.
+  const form = document.getElementById('mealBuilderRoot');
+  if (form && form.contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { fuelCoachLoad(); return; }
+  drawNutrition(p);
+  const slot = document.getElementById('mealBuilderRoot');
+  if (form && slot && form.childNodes.length) slot.replaceWith(form);
+}
+function drawNutrition(p, waiting) {
+  const viewingToday = !ST.fuelDay;
   const parts = [moreBackLink()];
 
   // Day stepper. The forward arrow is dimmed and inert on today rather than
@@ -26661,8 +27168,8 @@ async function renderNutrition(p) {
   }
 
   if (!meals.length) {
-    parts.push('<div class="alert alert-info mb12"><div class="alert-icon">🍽️</div><div>' +
-      (viewingToday ? 'Nothing logged yet today.' : 'Nothing logged on this day.') + '</div></div>');
+    parts.push('<div class="alert alert-info mb12"><div class="alert-icon">🍽️</div><div' + (waiting ? ' id="fuelWaiting"' : '') + '>' +
+      (waiting ? 'Checking for today\'s meals…' : viewingToday ? 'Nothing logged yet today.' : 'Nothing logged on this day.') + '</div></div>');
   } else {
     // Manifest style: grouped by meal type, each item with its own line and
     // calories, a timestamp per meal, and a subtotal — replacing the flatter
@@ -26693,8 +27200,10 @@ async function renderNutrition(p) {
 
   p.innerHTML = parts.join('');
   // Fired after innerHTML so the card element definitely exists
-  if (isPro() && hasScheduleForFueling) loadFuelLogistics();
+  // Not on the first draw: the coach must not be asked before today's meals are known.
+  if (!waiting) fuelCoachLoad();
 }
+function fuelCoachLoad() { if (isPro() && (ST.flightSchedule?.length || ST.calendarEvents?.length)) loadFuelLogistics(); }
 
 // ─── NUTRITION PLANNER (Pro; owner-only while in development, Nov 30 2026) ──
 // A week of meals laid over the flying schedule. The schedule work happens

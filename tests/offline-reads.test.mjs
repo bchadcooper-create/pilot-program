@@ -8,7 +8,7 @@ const t = (n, c, got) => { c ? (pass++, console.log('  ok   ' + n)) : (fail++, c
 
 const fns = ['deviceOffline', 'netQuery', 'devCacheGet', 'devCacheSet', 'mealCacheRows', 'mealCacheStore', 'mealCacheReplaceRange',
   'mealCacheInRange', 'mealCacheUpsert', 'mealCacheRemove', 'mealPendingGet', 'mealPendingSet', 'isLocalMealId', 'mealNetFailure', 'applyPendingMeals', 'loadTodaysMeals', 'loadRecentMealLogs', 'fuelDayStart', 'loadMealsForDay',
-  'deleteMealLog', 'loadSessionCache', 'sessionCacheOnDevice', 'sessionsFromRows'];
+  'deleteMealLog', 'pendingSessions', 'withPendingSessions', 'loadSessionCache', 'sessionCacheOnDevice', 'sessionsFromRows'];
 function world({ online = true, rows = [], hang = false, sessions = [] } = {}) {
   const mem = {};
   const localStorage = { getItem: k => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); }, removeItem: k => { delete mem[k]; } };
@@ -27,7 +27,7 @@ function world({ online = true, rows = [], hang = false, sessions = [] } = {}) {
   // Object.keys(localStorage) in loadSessionCache: give it a real-looking object.
   const lsProxy = new Proxy(localStorage, { ownKeys: () => Object.keys(mem), getOwnPropertyDescriptor: (o, k) => ({ enumerable: true, configurable: true, value: mem[k] }) });
   env.localStorage = lsProxy;
-  const code = [liftConst('MEAL_CACHE_DAYS'), liftConst('MEAL_PENDING'), liftConst('SESSION_CACHE_KEY'), 'let _sessionRetryTimer = null;', ...fns.map(lift)].join('\n\n');
+  const code = [liftConst('MEAL_CACHE_DAYS'), liftConst('MEAL_PENDING'), liftConst('SESSION_CACHE_KEY'), liftConst('SESSION_PENDING_PREFIX'), 'let _sessionRetryTimer = null;', ...fns.map(lift)].join('\n\n');
   const api = new Function(...Object.keys(env), code + '\nreturn {' + fns.join(',') + '};')(...Object.values(env));
   return { api, ST, mem, navigator, calls, set: o => { if ('rows' in o) rows = o.rows; if ('hang' in o) hang = o.hang; } };
 }

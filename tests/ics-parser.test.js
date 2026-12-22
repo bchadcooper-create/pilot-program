@@ -2687,6 +2687,27 @@ test('trip-block fallback: a trip day with no flights is not an open day (approv
   assertEqual(ctx.scheduleContextForToday(withFlights, L(9, 12)).tripBlock, null);
 });
 
+test('layover evenings and layover days are named, not skipped (found Dec 22)', () => {
+  const L = (d, h, m) => new Date(2026, 11, d, h, m || 0);
+  const leg = (o, dst, s, e) => ({ type: 'flight', title: o + '-' + dst, origin: o, destination: dst, start: s.toISOString(), end: e.toISOString() });
+  const brief = (ev, now, here, extra) => ctx.buildTodayBriefing({ now, hour: now.getHours(), sched: Object.assign(ctx.scheduleContextForToday(ev, now), { hereAirport: here }), oura: Object.assign({ readiness: null, sleep: null }, extra), training: {}, nutrition: { mealCount: 0 } });
+  // landed 12:30 PM, next leg 7:30 AM tomorrow: the trip is not over, today is
+  const over = [leg('PHX', 'SEA', L(22, 9, 30), L(22, 12, 30)), leg('SEA', 'PHX', L(23, 7, 30), L(23, 10, 30))];
+  let b = brief(over, L(22, 15, 30), 'SEA');
+  assertEqual(b.headline, 'Layover in SEA'); assertEqual(/12:30/.test(b.body) && !/10:30/.test(b.body), true, 'today\'s landing, not the trip\'s end: ' + b.body);
+  assertEqual(!!b.action, true, 'with a way to start');
+  b = brief(over, L(22, 20, 30), 'SEA');
+  assertEqual(b.tone, 'rest', 'a 7:30 AM leg within 12 hours still puts sleep first'); assertEqual(b.action, null);
+  // between two legs of the same day nothing changes
+  const turn = [leg('PHX', 'SEA', L(22, 9), L(22, 12)), leg('SEA', 'PHX', L(22, 18), L(22, 21))];
+  assertEqual(/Layover/.test(brief(turn, L(22, 13), 'SEA').headline), false, 'a turn is not a layover');
+  // a whole day away between two legs
+  const long = [leg('PHX', 'SEA', L(21, 15), L(21, 18)), leg('SEA', 'PHX', L(23, 7), L(23, 10))];
+  b = brief(long, L(22, 11), 'SEA');
+  assertEqual(b.headline, 'Layover in SEA', 'not "No duty today" with "real equipment"'); assertEqual(/No flying today/.test(b.body), true, b.body);
+  assertEqual(brief(long, L(22, 11), null).headline, 'No duty today', 'at home it is unchanged');
+});
+
 test('route maps: cleaned, private unless shared, kept with the saved session (requested Nov 22)', () => {
   // cleaning: both shapes accepted, bad fixes and repeats dropped, rounded to about a meter
   const raw = [[33.300001, -111.800004, 1], [33.300001, -111.800004, 2], { lat: 33.3011, lon: -111.8002 }, [0, 0], [91, 5], ['x', 3], { latitude: 33.3022, longitude: -111.8011 }];

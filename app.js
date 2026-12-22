@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.113.3 / 20261222_06
+ * Version/build: fcf-v5.113.4 / 20261222_07
  */
 
-const FCF_VERSION = 'fcf-v5.113.3';
-const FCF_BUILD   = '20261222_06';
+const FCF_VERSION = 'fcf-v5.113.4';
+const FCF_BUILD   = '20261222_07';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -8853,7 +8853,7 @@ function restoreTimerState() {
       ST.stopwatch = { active: true, seconds: Math.round((Date.now()-saved.stopwatch.startTs)/1000), exId: saved.stopwatch.exId, side: saved.stopwatch.side||null, interval: null, startTs: saved.stopwatch.startTs, targetSec: saved.stopwatch.targetSec||null, chimed: !!saved.stopwatch.chimed };
       ST.stopwatch.interval = setInterval(() => tickStopwatch(saved.stopwatch.exId, saved.stopwatch.side||null), 1000);
       // A walk still recording after the page reloaded keeps its live map.
-      try { const rr = routeRecRead(); if (rr && rr.exId === saved.stopwatch.exId && !saved.stopwatch.side) { routeLiveHookVisibility(); routeLiveArm(); } } catch (e) {}
+      try { const rr = routeRecRead(); if (rr && rr.exId === saved.stopwatch.exId && !saved.stopwatch.side) { routeLiveHookVisibility(); routeLiveArm(); setTimeout(routeLivePeek, 1500); } } catch (e) {}
     }
     if (saved.nsdrTimer?.active) {
       ST.nsdrTimer = { active: true, seconds: Math.round((Date.now()-saved.nsdrTimer.startTs)/1000), interval: null, chimed: saved.nsdrTimer.chimed, exId: saved.nsdrTimer.exId, startTs: saved.nsdrTimer.startTs };
@@ -9898,6 +9898,28 @@ function routeMiles(pts) {
 }
 // The route as a plain line drawing. Shown at once, and it is all there is
 // when the street map cannot load (offline).
+// Chad, Dec 22 2026: he reopened the app mid-walk and the line ran straight
+// through a field he never crossed. Closing the app ends the GPS recorder, so
+// that stretch was never seen; nor is one with no signal. Fixes come about
+// every 5 meters, so a jump far past the usual step is a missing stretch and
+// is drawn as a thin dashed line, never as the walk itself. Worked out from
+// the points, so walks already saved are drawn right too.
+// Pure: points -> { walked: [[pts]...], gaps: [[a, b]...] }.
+const ROUTE_GAP_MIN_MI = 0.04; // about 65 meters
+function routeParts(pts) {
+  const steps = [];
+  for (let i = 1; i < pts.length; i++) steps.push(haversineMiles(pts[i - 1], pts[i]));
+  const mid = steps.slice().sort((a, b) => a - b)[Math.floor(steps.length / 2)] || 0;
+  const limit = Math.max(ROUTE_GAP_MIN_MI, mid * 6);
+  const walked = [[pts[0]]], gaps = [];
+  steps.forEach((st, i) => {
+    if (st > limit) { gaps.push([pts[i], pts[i + 1]]); walked.push([pts[i + 1]]); }
+    else walked[walked.length - 1].push(pts[i + 1]);
+  });
+  return { walked, gaps };
+}
+const ROUTE_GAP_STYLE = { color: '#2f6fed', weight: 2, opacity: 0.6, dashArray: '3 8' };
+const ROUTE_GAP_NOTE = 'Dashed: the app was closed or had no signal there, so the path is not known.';
 function routeSvg(pts, w, h) {
   if (!pts || pts.length < 2) return '';
   const pad = 14, lat0 = pts[0][0] * Math.PI / 180, kx = Math.cos(lat0);
@@ -9906,10 +9928,12 @@ function routeSvg(pts, w, h) {
   const sc = Math.min((w - 2 * pad) / Math.max(maxX - minX, 1e-6), (h - 2 * pad) / Math.max(maxY - minY, 1e-6));
   const ox = (w - (maxX - minX) * sc) / 2, oy = (h - (maxY - minY) * sc) / 2;
   const X = i => Math.round((ox + (xs[i] - minX) * sc) * 10) / 10, Y = i => Math.round((h - oy - (ys[i] - minY) * sc) * 10) / 10;
-  const line = pts.map((_, i) => X(i) + ',' + Y(i)).join(' ');
+  const parts = routeParts(pts), at = new Map(pts.map((p, i) => [p, i]));
+  const str = seg => seg.map(p => X(at.get(p)) + ',' + Y(at.get(p))).join(' ');
   const n = pts.length - 1;
   return '<svg viewBox="0 0 ' + w + ' ' + h + '" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" style="display:block">' +
-    '<polyline points="' + line + '" fill="none" stroke="#2f6fed" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>' +
+    parts.walked.filter(g => g.length > 1).map(g => '<polyline points="' + str(g) + '" fill="none" stroke="#2f6fed" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>').join('') +
+    parts.gaps.map(g => '<polyline points="' + str(g) + '" fill="none" stroke="#2f6fed" stroke-width="2" stroke-opacity="0.6" stroke-dasharray="3 8"/>').join('') +
     '<circle cx="' + X(0) + '" cy="' + Y(0) + '" r="6" fill="#3aa655" stroke="#fff" stroke-width="2"/>' +
     '<circle cx="' + X(n) + '" cy="' + Y(n) + '" r="6" fill="#e0533d" stroke="#fff" stroke-width="2"/></svg>';
 }
@@ -9951,7 +9975,9 @@ async function routeMapMount(el, interactive) {
     const map = L.map(holder, { zoomControl: on, attributionControl: true, dragging: on, scrollWheelZoom: on, doubleClickZoom: on, touchZoom: on, boxZoom: false, keyboard: false, tap: false });
     map.attributionControl.setPrefix(false);
     L.tileLayer(ROUTE_TILE_URL, { maxZoom: 19, attribution: ROUTE_TILE_CREDIT }).addTo(map);
-    const line = L.polyline(pts, { color: '#2f6fed', weight: 4, opacity: 0.95 }).addTo(map);
+    const parts = routeParts(pts);
+    const line = L.polyline(parts.walked, { color: '#2f6fed', weight: 4, opacity: 0.95 }).addTo(map);
+    L.polyline(parts.gaps, ROUTE_GAP_STYLE).addTo(map);
     L.circleMarker(pts[0], { radius: 6, color: '#fff', weight: 2, fillColor: '#3aa655', fillOpacity: 1 }).addTo(map);
     L.circleMarker(pts[pts.length - 1], { radius: 6, color: '#fff', weight: 2, fillColor: '#e0533d', fillOpacity: 1 }).addTo(map);
     map.fitBounds(line.getBounds(), { padding: [18, 18] });
@@ -10225,7 +10251,8 @@ function routeLiveHtml(exId) {
   return '<div style="margin-bottom:12px"><div class="fb" style="align-items:center"><div style="font-family:var(--mono);font-size:0.625rem;color:var(--muted);letter-spacing:0.08em">LIVE ROUTE</div>' +
     '<div id="routeLiveStats_' + exId + '" style="font-family:var(--mono);font-size:0.6875rem;color:var(--text)"></div></div>' +
     '<div id="routeLive_' + exId + '" style="position:relative;height:220px;border-radius:12px;overflow:hidden;background:var(--bg3);border:1px solid var(--border);margin:8px 0">' +
-    '<div data-wait style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:16px;font-size:0.75rem;color:var(--muted)">Finding GPS. Your line appears after your first few steps.</div></div></div>';
+    '<div data-wait style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:16px;font-size:0.75rem;color:var(--muted)">Finding GPS. Your line appears after your first few steps.</div></div>' +
+    '<div id="routeLiveNote_' + exId + '" style="font-size:0.6875rem;color:var(--muted);line-height:1.5"></div></div>';
 }
 let _routeLive = null;
 let _routeDeniedRec = null;
@@ -10253,7 +10280,9 @@ async function routeLiveDraw(exId) {
       const map = L.map(holder, { zoomControl: false, attributionControl: true, dragging: true, scrollWheelZoom: false, doubleClickZoom: true, touchZoom: true, boxZoom: false, keyboard: false, tap: false });
       map.attributionControl.setPrefix(false);
       L.tileLayer(ROUTE_TILE_URL, { maxZoom: 19, attribution: ROUTE_TILE_CREDIT }).addTo(map);
-      const line = L.polyline(pts, { color: '#2f6fed', weight: 5, opacity: 0.95 }).addTo(map);
+      const parts = routeParts(pts);
+      const line = L.polyline(parts.walked, { color: '#2f6fed', weight: 5, opacity: 0.95 }).addTo(map);
+      const gap = L.polyline(parts.gaps, ROUTE_GAP_STYLE).addTo(map);
       L.circleMarker(pts[0], { radius: 6, color: '#fff', weight: 2, fillColor: '#3aa655', fillOpacity: 1 }).addTo(map);
       const here = L.circleMarker(pts[pts.length - 1], { radius: 8, color: '#fff', weight: 3, fillColor: '#2f6fed', fillOpacity: 1 }).addTo(map);
       // Chad's recording, Dec 22 2026: he dragged the map to look ahead and
@@ -10265,7 +10294,7 @@ async function routeLiveDraw(exId) {
       btn.onclick = () => { if (!_routeLive) return; _routeLive.user = false; btn.style.display = 'none'; routeLiveFit(); };
       el.appendChild(btn);
       const old = _routeLive;
-      _routeLive = { el, exId, map, line, here, btn, user: false, auto: false };
+      _routeLive = { el, exId, map, line, gap, here, btn, user: false, auto: false };
       const mine = _routeLive;
       // The page was redrawn while he was looking elsewhere: same view.
       if (old && old.exId === exId && old.recId === rec.id && old.user) {
@@ -10276,9 +10305,13 @@ async function routeLiveDraw(exId) {
       map.on('movestart zoomstart', () => { if (!mine.auto) { mine.user = true; btn.style.display = ''; } });
       if (old) { try { old.map.remove(); } catch (e) {} }
     } else {
-      _routeLive.line.setLatLngs(pts);
+      const parts = routeParts(pts);
+      _routeLive.line.setLatLngs(parts.walked);
+      _routeLive.gap.setLatLngs(parts.gaps);
       _routeLive.here.setLatLng(pts[pts.length - 1]);
     }
+    const note = document.getElementById('routeLiveNote_' + exId);
+    if (note) note.textContent = routeParts(pts).gaps.length ? ROUTE_GAP_NOTE : '';
     if (!_routeLive.user) routeLiveFit();
   } catch (e) { console.warn('live route could not be drawn', e); }
 }
@@ -10290,6 +10323,7 @@ function routeDraftHtml(exId) {
   return '<div style="margin-top:12px"><div class="fb" style="align-items:center"><div style="font-family:var(--mono);font-size:0.625rem;color:var(--muted);letter-spacing:0.08em">YOUR ROUTE' + (d.src ? ' · ' + crewEsc(d.src).toUpperCase() : '') + '</div>' +
     '<button class="btn-ghost" style="font-size:0.75rem;padding:2px 6px" onclick="routeDraftRemove(\'' + exId + '\')">Remove</button></div>' +
     routeMapHtml(d.pts, 200) +
+    (routeParts(d.pts).gaps.length ? '<div style="font-size:0.6875rem;color:var(--muted);margin-bottom:8px;line-height:1.5">' + ROUTE_GAP_NOTE + '</div>' : '') +
     (member
       ? '<label style="display:flex;align-items:center;gap:10px;font-size:0.875rem;cursor:pointer"><input type="checkbox" ' + (d.share ? 'checked' : '') + ' onchange="routeSetShare(\'' + exId + '\',this.checked)" style="width:20px;height:20px;accent-color:var(--gold)">Share route with Crew</label>' +
         '<div style="font-size:0.6875rem;color:var(--muted);margin-top:4px;line-height:1.5">Off: your crew sees distance and time only, and the map stays on this phone. On: the whole route is posted, start and finish included.</div>'

@@ -147,6 +147,22 @@ function nativeStub() {
     await page.waitForTimeout(400);
     const quick = await page.evaluate(i => ST.sets[i][0].miles, id);
     check('Stop right after an update still fills the distance', parseFloat(quick) >= 0.12, quick);
+    // Chad, Dec 22: the app is closed mid-walk and reopened a few blocks on.
+    await page.evaluate(i => { ST.sets[i] = [{}]; startStopwatch(i, null, null); }, id);
+    await page.evaluate(() => { window.__step(10); routeLivePeek(); }); await page.waitForTimeout(300);
+    check('an unbroken walk has no dashed stretch', await page.evaluate(i => routeParts(routeDraft(i).pts).gaps.length === 0 && !document.getElementById('routeLiveNote_' + i).textContent, id));
+    await page.reload();   // the fake recorder dies with the page, as the real one does with the app
+    await page.waitForFunction(() => { try { return _bootRenderDone && ST.authed && ST.stopwatch.active; } catch (e) { return false; } }, null, { timeout: 30000 });
+    await page.waitForFunction(() => window.__rec.exId !== null, null, { timeout: 5000 }).catch(() => {});
+    check('reopening restarts the recorder within seconds', await page.evaluate(() => window.__rec.exId !== null));
+    await page.evaluate(() => { window.__rec.pts = []; for (let k = 0; k < 6; k++) window.__rec.pts.push([33.2600 + k * 0.0001, -111.6350, Date.now()]); switchTab('flight'); routeLivePeek(); });
+    await page.waitForTimeout(1200);
+    const g = await page.evaluate(i => { const r = routeParts(routeDraft(i).pts); return { gaps: r.gaps.length, walked: r.walked.map(x => x.length), note: (document.getElementById('routeLiveNote_' + i) || {}).textContent, dashed: document.querySelectorAll('#routeLive_' + i + ' path[stroke-dasharray]').length, svg: (routeSvg(routeDraft(i).pts, 340, 200).match(/stroke-dasharray/g) || []).length }; }, id);
+    check('the missing stretch is one dashed line, not the walk', g.gaps === 1 && g.walked.length === 2 && g.dashed >= 1 && g.svg === 1, g);
+    check('and says why', /path is not known/.test(g.note || ''), g);
+    await page.evaluate(i => document.getElementById('routeLive_' + i).scrollIntoView({ block: 'center' }), id);
+    await page.evaluate(() => document.querySelectorAll('#fcf-big-toast,#fcf-big-toast-bg,.toast').forEach(e => e.remove()));
+    await page.screenshot({ path: path.join(__dirname, 'live-route-gap.png') }).catch(() => {});
     check('no script errors', errors.length === 0, errors);
   } catch (e) { fail++; console.log('FAIL run crashed: ' + e.message); }
   await browser.close(); server.kill();

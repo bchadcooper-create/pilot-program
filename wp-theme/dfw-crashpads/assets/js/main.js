@@ -25,16 +25,18 @@
   }
 })();
 
-/* "Apply for a top bunk" fills in the bed on the form */
+/* "Apply for a top bunk" picks that bed on the form, and Apply links written
+   into a guide go to the form on that same page */
 (function () {
-  var select = document.getElementById('dfw-bed');
-  if (!select) return;
+  var form = document.querySelector('form.dfw-apply');
+  if (!form) return;
+  Array.prototype.forEach.call(document.querySelectorAll('.entry a[href$="/#apply"]'), function (a) { a.setAttribute('href', '#apply'); });
   document.addEventListener('click', function (e) {
     var a = e.target.closest('[data-pick]');
     if (!a) return;
-    for (var i = 0; i < select.options.length; i++) {
-      if (select.options[i].text === a.getAttribute('data-pick')) select.selectedIndex = i;
-    }
+    Array.prototype.forEach.call(form.elements['dfw[bed]'], function (r) {
+      if (r.value === a.getAttribute('data-pick')) { r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); }
+    });
   });
 })();
 
@@ -110,13 +112,18 @@
   });
 })();
 
-/* The phone action bar steps aside while the form is on screen */
+/* The phone action bar steps aside while the same button, or the form, is on screen */
 (function () {
-  var bar = document.querySelector('.sticky-bar'), form = document.querySelector('.form-panel');
-  if (!bar || !form || !('IntersectionObserver' in window)) return;
-  new IntersectionObserver(function (e) {
-    bar.classList.toggle('is-away', e[0].isIntersecting);
-  }).observe(form);
+  var bar = document.querySelector('.sticky-bar'), spots = document.querySelectorAll('.hero .actions, .form-panel'), on = [];
+  if (!bar || !spots.length || !('IntersectionObserver' in window)) return;
+  var watch = new IntersectionObserver(function (list) {
+    list.forEach(function (x) {
+      on = on.filter(function (el) { return el !== x.target; });
+      if (x.isIntersecting) on.push(x.target);
+    });
+    bar.classList.toggle('is-away', on.length > 0);
+  });
+  Array.prototype.forEach.call(spots, function (el) { watch.observe(el); });
 })();
 
 /* With a phone keyboard up, fixed bars drift into the middle of the page.

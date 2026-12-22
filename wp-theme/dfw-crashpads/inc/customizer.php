@@ -58,7 +58,7 @@ function dfw_customize_register( $wp_customize ) {
 		'top'     => array( 'Top bunk', 330, 'Privacy curtain on every bunk. $330 in our large bunk room, $360 in a smaller room.' ),
 		'bottom'  => array( 'Bottom bunk', 380, 'No climbing after a late arrival. $380 in our large bunk room, $410 in a smaller room.' ),
 		'semi'    => array( 'Semi-private', 450, 'A room shared with one other crew member. No bunks.' ),
-		'private' => array( 'Private', 525, 'Your own room and door. Best for reserve or long stays.' ),
+		'private' => array( 'Private', 525, 'Your own room and your own door.' ),
 	);
 	foreach ( $rooms as $key => $r ) {
 		dfw_text( $wp_customize, 'dfw_price_' . $key, sprintf( __( '%s: starting price', 'dfw-crashpads' ), $r[0] ), $r[1], 'dfw_rooms', 'dfw_sanitize_price' );

@@ -10,10 +10,11 @@ get_header();
 <div class="sheet">
 	<div class="wrap reading">
 		<h1><?php esc_html_e( 'We have your application', 'dfw-crashpads' ); ?></h1>
-		<p class="lead"><?php esc_html_e( 'We will text you within a day to set up a short call. The text comes from', 'dfw-crashpads' ); ?> <strong><?php echo dfw_contact_link( 'sms', dfw_phone_display() ); ?></strong>.</p>
+		<p class="lead"><?php esc_html_e( 'We text you within a day to set up a short call. The text comes from', 'dfw-crashpads' ); ?> <strong><?php echo dfw_contact_link( 'sms', dfw_phone_display() ); ?></strong>.</p>
+		<p><?php esc_html_e( 'Some phones hide texts from numbers they do not know. Text us first and our reply lands in the same thread.', 'dfw-crashpads' ); ?></p>
 		<div class="actions">
+			<?php echo dfw_contact_link( 'sms', __( 'Text us now', 'dfw-crashpads' ), 'btn btn-go', __( 'Hi, I just applied for a bed on your website.', 'dfw-crashpads' ) ); ?>
 			<?php echo dfw_vcard_link( __( 'Save our number', 'dfw-crashpads' ) ); ?>
-			<?php echo dfw_contact_link( 'sms', __( 'Text us now', 'dfw-crashpads' ), 'btn btn-line' ); ?>
 		</div>
 		<h2><?php esc_html_e( 'What happens next', 'dfw-crashpads' ); ?></h2>
 		<ol class="steps">

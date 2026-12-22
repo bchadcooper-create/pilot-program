@@ -9,10 +9,10 @@
 		<nav class="foot-col" aria-label="<?php esc_attr_e( 'The house', 'dfw-crashpads' ); ?>">
 			<h2><?php esc_html_e( 'The house', 'dfw-crashpads' ); ?></h2>
 			<a href="<?php echo esc_url( $home . '#rooms' ); ?>"><?php esc_html_e( 'Beds and prices', 'dfw-crashpads' ); ?></a>
-			<a href="<?php echo esc_url( $home . '#included' ); ?>"><?php esc_html_e( "What's included", 'dfw-crashpads' ); ?></a>
 			<a href="<?php echo esc_url( $home . '#photos' ); ?>"><?php esc_html_e( 'Photos', 'dfw-crashpads' ); ?></a>
+			<a href="<?php echo esc_url( $home . '#included' ); ?>"><?php esc_html_e( "What's included", 'dfw-crashpads' ); ?></a>
 			<a href="<?php echo esc_url( $home . '#cost' ); ?>"><?php esc_html_e( 'Crashpad or hotel calculator', 'dfw-crashpads' ); ?></a>
-			<a href="<?php echo esc_url( $home . '#apply' ); ?>"><?php esc_html_e( 'Apply for a bed', 'dfw-crashpads' ); ?></a>
+			<a href="<?php echo esc_url( dfw_apply_href() ); ?>"><?php echo esc_html( dfw_apply_label() ); ?></a>
 		</nav>
 		<nav class="foot-col" aria-label="<?php esc_attr_e( 'Guides', 'dfw-crashpads' ); ?>">
 			<h2><?php esc_html_e( 'Guides', 'dfw-crashpads' ); ?></h2>
@@ -36,8 +36,8 @@
 </footer>
 <?php if ( ! is_page( array( 'thank-you', 'apply-thank-you' ) ) ) : ?>
 <nav class="sticky-bar" aria-label="<?php esc_attr_e( 'Quick contact', 'dfw-crashpads' ); ?>">
-	<?php echo dfw_contact_link( 'sms', __( 'Text us', 'dfw-crashpads' ), 'btn btn-line' ); ?>
-	<a class="btn btn-go" href="<?php echo esc_url( $home . '#apply' ); ?>"><?php esc_html_e( 'Apply for a bed', 'dfw-crashpads' ); ?></a>
+	<?php echo dfw_text_us( __( 'Text us', 'dfw-crashpads' ), 'btn btn-line' ); ?>
+	<a class="btn btn-go" href="<?php echo esc_url( dfw_apply_href() ); ?>"><?php echo esc_html( dfw_apply_label() ); ?></a>
 </nav>
 <?php endif; ?>
 <?php wp_footer(); ?>

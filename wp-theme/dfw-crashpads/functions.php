@@ -9,7 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'DFW_THEME_VERSION', '2.0.2' );
+define( 'DFW_THEME_VERSION', '2.1.0' );
 
 /*
  * How wide each photo actually appears, so the browser can pick the smaller
@@ -35,7 +35,7 @@ function dfw_defaults() {
 			'dfw_email' => 'Manager@DFWCrashpads.com',
 			'dfw_facebook' => 'https://www.facebook.com/people/DFW-Crashpads/100085184194249/',
 						'dfw_h1' => 'Your own bed, 7.5 miles from DFW',
-			'dfw_intro' => 'A quiet, clean crashpad for commuting male airline pilots and crew. Every bed is a cold bed, made up before you arrive. Stay one month, then go month to month.',
+			'dfw_intro' => 'A quiet, clean house for male airline pilots who commute. Every bed is a cold bed, made up before you arrive. One month minimum, then month to month.',
 			'dfw_meta_description' => 'Clean, quiet crashpad for commuting airline pilots and crew, 7.5 miles from DFW Airport. Cold beds from $330 a month, linens provided, one-month minimum.',
 			'dfw_google_rating' => '5.0',
 			'dfw_google_count' => 14,
@@ -50,7 +50,7 @@ function dfw_defaults() {
 			'dfw_desc_top' => 'Privacy curtain on every bunk. $330 in our large bunk room, $360 in a smaller room.',
 			'dfw_desc_bottom' => 'No climbing after a late arrival. $380 in our large bunk room, $410 in a smaller room.',
 			'dfw_desc_semi' => 'A room shared with one other crew member. No bunks.',
-			'dfw_desc_private' => 'Your own room and door. Best for reserve or long stays.',
+			'dfw_desc_private' => 'Your own room and your own door.',
 			'dfw_avail_top' => 'now', 'dfw_avail_bottom' => 'now', 'dfw_avail_semi' => 'now', 'dfw_avail_private' => 'now',
 			'dfw_fee' => 150,
 			'dfw_who_for' => 'Male airline pilots and crew who commute into DFW and keep a permanent home elsewhere.',
@@ -261,14 +261,18 @@ function dfw_sms_link() {
  * @param string $kind  'tel', 'sms', or 'mail'.
  * @param string $label Text to show. Use '' to show the number or address itself.
  * @param string $class Extra CSS classes.
+ * @param string $body  For 'sms': words already typed into the message.
  */
-function dfw_contact_link( $kind = 'tel', $label = '', $class = '' ) {
+function dfw_contact_link( $kind = 'tel', $label = '', $class = '', $body = '' ) {
 	if ( 'mail' === $kind ) {
 		$target  = 'mailto:' . dfw_mod( 'dfw_email' );
 		$visible = $label ? $label : dfw_mod( 'dfw_email' );
 	} else {
 		$target  = ( 'sms' === $kind ? dfw_sms_link() : dfw_phone_link() );
 		$visible = $label ? $label : dfw_phone_display();
+		if ( $body && 'sms' === $kind ) {
+			$target .= '?&body=' . rawurlencode( $body ); // "?&" is the form both iPhone and Android accept.
+		}
 	}
 	// What non-JavaScript visitors (and scrapers) see: the label with the number or address removed.
 	$fallback = $label ? str_replace( array( dfw_phone_display(), dfw_mod( 'dfw_email' ) ), 'us', $label ) : ( 'mail' === $kind ? __( 'Email us', 'dfw-crashpads' ) : __( 'Call or text us', 'dfw-crashpads' ) );

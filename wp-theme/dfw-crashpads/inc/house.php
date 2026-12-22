@@ -99,7 +99,7 @@ function dfw_sign_array() {
 		$out .= '<a class="sign sign-go" href="' . esc_url( $home . '#bed-' . $b['key'] ) . '"><span>' . esc_html( $b['name'] ) . ' <small>$' . (int) $b['price'] . '</small></span>' . dfw_arrow( 'down' ) . '</a>';
 	}
 	if ( ! $open ) {
-		$out .= '<a class="sign sign-go" href="' . esc_url( $home . '#apply' ) . '"><span>' . esc_html__( 'Join the waitlist', 'dfw-crashpads' ) . '</span>' . dfw_arrow( 'down' ) . '</a>';
+		$out .= '<a class="sign sign-go" href="' . esc_url( dfw_apply_href() ) . '"><span>' . esc_html__( 'Join the waitlist', 'dfw-crashpads' ) . '</span>' . dfw_arrow( 'down' ) . '</a>';
 	}
 	return $out . '</div>';
 }
@@ -146,10 +146,12 @@ function dfw_photos() {
 function dfw_faq_short() {
 	return array(
 		array( 'Where is it?', 'A house 7.5 miles from DFW Airport, about 15 minutes outside of rush hour. You get the exact address once you are approved.' ),
+		array( 'How do I get to the terminal?', 'With an employee parking pass, drive to the South Employee lot. With a rideshare, use the Rental Car Center, which is usually cheaper because it avoids the airport tolls. Free shuttles run to the terminals from both.' ),
+		array( 'I am on reserve. Does a bunk work?', 'Yes. Your bed is yours every night of the month, and your phone opens the front door at any hour. If you want more privacy, ask about the semi-private and private rooms.' ),
+		array( 'Is it quiet?', 'Quiet time is 9 PM to 9 AM, and people keep it down the rest of the day because someone is usually sleeping before an early report.' ),
 		array( 'Who can stay?', 'Male airline pilots and crew who commute into DFW and keep a permanent home elsewhere.' ),
-		array( 'Is there a long commitment?', 'No. One month to start, then month to month. Your bed is yours all month, whether you are here three nights or thirty.' ),
-		array( 'What is the $150 reservation fee?', 'It holds your bed. You get it back when you move out, as long as you stayed at least one paid month and gave notice by the 15th of your last month.' ),
-		array( 'What if my airline changes my base after the 15th?', 'Tell us within 48 hours of finding out and your notice still counts for that month.' ),
+		array( 'Is there a long commitment?', 'No. One month to start, then month to month. Give notice by the 15th of your last month. If your airline changes your base after the 15th, tell us within 48 hours of finding out and your notice still counts.' ),
+		array( sprintf( 'What is the $%d reservation fee?', (int) dfw_mod( 'dfw_fee' ) ), 'It holds your bed. You get it back when you move out, as long as you stayed at least one paid month and gave notice by the 15th of your last month.' ),
 		array( 'How do I pay?', 'Zelle, Apple Pay, Venmo, PayPal or Cash App. Rent is due on the 1st.' ),
 		array( 'How fast can I move in?', 'Usually within a day or two of applying: a short phone call, an online signature, the reservation fee, and then door access on your phone.' ),
 	);
@@ -253,17 +255,93 @@ function dfw_calculator() {
 	return ob_get_clean();
 }
 
-/** The closing panel on guides, posts and the FAQ. */
+/* =========================================================
+ * Applying
+ * The same form sits on the homepage and at the end of every guide, post and
+ * the FAQ, so "Apply" never means loading another page.
+ * ======================================================= */
+
+/** Does this page carry the form? */
+function dfw_has_form() {
+	return shortcode_exists( 'dfw_application_form' ) && ( is_front_page() || ( is_singular() && ! is_page( array_merge( dfw_hidden_slugs(), array( 'privacy' ) ) ) ) );
+}
+
+function dfw_apply_href() {
+	return dfw_has_form() ? '#apply' : home_url( '/#apply' );
+}
+
+function dfw_apply_label() {
+	return dfw_open_beds() ? __( 'Apply for a bed', 'dfw-crashpads' ) : __( 'Join the waitlist', 'dfw-crashpads' );
+}
+
+/** Words already typed when someone would rather text. */
+function dfw_text_us( $label, $class = '' ) {
+	return dfw_contact_link( 'sms', $label, $class, __( 'Hi, I am a pilot looking for a crashpad bed near DFW. My name is ', 'dfw-crashpads' ) );
+}
+
+/** "Beds open now from $330 a month", worked out from what is really open. */
+function dfw_open_line() {
+	$now  = array_filter( dfw_beds(), function ( $b ) { return 'now' === $b['status'] && $b['price']; } );
+	$soon = array_filter( dfw_open_beds(), function ( $b ) { return $b['price']; } );
+	if ( $now ) {
+		return array( __( 'Open now', 'dfw-crashpads' ), sprintf( __( 'from $%d a month, everything included', 'dfw-crashpads' ), min( wp_list_pluck( $now, 'price' ) ) ) );
+	}
+	if ( $soon ) {
+		return array( __( 'Opening soon', 'dfw-crashpads' ), sprintf( __( 'from $%d a month, everything included', 'dfw-crashpads' ), min( wp_list_pluck( $soon, 'price' ) ) ) );
+	}
+	return array( __( 'Full right now', 'dfw-crashpads' ), sprintf( __( 'beds from $%d a month, with a waitlist', 'dfw-crashpads' ), dfw_lowest_price() ) );
+}
+
+function dfw_rating_line() {
+	$count = dfw_google_count();
+	$url   = dfw_mod( 'dfw_google_url' );
+	if ( $count < 1 ) {
+		return '';
+	}
+	$text = '<strong>' . esc_html( dfw_google_rating() ) . '</strong> ' . esc_html( sprintf( __( 'on Google from %d reviews', 'dfw-crashpads' ), $count ) );
+	return '<p class="rating">' . dfw_stars() . ' ' . ( $url ? '<a href="' . esc_url( $url ) . '" rel="noopener">' . $text . '</a>' : $text ) . '</p>';
+}
+
+/** Heading, form, then what happens next. The form comes first because people who tap Apply came for it. */
+function dfw_apply_block() {
+	ob_start();
+	?>
+	<div class="apply-head">
+		<h2><?php echo esc_html( dfw_apply_label() ); ?></h2>
+		<p><?php esc_html_e( 'Your name and number are enough. You pay nothing and sign nothing until after we talk.', 'dfw-crashpads' ); ?></p>
+	</div>
+	<div class="form-panel">
+		<?php echo do_shortcode( '[dfw_application_form]' ); ?>
+	</div>
+	<div class="apply-next">
+		<h3><?php esc_html_e( 'What happens next', 'dfw-crashpads' ); ?></h3>
+		<ol class="steps">
+			<li><strong><?php esc_html_e( 'We text you within a day.', 'dfw-crashpads' ); ?></strong> <?php esc_html_e( 'You pick a time for a short call.', 'dfw-crashpads' ); ?></li>
+			<li><strong><?php esc_html_e( 'We talk.', 'dfw-crashpads' ); ?></strong> <?php esc_html_e( 'Your schedule, and which bed fits it.', 'dfw-crashpads' ); ?></li>
+			<li><strong><?php esc_html_e( 'You sign online.', 'dfw-crashpads' ); ?></strong> <?php printf( esc_html__( 'The $%d reservation fee holds your bed.', 'dfw-crashpads' ), (int) dfw_mod( 'dfw_fee' ) ); ?></li>
+			<li><strong><?php esc_html_e( 'You move in.', 'dfw-crashpads' ); ?></strong> <?php esc_html_e( 'Your phone opens the door and your bed is made.', 'dfw-crashpads' ); ?></li>
+		</ol>
+		<p class="who"><?php echo esc_html( dfw_mod( 'dfw_who_for' ) ); ?></p>
+		<p><?php esc_html_e( 'Rather talk first?', 'dfw-crashpads' ); ?> <?php echo dfw_contact_link( 'tel', sprintf( __( 'Call or text %s', 'dfw-crashpads' ), dfw_phone_display() ) ); ?></p>
+	</div>
+	<?php
+	return ob_get_clean();
+}
+
+/** The end of every guide, post and the FAQ. */
 function dfw_closing() {
+	if ( dfw_has_form() ) {
+		return '<section class="closing apply" id="apply">' . dfw_apply_block() . '</section>';
+	}
 	ob_start();
 	?>
 	<aside class="closing">
 		<h2><?php echo dfw_open_beds() ? esc_html__( 'Beds open now', 'dfw-crashpads' ) : esc_html__( 'Get on the waitlist', 'dfw-crashpads' ); ?></h2>
 		<?php echo dfw_sign_array(); ?>
-		<p><?php esc_html_e( 'Applying takes about two minutes. We text you back within a day.', 'dfw-crashpads' ); ?></p>
+		<p><?php esc_html_e( 'Your name and number are enough. We text you back within a day.', 'dfw-crashpads' ); ?></p>
 		<div class="actions">
-			<a class="btn btn-go" href="<?php echo esc_url( home_url( '/#apply' ) ); ?>"><?php esc_html_e( 'Apply for a bed', 'dfw-crashpads' ); ?></a>
-			<?php echo dfw_contact_link( 'sms', __( 'Text us', 'dfw-crashpads' ), 'btn btn-line' ); ?>
+			<a class="btn btn-go" href="<?php echo esc_url( dfw_apply_href() ); ?>"><?php echo esc_html( dfw_apply_label() ); ?></a>
+			<?php echo dfw_text_us( __( 'Text us', 'dfw-crashpads' ), 'btn btn-line' ); ?>
 		</div>
 	</aside>
 	<?php
@@ -289,5 +367,5 @@ function dfw_vcard() {
 add_action( 'template_redirect', 'dfw_vcard', 1 );
 
 function dfw_vcard_link( $label ) {
-	return '<a class="btn btn-go dfw-c" rel="nofollow" href="#contact" data-h="' . esc_attr( base64_encode( home_url( '/?dfw_card=1' ) ) ) . '" data-t="' . esc_attr( base64_encode( $label ) ) . '">' . esc_html( $label ) . '</a>';
+	return '<a class="btn btn-line dfw-c" rel="nofollow" href="#contact" data-h="' . esc_attr( base64_encode( home_url( '/?dfw_card=1' ) ) ) . '" data-t="' . esc_attr( base64_encode( $label ) ) . '">' . esc_html( $label ) . '</a>';
 }

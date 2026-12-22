@@ -22,7 +22,9 @@ function dfw_content_live_prices( $text ) {
 
 function dfw_content_2_0() {
 	// Needs theme 2.0: that is where [dfw_price] and friends live.
-	if ( '2.0' === get_option( 'dfw_content_rev' ) || ! function_exists( 'dfw_beds' ) || ! shortcode_exists( 'dfw_price' ) ) {
+	// "At least", not "equal to": a later release must never run this one again
+	// and write over the FAQ page.
+	if ( version_compare( (string) get_option( 'dfw_content_rev', '0' ), '2.0', '>=' ) || ! function_exists( 'dfw_beds' ) || ! shortcode_exists( 'dfw_price' ) ) {
 		return;
 	}
 	update_option( 'dfw_content_rev', '2.0' );
@@ -63,6 +65,27 @@ function dfw_content_2_0() {
 	update_option( 'dfw_content_log', implode( ', ', $did ) . ' on ' . current_time( 'M j, Y g:i a' ) );
 }
 add_action( 'admin_init', 'dfw_content_2_0', 20 );
+
+/**
+ * 2.1: two lines that may be saved in the Customizer. Wording Chad has changed
+ * himself is left alone; only the old standard text is replaced.
+ */
+function dfw_content_2_1() {
+	if ( version_compare( (string) get_option( 'dfw_content_rev', '0' ), '2.0', '<' ) || version_compare( (string) get_option( 'dfw_content_rev', '0' ), '2.1', '>=' ) || ! function_exists( 'dfw_apply_block' ) ) {
+		return;
+	}
+	update_option( 'dfw_content_rev', '2.1' );
+	$old = array(
+		'dfw_intro'        => 'A quiet, clean crashpad for commuting male airline pilots and crew. Every bed is a cold bed, made up before you arrive. Stay one month, then go month to month.',
+		'dfw_desc_private' => 'Your own room and door. Best for reserve or long stays.',
+	);
+	foreach ( $old as $key => $text ) {
+		if ( trim( (string) get_theme_mod( $key, '' ) ) === $text ) {
+			remove_theme_mod( $key ); // The theme's new standard text shows instead.
+		}
+	}
+}
+add_action( 'admin_init', 'dfw_content_2_1', 21 );
 
 /** The full FAQ, grouped, as Details blocks that can be edited in WordPress. */
 function dfw_content_faq() {

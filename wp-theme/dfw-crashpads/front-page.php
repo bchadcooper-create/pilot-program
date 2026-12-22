@@ -7,196 +7,158 @@
 
 get_header();
 
-$home  = home_url( '/' );
-$fee   = (int) dfw_mod( 'dfw_fee' );
-$rooms = array(
-	'top'     => array( __( 'Top bunk', 'dfw-crashpads' ), 'bunks.jpg', 'center 15%' ),
-	'bottom'  => array( __( 'Bottom bunk', 'dfw-crashpads' ), 'bunks.jpg', 'center 85%' ),
-	'semi'    => array( __( 'Semi-private', 'dfw-crashpads' ), 'semi-private.jpg', 'center 70%' ),
-	'private' => array( __( 'Private', 'dfw-crashpads' ), '', 'center' ),
-);
-$lowest = min( (int) dfw_mod( 'dfw_price_top' ), (int) dfw_mod( 'dfw_price_bottom' ), (int) dfw_mod( 'dfw_price_semi' ), (int) dfw_mod( 'dfw_price_private' ) );
-$rating = dfw_mod( 'dfw_google_rating' );
-$count  = (int) dfw_mod( 'dfw_google_count' );
+$beds   = dfw_beds();
+$open   = dfw_open_beds();
+$full   = array_diff_key( $beds, $open );
+$fee    = (int) dfw_mod( 'dfw_fee' );
+$rating = dfw_google_rating();
+$count  = dfw_google_count();
+$gurl   = dfw_mod( 'dfw_google_url' );
 ?>
 
 <section class="hero" id="top">
 	<div class="wrap">
-		<div>
-			<p class="hero-kicker"><?php echo esc_html( dfw_mod( 'dfw_hero_kicker' ) ); ?></p>
-			<h1><?php echo esc_html( dfw_mod( 'dfw_hero_title' ) ); ?></h1>
-			<p class="hero-text"><?php echo esc_html( dfw_mod( 'dfw_hero_text' ) ); ?></p>
-			<div class="hero-actions">
-				<a class="btn btn-cta" href="#apply"><?php esc_html_e( 'Check Availability', 'dfw-crashpads' ); ?></a>
-				<a class="btn btn-outline" href="#rooms"><?php esc_html_e( 'See Pricing', 'dfw-crashpads' ); ?></a>
+		<div class="hero-copy">
+			<h1><?php echo esc_html( str_replace( '7.5 miles', "7.5\u{00A0}miles", dfw_mod( 'dfw_h1' ) ) ); ?></h1>
+			<p class="intro"><?php echo esc_html( dfw_mod( 'dfw_intro' ) ); ?></p>
+			<div class="actions">
+				<a class="btn btn-go" href="#apply"><?php esc_html_e( 'Apply for a bed', 'dfw-crashpads' ); ?></a>
+				<?php echo dfw_contact_link( 'sms', __( 'Text us', 'dfw-crashpads' ), 'btn btn-line' ); ?>
 			</div>
 			<?php if ( $count > 0 ) : ?>
-				<div class="hero-rating"><?php echo dfw_stars(); ?><span><strong><?php echo esc_html( $rating ); ?> on Google</strong> <?php printf( esc_html__( 'from %d reviews', 'dfw-crashpads' ), $count ); ?></span></div>
+				<p class="rating"><?php echo dfw_stars(); ?> <?php if ( $gurl ) : ?><a href="<?php echo esc_url( $gurl ); ?>" rel="noopener"><?php endif; ?><strong><?php echo esc_html( $rating ); ?></strong> <?php printf( esc_html__( 'on Google from %d reviews', 'dfw-crashpads' ), $count ); ?><?php echo $gurl ? '</a>' : ''; ?></p>
 			<?php endif; ?>
-			<p class="hero-note"><?php printf( esc_html__( 'Beds from $%d a month.', 'dfw-crashpads' ), $lowest ); ?> <?php echo dfw_contact_link( 'tel', sprintf( __( 'Call or text %s', 'dfw-crashpads' ), dfw_phone_display() ) ); ?></p>
 		</div>
-		<div class="hero-image"><?php echo dfw_img( 'dfw_hero_image', 'living-kitchen.jpg', __( 'Open kitchen and living room at the crashpad', 'dfw-crashpads' ), array( 'priority' => true, 'width' => 1000, 'height' => 750, 'sizes' => DFW_HERO_SIZES ) ); ?></div>
-	</div>
-</section>
-
-<section class="facts" aria-label="<?php esc_attr_e( 'Quick facts', 'dfw-crashpads' ); ?>">
-	<div class="wrap">
-		<ul>
-			<li><?php esc_html_e( '7.5 miles to DFW', 'dfw-crashpads' ); ?></li>
-			<li><?php esc_html_e( 'Cold beds only', 'dfw-crashpads' ); ?></li>
-			<li><?php esc_html_e( 'Cleaned every week', 'dfw-crashpads' ); ?></li>
-			<li><?php esc_html_e( 'Parking for 7 cars', 'dfw-crashpads' ); ?></li>
-		</ul>
-	</div>
-</section>
-
-<section class="section">
-	<div class="wrap">
-		<h2 class="section-title"><?php esc_html_e( 'Built for the commute', 'dfw-crashpads' ); ?></h2>
-		<div class="pillars">
-			<div class="pillar">
-				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
-				<h3><?php esc_html_e( 'Close', 'dfw-crashpads' ); ?></h3>
-				<p><?php esc_html_e( '7.5 miles to DFW Airport, with room to park your own car at the house.', 'dfw-crashpads' ); ?></p>
-			</div>
-			<div class="pillar">
-				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>
-				<h3><?php esc_html_e( 'Clean', 'dfw-crashpads' ); ?></h3>
-				<p><?php esc_html_e( 'Professional cleaners every week for the kitchen, bathrooms, and living areas. Your bed is prepped before you arrive.', 'dfw-crashpads' ); ?></p>
-			</div>
-			<div class="pillar">
-				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18V8"/><path d="M3 14h18v4"/><path d="M21 14v-2a3 3 0 0 0-3-3h-8v5"/><circle cx="6.5" cy="11" r="1.5"/></svg>
-				<h3><?php esc_html_e( 'Comfortable', 'dfw-crashpads' ); ?></h3>
-				<p><?php esc_html_e( '8-inch memory foam mattresses. Pillow, sheets, blanket, and towel provided, so you can travel light.', 'dfw-crashpads' ); ?></p>
-			</div>
-			<div class="pillar">
-				<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2"/><rect x="10" y="11" width="4" height="4" rx="0.8"/><path d="M10.8 11V9.8a1.2 1.2 0 0 1 2.4 0V11"/></svg>
-				<h3><?php esc_html_e( 'Convenient', 'dfw-crashpads' ); ?></h3>
-				<p><?php esc_html_e( 'No keys to lose. Unlock the front door with an app on your phone, any hour your trip ends.', 'dfw-crashpads' ); ?></p>
-			</div>
+		<div class="hero-scene">
+			<?php echo dfw_img( 'dfw_hero_image', 'living-kitchen.jpg', __( 'Kitchen and living room at the crashpad', 'dfw-crashpads' ), array( 'priority' => true, 'width' => 1000, 'height' => 750, 'sizes' => DFW_HERO_SIZES ) ); ?>
+			<?php echo dfw_sign_array(); ?>
 		</div>
 	</div>
 </section>
 
-<section class="section section-white" id="rooms">
+<section class="section white" id="rooms">
 	<div class="wrap">
-		<div class="rooms-head">
-			<div>
-				<h2><?php esc_html_e( 'Rooms & pricing', 'dfw-crashpads' ); ?></h2>
-				<p class="lead"><?php printf( esc_html__( 'Every bed is a cold bed: it is yours for your whole stay and no one else sleeps in it. One-month minimum, then month to month. $%d reservation fee, refundable after your first month.', 'dfw-crashpads' ), $fee ); ?></p>
-			</div>
-			<a class="btn btn-cta" href="#apply"><?php esc_html_e( 'Apply for a Bed', 'dfw-crashpads' ); ?></a>
-		</div>
-		<div class="rooms">
-			<?php foreach ( $rooms as $key => $r ) : ?>
-				<div class="room">
-					<?php
-					$url = dfw_mod( 'dfw_img_' . $key );
-					if ( ! $url && $r[1] ) {
-						$url = get_template_directory_uri() . '/assets/img/' . $r[1];
-					}
-					?>
-					<?php if ( $url ) : ?>
-						<?php echo dfw_picture( $url, $r[0], array( 'style' => 'object-position: ' . $r[2] . ';', 'width' => 450, 'height' => 600, 'sizes' => DFW_ROOM_SIZES ) ); ?>
-					<?php else : ?>
-						<div class="room-noimg"><?php esc_html_e( 'Photo coming soon', 'dfw-crashpads' ); ?></div>
-					<?php endif; ?>
-					<div class="room-body">
-						<h3><?php echo esc_html( $r[0] ); ?></h3>
-						<div class="room-price"><?php esc_html_e( 'From', 'dfw-crashpads' ); ?> <strong>$<?php echo (int) dfw_mod( 'dfw_price_' . $key ); ?></strong> /month</div>
-						<p class="room-desc"><?php echo esc_html( dfw_mod( 'dfw_desc_' . $key ) ); ?></p>
-						<?php echo dfw_availability_pill( $key ); ?>
+		<h2><?php esc_html_e( 'Beds and prices', 'dfw-crashpads' ); ?></h2>
+		<p class="lead"><?php printf( esc_html__( 'Prices are per month with everything included. A $%d reservation fee holds your bed, and you get it back when you leave with proper notice.', 'dfw-crashpads' ), $fee ); ?></p>
+		<?php if ( $open ) : ?>
+		<div class="beds beds-<?php echo count( $open ); ?>">
+			<?php foreach ( $open as $b ) : ?>
+			<article class="bed" id="bed-<?php echo esc_attr( $b['key'] ); ?>">
+				<?php if ( $b['img'] ) { echo dfw_picture( $b['img'], $b['alt'], array( 'width' => $b['w'], 'height' => $b['h'], 'sizes' => DFW_ROOM_SIZES ) ); } ?>
+				<div class="bed-text">
+					<div class="bed-head">
+						<h3><?php echo esc_html( $b['name'] ); ?></h3>
+						<span class="status status-<?php echo esc_attr( $b['status'] ); ?>"><?php echo esc_html( dfw_status_label( $b ) ); ?></span>
 					</div>
+					<p class="bed-price"><strong>$<?php echo (int) $b['price']; ?></strong> <?php esc_html_e( 'a month and up', 'dfw-crashpads' ); ?></p>
+					<p><?php echo esc_html( $b['desc'] ); ?></p>
+					<a class="btn btn-go" href="#apply" data-pick="<?php echo esc_attr( $b['name'] ); ?>"><?php printf( esc_html__( 'Apply for a %s', 'dfw-crashpads' ), esc_html( strtolower( $b['name'] ) ) ); ?></a>
 				</div>
+			</article>
 			<?php endforeach; ?>
 		</div>
-	</div>
-</section>
-
-<section class="section" id="amenities">
-	<div class="wrap two-col">
-		<div>
-			<h2 class="section-title"><?php esc_html_e( "What's included", 'dfw-crashpads' ); ?></h2>
-			<ul class="amenities">
-				<?php foreach ( array_filter( array_map( 'trim', explode( "\n", get_theme_mod( 'dfw_amenities', "Wi-Fi and streaming TV\nTwo living rooms\nFull kitchen, your own pantry and fridge space\nFree washer and dryer\nIron and ironing board\nAll utilities\nWeekly professional cleaning\nParking for up to 7 cars, more on the street\nGroceries within walking distance\nBike and jogging trails nearby" ) ) ) ) as $item ) : ?>
-					<li><?php echo esc_html( $item ); ?></li>
-				<?php endforeach; ?>
-			</ul>
-		</div>
-		<div>
-			<h2 class="section-title"><?php esc_html_e( 'How to get a bed', 'dfw-crashpads' ); ?></h2>
-			<ol class="steps">
-				<li><span><strong><?php esc_html_e( 'Apply online.', 'dfw-crashpads' ); ?></strong> <?php esc_html_e( 'Takes about two minutes.', 'dfw-crashpads' ); ?></span></li>
-				<li><span><strong><?php esc_html_e( 'Quick phone call.', 'dfw-crashpads' ); ?></strong> <?php esc_html_e( 'We text you to set a time.', 'dfw-crashpads' ); ?></span></li>
-				<li><span><strong><?php printf( esc_html__( 'Sign online and pay the $%d reservation fee.', 'dfw-crashpads' ), $fee ); ?></strong> <?php esc_html_e( 'Your bed is held.', 'dfw-crashpads' ); ?></span></li>
-				<li><span><strong><?php esc_html_e( 'Get door access on your phone.', 'dfw-crashpads' ); ?></strong> <?php esc_html_e( 'Your bed is made when you arrive.', 'dfw-crashpads' ); ?></span></li>
-			</ol>
-		</div>
-	</div>
-</section>
-
-<section class="section" style="padding-top: 0;">
-	<div class="wrap">
-		<h2 class="section-title"><?php esc_html_e( 'Inside the house', 'dfw-crashpads' ); ?></h2>
-		<div class="gallery">
-			<?php echo dfw_img( 'dfw_gallery_1', 'living-2.jpg', __( 'Second living room with sofas', 'dfw-crashpads' ), array( 'width' => 800, 'height' => 600, 'sizes' => DFW_GALLERY_SIZES ) ); ?>
-			<?php echo dfw_img( 'dfw_gallery_2', 'front-room.jpg', __( 'Dining table and front living room', 'dfw-crashpads' ), array( 'width' => 600, 'height' => 800, 'sizes' => DFW_GALLERY_SIZES ) ); ?>
-			<?php echo dfw_img( 'dfw_gallery_3', 'bathroom.jpg', __( 'Clean bathroom with vanity and shower', 'dfw-crashpads' ), array( 'width' => 600, 'height' => 800, 'sizes' => DFW_GALLERY_SIZES ) ); ?>
-		</div>
-	</div>
-</section>
-
-<section class="section section-tint" id="reviews">
-	<div class="wrap">
-		<h2 class="section-title"><?php esc_html_e( 'From crew who stayed here', 'dfw-crashpads' ); ?></h2>
-		<?php if ( $count > 0 ) : ?>
-			<div class="reviews-rating"><?php echo dfw_stars(); ?><span><strong><?php echo esc_html( $rating ); ?> on Google</strong> <?php printf( esc_html__( 'from %d reviews', 'dfw-crashpads' ), $count ); ?></span></div>
 		<?php endif; ?>
+		<?php if ( $full ) : ?>
+		<h3 class="full-title"><?php esc_html_e( 'Full right now, with a waitlist', 'dfw-crashpads' ); ?></h3>
+		<ul class="full">
+			<?php foreach ( $full as $b ) : ?>
+			<li id="bed-<?php echo esc_attr( $b['key'] ); ?>">
+				<?php if ( $b['img'] ) { echo dfw_picture( $b['img'], $b['alt'], array( 'width' => $b['w'], 'height' => $b['h'], 'sizes' => '120px' ) ); } ?>
+				<div>
+					<strong class="full-name"><?php echo esc_html( $b['name'] ); ?>, $<?php echo (int) $b['price']; ?></strong>
+					<p><?php echo esc_html( $b['desc'] ); ?></p>
+				</div>
+				<a class="btn btn-line" href="#apply" data-pick="<?php echo esc_attr( $b['name'] ); ?>"><?php esc_html_e( 'Join the waitlist', 'dfw-crashpads' ); ?></a>
+			</li>
+			<?php endforeach; ?>
+		</ul>
+		<?php endif; ?>
+	</div>
+</section>
+
+<section class="section" id="included">
+	<div class="wrap">
+		<h2><?php esc_html_e( 'Included in every price', 'dfw-crashpads' ); ?></h2>
+		<dl class="included">
+			<?php foreach ( dfw_included() as $i ) : ?>
+			<div><dt><?php echo esc_html( $i[0] ); ?></dt><dd><?php echo esc_html( $i[1] ); ?></dd></div>
+			<?php endforeach; ?>
+		</dl>
+	</div>
+</section>
+
+<section class="section white" id="photos">
+	<div class="wrap">
+		<h2><?php esc_html_e( 'Around the house', 'dfw-crashpads' ); ?></h2>
+	</div>
+	<div class="photos" data-photos tabindex="0" role="group" aria-label="<?php esc_attr_e( 'Photos of the house', 'dfw-crashpads' ); ?>">
+		<?php foreach ( dfw_photos() as $p ) : $src = get_template_directory_uri() . '/assets/img/' . $p[0]; ?>
+		<a class="photo <?php echo esc_attr( $p[4] ); ?>" href="<?php echo esc_url( $src ); ?>"><?php echo dfw_picture( $src, $p[3], array( 'width' => $p[1], 'height' => $p[2], 'sizes' => DFW_GALLERY_SIZES ) ); ?></a>
+		<?php endforeach; ?>
+	</div>
+</section>
+
+<section class="section black" id="cost">
+	<div class="wrap cost">
+		<div>
+			<h2><?php esc_html_e( 'Crashpad or hotel?', 'dfw-crashpads' ); ?></h2>
+			<p><?php esc_html_e( 'Put in your own nights and your own hotel rate. If you only stay once or twice a month, a hotel is probably the better deal, and this will tell you so.', 'dfw-crashpads' ); ?></p>
+		</div>
+		<?php echo dfw_calculator(); ?>
+	</div>
+</section>
+
+<section class="section" id="reviews">
+	<div class="wrap">
+		<h2><?php esc_html_e( 'From crew who stayed here', 'dfw-crashpads' ); ?></h2>
 		<div class="reviews">
 			<?php for ( $i = 1; $i <= 3; $i++ ) : ?>
 				<?php $text = dfw_mod( 'dfw_review_' . $i . '_text' ); if ( ! $text ) { continue; } ?>
-				<figure class="review">
+				<figure>
 					<blockquote><?php echo esc_html( $text ); ?></blockquote>
 					<figcaption><?php echo esc_html( dfw_mod( 'dfw_review_' . $i . '_name' ) ); ?></figcaption>
 				</figure>
 			<?php endfor; ?>
 		</div>
-		<?php if ( dfw_mod( 'dfw_google_url' ) ) : ?>
-			<p class="reviews-link"><a href="<?php echo esc_url( dfw_mod( 'dfw_google_url' ) ); ?>" rel="noopener"><?php esc_html_e( 'Read all reviews on Google', 'dfw-crashpads' ); ?></a></p>
+		<?php if ( $gurl ) : ?>
+			<p class="more"><a href="<?php echo esc_url( $gurl ); ?>" rel="noopener"><?php printf( esc_html__( 'Read all %d reviews on Google', 'dfw-crashpads' ), $count ); ?></a></p>
 		<?php endif; ?>
 	</div>
 </section>
 
-<section class="section" id="faq">
-	<div class="wrap two-col">
+<section class="section white" id="faq">
+	<div class="wrap split">
 		<div>
 			<h2><?php esc_html_e( 'Quick answers', 'dfw-crashpads' ); ?></h2>
-			<p class="lead"><?php esc_html_e( 'Still have a question?', 'dfw-crashpads' ); ?> <?php echo dfw_contact_link( 'tel', sprintf( __( 'Call or text %s', 'dfw-crashpads' ), dfw_phone_display() ) ); ?></p>
-			<?php $faq_page = get_page_by_path( 'faq' ); if ( $faq_page ) : ?>
-				<p><a href="<?php echo esc_url( get_permalink( $faq_page ) ); ?>"><?php esc_html_e( 'See all questions', 'dfw-crashpads' ); ?></a></p>
-			<?php endif; ?>
+			<p><a href="<?php echo esc_url( home_url( '/faq/' ) ); ?>"><?php esc_html_e( 'See the full FAQ', 'dfw-crashpads' ); ?></a></p>
 		</div>
 		<div class="faq">
-			<?php foreach ( dfw_faq_items() as $qa ) : ?>
-			<details><summary><?php echo esc_html( $qa[0] ); ?></summary><p><?php echo esc_html( $qa[1] ); ?></p></details>
+			<?php foreach ( dfw_faq_short() as $q ) : ?>
+			<details><summary><?php echo esc_html( $q[0] ); ?></summary><p><?php echo esc_html( $q[1] ); ?></p></details>
 			<?php endforeach; ?>
 		</div>
 	</div>
 </section>
 
-<section class="section section-white" id="apply">
-	<div class="wrap two-col">
+<section class="section apply" id="apply">
+	<div class="wrap split">
 		<div>
 			<h2><?php esc_html_e( 'Apply for a bed', 'dfw-crashpads' ); ?></h2>
-			<p class="lead"><?php echo esc_html( dfw_mod( 'dfw_apply_intro' ) ); ?> <?php echo dfw_contact_link( 'tel' ); ?></p>
-			<div class="who-for"><strong><?php esc_html_e( 'Who this pad is for:', 'dfw-crashpads' ); ?></strong> <?php echo esc_html( dfw_mod( 'dfw_who_for' ) ); ?></div>
+			<ol class="steps">
+				<li><strong><?php esc_html_e( 'Send this form.', 'dfw-crashpads' ); ?></strong> <?php esc_html_e( 'Your name and number are enough.', 'dfw-crashpads' ); ?></li>
+				<li><strong><?php esc_html_e( 'Take a short call.', 'dfw-crashpads' ); ?></strong> <?php esc_html_e( 'We text you within a day to set a time.', 'dfw-crashpads' ); ?></li>
+				<li><strong><?php esc_html_e( 'Sign online.', 'dfw-crashpads' ); ?></strong> <?php printf( esc_html__( 'The $%d reservation fee holds your bed.', 'dfw-crashpads' ), $fee ); ?></li>
+				<li><strong><?php esc_html_e( 'Move in.', 'dfw-crashpads' ); ?></strong> <?php esc_html_e( 'Your phone opens the door and your bed is made.', 'dfw-crashpads' ); ?></li>
+			</ol>
+			<p class="who"><?php echo esc_html( dfw_mod( 'dfw_who_for' ) ); ?></p>
+			<p><?php esc_html_e( 'Rather talk first?', 'dfw-crashpads' ); ?> <?php echo dfw_contact_link( 'tel', sprintf( __( 'Call or text %s', 'dfw-crashpads' ), dfw_phone_display() ) ); ?></p>
 		</div>
-		<div>
+		<div class="form-panel">
 			<?php
 			if ( shortcode_exists( 'dfw_application_form' ) ) {
 				echo do_shortcode( '[dfw_application_form]' );
 			} else {
-				echo '<div class="form-success"><p>' . esc_html__( 'To apply,', 'dfw-crashpads' ) . ' ' . dfw_contact_link( 'tel', sprintf( __( 'call or text %s', 'dfw-crashpads' ), dfw_phone_display() ) ) . '.</p><p><em>' . esc_html__( 'Site owner: activate the DFW Crashpads Core plugin to show the application form here.', 'dfw-crashpads' ) . '</em></p></div>';
+				echo '<p>' . esc_html__( 'To apply,', 'dfw-crashpads' ) . ' ' . dfw_contact_link( 'tel', sprintf( __( 'call or text %s', 'dfw-crashpads' ), dfw_phone_display() ) ) . '.</p>';
 			}
 			?>
 		</div>

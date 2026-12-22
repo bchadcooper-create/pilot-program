@@ -56,10 +56,19 @@ function dfw_agr_register_settings() {
 	register_setting( 'dfw_core', 'dfw_agr_apple_pay_number', array( 'sanitize_callback' => 'sanitize_text_field' ) );
 	register_setting( 'dfw_core', 'dfw_agr_venmo', array( 'sanitize_callback' => 'sanitize_text_field' ) );
 	register_setting( 'dfw_core', 'dfw_agr_manager_title', array( 'sanitize_callback' => 'sanitize_text_field' ) );
+	register_setting( 'dfw_core', 'dfw_property_address', array( 'sanitize_callback' => 'sanitize_text_field' ) );
 }
 add_action( 'admin_init', 'dfw_agr_register_settings' );
 
 function dfw_agr_settings_rows() {
+	if ( false === get_option( 'dfw_property_address' ) ) {
+		// First visit after the update: read it from the agreement page already in WordPress.
+		$tpl = get_post( (int) get_option( 'dfw_agr_template_page' ) );
+		if ( $tpl && preg_match( '/common areas, at ([^{(]+?) \(the/', wp_strip_all_tags( $tpl->post_content ), $m ) ) {
+			update_option( 'dfw_property_address', trim( $m[1] ), false );
+		}
+	}
+	echo '<tr><th><label for="dfw_property_address">Property address</label></th><td><input type="text" class="regular-text" id="dfw_property_address" name="dfw_property_address" value="' . esc_attr( get_option( 'dfw_property_address', '' ) ) . '"><p class="description">Used only inside agreements. It never appears on the website.</p></td></tr>';
 	$tpl = (int) get_option( 'dfw_agr_template_page' );
 	?>
 	<tr><th colspan="2"><h2 style="margin:18px 0 0">Agreements</h2></th></tr>
@@ -469,10 +478,10 @@ function dfw_agr_email_link( $agr_id ) {
 
 /** A big tappable button that survives Gmail, Outlook, and iOS Mail. */
 function dfw_agr_email_button( $url, $label ) {
-	return '<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:6px 0"><tr><td style="border-radius:10px;background:#C2410C">'
-		. '<a href="' . esc_url( $url ) . '" style="display:inline-block;padding:14px 26px;font:bold 17px Arial,sans-serif;color:#ffffff;text-decoration:none;border-radius:10px">' . esc_html( $label ) . '</a>'
+	return '<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:6px 0"><tr><td style="border-radius:4px;background:#FFC61A">'
+		. '<a href="' . esc_url( $url ) . '" style="display:inline-block;padding:14px 26px;font:bold 17px Arial,sans-serif;color:#000000;text-decoration:none;border-radius:4px">' . esc_html( $label ) . '</a>'
 		. '</td></tr></table>'
-		. '<p style="margin:10px 0 0;font:13px Arial,sans-serif;color:#5A625D">Or open this link: <a href="' . esc_url( $url ) . '" style="color:#1F4D3B;word-break:break-all">' . esc_html( $url ) . '</a></p>';
+		. '<p style="margin:10px 0 0;font:13px Arial,sans-serif;color:#5A625D">Or open this link: <a href="' . esc_url( $url ) . '" style="color:#000000;word-break:break-all">' . esc_html( $url ) . '</a></p>';
 }
 
 /** Branded wrapper used by every DFW Crashpads email. */
@@ -480,7 +489,7 @@ function dfw_agr_email_wrap( $inner ) {
 	return '<!DOCTYPE html><html><body style="margin:0;padding:0;background:#F6F7F5">'
 		. '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#F6F7F5"><tr><td align="center" style="padding:20px 12px">'
 		. '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:600px;background:#ffffff;border:1px solid #DDE3DF;border-radius:12px;overflow:hidden">'
-		. '<tr><td style="background:#1F4D3B;padding:18px 24px;font:bold 22px Georgia,serif;color:#ffffff">DFW Crashpads</td></tr>'
+		. '<tr><td style="background:#000000;padding:18px 24px;font:bold 22px Arial,sans-serif;color:#FFC61A">DFW Crashpads</td></tr>'
 		. '<tr><td style="padding:24px;font:16px/1.55 Arial,sans-serif;color:#1C1F1D">' . $inner . '</td></tr>'
 		. '<tr><td style="padding:14px 24px;border-top:1px solid #DDE3DF;font:12px Arial,sans-serif;color:#5A625D">DFW Crashpads, LLC &middot; Crew housing near DFW</td></tr>'
 		. '</table></td></tr></table></body></html>';
@@ -704,6 +713,8 @@ function dfw_agr_merge_values( $agr ) {
 		'manager_name'    => get_option( 'dfw_agr_manager_name', 'Chad Cooper' ),
 		'manager_email'   => 'Manager@DFWCrashpads.com',
 		'manager_phone'   => dfw_phone_display_safe(),
+		// Kept in WordPress, never in the code: the code is public, the address is not.
+		'property_address' => get_option( 'dfw_property_address', 'the address given to Guest in writing before move-in' ),
 	);
 }
 
@@ -811,7 +822,7 @@ function dfw_agr_next_steps_html( $agr ) {
 	$phone = preg_replace( '/\D+/', '', dfw_phone_display_safe() );
 	$pay   = preg_replace( '/\D+/', '', get_option( 'dfw_agr_apple_pay_number', '4692646633' ) );
 	$join  = get_option( 'dfw_agr_groupme_link' );
-	$a     = 'style="display:inline-block;margin-top:6px;padding:9px 13px;background:#ffffff;border:1px solid #1F4D3B;border-radius:9px;text-decoration:none;font-size:14px;color:#1F4D3B;font-weight:600"';
+	$a     = 'style="display:inline-block;margin-top:6px;padding:9px 13px;background:#ffffff;border:1px solid #000000;border-radius:9px;text-decoration:none;font-size:14px;color:#000000;font-weight:600"';
 
 	$h  = '<li><strong>Send the $' . esc_html( $vals['reservation_fee'] ) . ' reservation fee.</strong><br>';
 	$h .= dfw_agr_pay_html( $agr ) . '<br>';
@@ -1164,11 +1175,11 @@ function dfw_agr_render_shell( $title, $inner ) {
 <meta name="robots" content="noindex, nofollow">
 <title><?php echo esc_html( $title ); ?></title>
 <style>
-	:root{--brand:#1F4D3B;--cta:#C2410C;--ink:#1C1F1D;--muted:#5A625D;--line:#DDE3DF;--bg:#F6F7F5;}
+	:root{--brand:#000;--cta:#FFC61A;--ink:#1D1F20;--muted:#55595B;--line:#C9CDCE;--bg:#E9EBEB;}
 	*{box-sizing:border-box}
 	body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
-	header{background:var(--brand);color:#fff;padding:16px 20px}
-	header h1{margin:0;font:700 20px Georgia,serif}
+	header{background:var(--brand);color:var(--cta);padding:16px 20px}
+	header h1{margin:0;font:800 20px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
 	main{max-width:760px;margin:0 auto;padding:18px 16px 60px}
 	.lead{font-size:17px}
 	.agreement{background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px 18px;margin:14px 0}
@@ -1187,7 +1198,7 @@ function dfw_agr_render_shell( $title, $inner ) {
 		-webkit-tap-highlight-color:transparent;transition:background .15s,border-color .15s}
 	.rule .rtext{flex:1}
 	.rule .rini{flex-shrink:0;min-width:64px;padding:8px 10px;border-radius:8px;border:1px dashed #B8B1A5;text-align:center;font-weight:700;color:var(--muted);font-size:14px}
-	.rule.on{background:#E8EFEA;border-color:var(--brand)}
+	.rule.on{background:#FFF4CF;border-color:var(--brand)}
 	.rule.on .rini{border:0;background:var(--brand);color:#fff;font-family:Georgia,serif;font-style:italic;font-size:17px}
 	.rule.nudge{border-color:#B42318;box-shadow:0 0 0 3px #FEE4E2}
 	#rulecount{margin:4px 0 20px;font-weight:600}
@@ -1196,9 +1207,9 @@ function dfw_agr_render_shell( $title, $inner ) {
 	.check input{width:22px;height:22px;flex-shrink:0;margin-top:2px;accent-color:var(--brand)}
 	.field input{width:100%;font-size:18px;padding:12px;border:1px solid #B8B1A5;border-radius:9px;margin-top:6px;font-family:Georgia,serif}
 	.btn{display:inline-block;border:1px solid var(--line);background:#fff;border-radius:10px;padding:13px 20px;font-size:16px;font-weight:700;cursor:pointer;text-decoration:none;color:var(--ink)}
-	.btn.primary{background:var(--cta);color:#fff;border-color:var(--cta);width:100%;margin-top:16px;font-size:18px}
+	.btn.primary{background:var(--cta);color:#000;border-color:#000;width:100%;margin-top:16px;font-size:18px}
 	.notice{border-radius:12px;padding:16px 18px;margin-bottom:14px}
-	.notice.ok{background:#E8EFEA;border:1px solid var(--brand)}.notice.ok h2{margin:0 0 6px;font:700 22px Georgia,serif;color:var(--brand)}
+	.notice.ok{background:#FFF4CF;border:1px solid var(--brand)}.notice.ok h2{margin:0 0 6px;font:700 22px Georgia,serif;color:var(--brand)}
 	ol.next{padding-left:20px;margin:10px 0 0}
 	ol.next li{margin-bottom:16px}
 	ol.next a{display:inline-block;margin-top:6px;padding:10px 14px;background:#fff;border:1px solid var(--brand);border-radius:9px;text-decoration:none;font-size:14px;color:var(--brand);font-weight:600}

@@ -35,6 +35,7 @@ function dfw_speed_drop_host_css() {
 	foreach ( array( 'nfd-wonder-blocks-utilities', 'nfd-wonder-blocks-styles', 'nfd-fonts' ) as $handle ) {
 		wp_dequeue_style( $handle );
 		wp_deregister_style( $handle );
+		wp_dequeue_script( $handle );
 	}
 }
 add_action( 'wp_enqueue_scripts', 'dfw_speed_drop_host_css', 100 );
@@ -203,3 +204,27 @@ function dfw_speed_record() {
 	update_option( 'dfw_speed_last_report', $css . ' stylesheets and ' . $js . ' scripts loaded (was 11 and 9 before this was switched on)', false );
 }
 add_action( 'wp_footer', 'dfw_speed_record', 999 );
+
+/** What the tracker last read from Google, so it is visible without digging. */
+function dfw_reviews_report_row() {
+	$rating = get_option( 'dfw_reviews_rating' );
+	$count  = get_option( 'dfw_reviews_count' );
+	$when   = get_option( 'dfw_reviews_at' );
+	?>
+	<tr>
+		<th>Google rating</th>
+		<td>
+			<?php if ( $rating && $count ) : ?>
+				<p class="description"><strong><?php echo esc_html( $rating ); ?></strong> from
+				<strong><?php echo esc_html( $count ); ?></strong> reviews, last read <?php echo esc_html( $when ); ?>.
+				This is what the homepage shows.</p>
+			<?php else : ?>
+				<p class="description">Nothing read from Google yet. The homepage is using the numbers typed into
+				Appearance &gt; Customize &gt; Google rating and reviews. Run "Update the Google rating" in the
+				tracker to switch it over.</p>
+			<?php endif; ?>
+		</td>
+	</tr>
+	<?php
+}
+add_action( 'dfw_core_settings_rows', 'dfw_reviews_report_row' );

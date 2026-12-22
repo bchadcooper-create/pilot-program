@@ -3,3 +3,6 @@
 # crew invite links (flightcrew.fit/go/crew/) open the iPhone app (build 10,
 # Nov 27 2026). Only this line is set; everything else stays Jekyll's default.
 include: [".well-known"]
+
+# Source kept here for safekeeping. None of it belongs on flightcrew.fit.
+exclude: [wp-plugin, wp-theme, edge-functions, sql, node_modules, vendor/bundle, Gemfile, Gemfile.lock]

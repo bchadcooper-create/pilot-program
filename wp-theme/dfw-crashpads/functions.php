@@ -9,18 +9,20 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'DFW_THEME_VERSION', '1.2.0' );
+define( 'DFW_THEME_VERSION', '2.0.0' );
 
 /*
  * How wide each photo actually appears, so the browser can pick the smaller
  * copy on a phone instead of downloading the desktop one.
- * These follow the grids in style.css: the wrap is 1280px at most.
+ * These follow the grids in style.css: the wrap is 1240px at most.
  */
-define( 'DFW_HERO_SIZES',    '(max-width: 860px) calc(100vw - 40px), 600px' );
-define( 'DFW_ROOM_SIZES',    '(max-width: 860px) 110px, 310px' );
-define( 'DFW_GALLERY_SIZES', '(max-width: 860px) calc(50vw - 26px), 410px' );
+define( 'DFW_HERO_SIZES',    '(max-width: 860px) 100vw, 660px' );
+define( 'DFW_ROOM_SIZES',    '(max-width: 860px) calc(100vw - 40px), 610px' );
+define( 'DFW_GALLERY_SIZES', '(max-width: 860px) 78vw, 410px' );
 
 require_once get_template_directory() . '/inc/customizer.php';
+require_once get_template_directory() . '/inc/house.php';
+require_once get_template_directory() . '/inc/search.php';
 
 /**
  * Defaults shared by the Customizer and the templates, so the site looks right before anything is saved.
@@ -32,9 +34,8 @@ function dfw_defaults() {
 			'dfw_phone' => '(682) 250-0979',
 			'dfw_email' => 'Manager@DFWCrashpads.com',
 			'dfw_facebook' => 'https://www.facebook.com/people/DFW-Crashpads/100085184194249/',
-			'dfw_hero_kicker' => 'Crew housing 7.5 miles from DFW Airport',
-			'dfw_hero_title' => 'Your own bed, minutes from DFW.',
-			'dfw_hero_text' => 'A quiet, clean crashpad for commuting male airline pilots and crew. Cold beds only, fresh linens provided, and a one-month minimum, then month to month.',
+						'dfw_h1' => 'Your own bed, 7.5 miles from DFW',
+			'dfw_intro' => 'A quiet, clean crashpad for commuting male airline pilots and crew. Every bed is a cold bed, made up before you arrive. Stay one month, then go month to month.',
 			'dfw_meta_description' => 'Clean, quiet crashpad for commuting airline pilots and crew, 7.5 miles from DFW Airport. Cold beds from $330 a month, linens provided, one-month minimum.',
 			'dfw_google_rating' => '5.0',
 			'dfw_google_count' => 14,
@@ -45,18 +46,15 @@ function dfw_defaults() {
 			'dfw_review_2_name' => 'Alexander R., Google review',
 			'dfw_review_3_text' => 'The beds are cooling memory foam. I have 3 requirements for a crashpad. 1) close to the airport 2) cold AC 3) comfortable beds. This place checks all three!',
 			'dfw_review_3_name' => 'Trent W., crashpad guest',
-			'dfw_price_top' => 330, 'dfw_price_bottom' => 380, 'dfw_price_semi' => 450, 'dfw_price_private' => 475,
+			'dfw_price_top' => 330, 'dfw_price_bottom' => 380, 'dfw_price_semi' => 450, 'dfw_price_private' => 525,
 			'dfw_desc_top' => 'Privacy curtain on every bunk. $330 in our large bunk room, $360 in a smaller room.',
 			'dfw_desc_bottom' => 'No climbing after a late arrival. $380 in our large bunk room, $410 in a smaller room.',
 			'dfw_desc_semi' => 'A room shared with one other crew member. No bunks.',
 			'dfw_desc_private' => 'Your own room and door. Best for reserve or long stays.',
 			'dfw_avail_top' => 'now', 'dfw_avail_bottom' => 'now', 'dfw_avail_semi' => 'now', 'dfw_avail_private' => 'now',
 			'dfw_fee' => 150,
-			'dfw_amenities' => "Wi-Fi and streaming TV\nTwo living rooms\nFull kitchen, your own pantry and fridge space\nFree washer and dryer\nIron and ironing board\nAll utilities\nWeekly professional cleaning\nParking for up to 7 cars, more on the street\nGroceries within walking distance\nBike and jogging trails nearby",
 			'dfw_who_for' => 'Male airline pilots and crew who commute into DFW and keep a permanent home elsewhere.',
 			'dfw_apply_intro' => 'We will text you within a day to set up a short call. Prefer to talk first? Call or text us.',
-			'dfw_brand_color' => '#1F4D3B',
-			'dfw_cta_color' => '#C2410C',
 		);
 	}
 	return $d;
@@ -81,7 +79,7 @@ function dfw_setup() {
 	add_theme_support( 'responsive-embeds' );
 	add_theme_support( 'align-wide' );
 	add_theme_support( 'custom-logo', array( 'height' => 80, 'width' => 300, 'flex-width' => true ) );
-	register_nav_menus( array( 'primary' => __( 'Header menu', 'dfw-crashpads' ), 'footer' => __( 'Footer menu', 'dfw-crashpads' ) ) );
+	register_nav_menus( array( 'footer' => __( 'Footer menu', 'dfw-crashpads' ) ) );
 }
 add_action( 'after_setup_theme', 'dfw_setup' );
 
@@ -90,7 +88,6 @@ add_action( 'after_setup_theme', 'dfw_setup' );
  */
 function dfw_assets() {
 	wp_enqueue_style( 'dfw-style', get_stylesheet_uri(), array(), DFW_THEME_VERSION );
-	wp_add_inline_style( 'dfw-style', dfw_color_css() );
 	wp_enqueue_script( 'dfw-main', get_template_directory_uri() . '/assets/js/main.js', array(), DFW_THEME_VERSION, true );
 }
 add_action( 'wp_enqueue_scripts', 'dfw_assets' );
@@ -119,7 +116,7 @@ function dfw_inline_stylesheet() {
 		return;
 	}
 	wp_dequeue_style( 'dfw-style' );
-	echo '<style id="dfw-style-inline">' . $css . dfw_color_css() . "</style>\n";
+	echo '<style id="dfw-style-inline">' . $css . "</style>\n";
 }
 add_action( 'wp_head', 'dfw_inline_stylesheet', 3 );
 
@@ -146,23 +143,19 @@ function dfw_minify_css( $css ) {
  * a TLS handshake to fonts.gstatic.com before a single letter could be drawn,
  * plus a stylesheet request to fonts.googleapis.com in front of that.
  *
- * These two files are the same typefaces as variable fonts, cut down to the
- * Latin characters the site uses. Two files, on this domain, on a connection
- * the browser has already opened. The @font-face rules are printed into the
+ * Overpass is the open version of Highway Gothic, the lettering on American road
+ * and airfield signs. One variable file covers every weight the site uses. The @font-face rules are printed into the
  * page rather than fetched, so nothing blocks on them.
  */
 function dfw_font_files() {
 	$base = get_template_directory_uri() . '/assets/fonts/';
-	return array(
-		'Public Sans'       => $base . 'public-sans.woff2',
-		'Libre Baskerville' => $base . 'libre-baskerville.woff2',
-	);
+	return array( 'Overpass' => $base . 'overpass.woff2' );
 }
 
 function dfw_font_face_css() {
 	$out = '';
 	foreach ( dfw_font_files() as $family => $url ) {
-		$out .= "@font-face{font-family:'" . $family . "';font-style:normal;font-weight:400 700;font-display:swap;src:url('" . esc_url( $url ) . "') format('woff2-variations'),url('" . esc_url( $url ) . "') format('woff2');}";
+		$out .= "@font-face{font-family:'" . $family . "';font-style:normal;font-weight:100 900;font-display:swap;src:url('" . esc_url( $url ) . "') format('woff2-variations'),url('" . esc_url( $url ) . "') format('woff2');}";
 	}
 	return $out;
 }
@@ -220,35 +213,27 @@ function dfw_one_site_icon( $tags ) {
 add_filter( 'site_icon_meta_tags', 'dfw_one_site_icon' );
 
 /**
- * Brand colors from the Customizer.
+ * The Google rating and review count.
+ *
+ * Prefers whatever the tracker last read from Google, which it does once a
+ * day. Falls back to the numbers typed into the Customizer, so the site still
+ * shows something sensible if Google is unreachable, the key expires, or the
+ * daily job is switched off. Never shows zero.
  */
-function dfw_color_css() {
-	$brand = sanitize_hex_color( dfw_mod( 'dfw_brand_color' ) );
-	$cta   = sanitize_hex_color( dfw_mod( 'dfw_cta_color' ) );
-	if ( ! $brand ) {
-		$brand = '#1F4D3B';
+function dfw_google_rating() {
+	$live = get_option( 'dfw_reviews_rating' );
+	if ( $live && (float) $live >= 1 ) {
+		return $live;
 	}
-	if ( ! $cta ) {
-		$cta = '#C2410C';
-	}
-	return ':root{--brand:' . $brand . ';--brand-dark:' . dfw_darken( $brand ) . ';--tint-ink:' . $brand . ';--cta:' . $cta . ';--cta-dark:' . dfw_darken( $cta ) . ';}';
+	return dfw_mod( 'dfw_google_rating' );
 }
 
-/**
- * Darken a hex color by roughly 18 percent for hover states.
- */
-function dfw_darken( $hex ) {
-	$hex = ltrim( $hex, '#' );
-	if ( 3 === strlen( $hex ) ) {
-		$hex = $hex[0] . $hex[0] . $hex[1] . $hex[1] . $hex[2] . $hex[2];
+function dfw_google_count() {
+	$live = (int) get_option( 'dfw_reviews_count' );
+	if ( $live >= 1 ) {
+		return $live;
 	}
-	$out = '#';
-	for ( $i = 0; $i < 3; $i++ ) {
-		$c    = hexdec( substr( $hex, $i * 2, 2 ) );
-		$c    = max( 0, (int) round( $c * 0.82 ) );
-		$out .= str_pad( dechex( $c ), 2, '0', STR_PAD_LEFT );
-	}
-	return $out;
+	return (int) dfw_mod( 'dfw_google_count' );
 }
 
 /**
@@ -445,165 +430,6 @@ add_action( 'wp_head', 'dfw_preload_hero', 2 );
 function dfw_stars() {
 	$star = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"></path></svg>';
 	return '<span class="stars" role="img" aria-label="5 out of 5 stars">' . str_repeat( $star, 5 ) . '</span>';
-}
-
-/**
- * Availability pill for a room category.
- */
-function dfw_availability_pill( $key ) {
-	$status = dfw_mod( 'dfw_avail_' . $key );
-	$note   = dfw_mod( 'dfw_avail_' . $key . '_note' );
-	$labels = array(
-		'now'      => __( 'Available now', 'dfw-crashpads' ),
-		'soon'     => $note ? $note : __( 'Opening soon', 'dfw-crashpads' ),
-		'waitlist' => __( 'Waitlist', 'dfw-crashpads' ),
-	);
-	$class  = array( 'now' => 'pill', 'soon' => 'pill pill-soon', 'waitlist' => 'pill pill-wait' );
-	if ( ! isset( $labels[ $status ] ) ) {
-		$status = 'now';
-	}
-	return '<span class="' . esc_attr( $class[ $status ] ) . '">' . esc_html( $labels[ $status ] ) . '</span>';
-}
-
-/**
- * Meta description for the front page and pages. Never includes the city.
- */
-function dfw_meta_description() {
-	if ( defined( 'WPSEO_VERSION' ) ) {
-		return; // Yoast prints the tag, using our text (see dfw_yoast_description).
-	}
-	if ( is_front_page() ) {
-		$desc = dfw_mod( 'dfw_meta_description' );
-	} elseif ( is_singular() ) {
-		$desc = get_the_excerpt();
-	} else {
-		return;
-	}
-	if ( $desc ) {
-		echo '<meta name="description" content="' . esc_attr( wp_strip_all_tags( $desc ) ) . '">' . "\n";
-	}
-}
-add_action( 'wp_head', 'dfw_meta_description', 1 );
-
-/**
- * The quick answers, in one place: the homepage FAQ section and the FAQPage
- * schema both read from here, so they can never drift apart.
- */
-function dfw_faq_items() {
-	return array(
-		array( __( 'Where is it?', 'dfw-crashpads' ), __( 'A house 7.5 miles from DFW Airport. The exact address is shared once you are approved.', 'dfw-crashpads' ) ),
-		array( __( 'What is a cold bed?', 'dfw-crashpads' ), __( 'A bed that is only yours for your whole stay. We do not do hot beds.', 'dfw-crashpads' ) ),
-		array( __( 'Is there a long commitment?', 'dfw-crashpads' ), __( 'No. Some crashpads ask for 2 to 3 months up front. We ask for one month, then it is month to month. Your bed is yours all month, whether your schedule has you here a few nights or every night.', 'dfw-crashpads' ) ),
-		array( __( 'How much does a crashpad near DFW cost?', 'dfw-crashpads' ), __( 'Top bunks start at $330 a month and bottom bunks at $380, with semi-private and private rooms from $450. Every price includes utilities, Wi-Fi, linens, weekly cleaning, and parking.', 'dfw-crashpads' ) ),
-		array( __( 'Can I bring my car?', 'dfw-crashpads' ), __( 'Yes. There is room for up to 7 cars at the house, and more on the street.', 'dfw-crashpads' ) ),
-		array( __( 'Do I bring bedding?', 'dfw-crashpads' ), __( 'No. Pillow, sheets, blanket, and towel are provided.', 'dfw-crashpads' ) ),
-		array( __( 'How do I pay?', 'dfw-crashpads' ), __( 'Zelle, Apple Pay, Venmo, PayPal, or Cash App. Rent is due on the 1st.', 'dfw-crashpads' ) ),
-		array( __( 'How fast can I move in?', 'dfw-crashpads' ), __( 'Usually within a day or two of applying: a short phone call, sign online, pay the $150 reservation fee, and your door code is on your phone before your next trip.', 'dfw-crashpads' ) ),
-	);
-}
-
-/**
- * Structured data: the business (phone only, never an address) and the FAQ,
- * so Google can show the quick answers under the listing.
- */
-function dfw_schema() {
-	if ( ! is_front_page() ) {
-		return;
-	}
-	$prices = array();
-	foreach ( array( 'top', 'bottom', 'semi', 'private' ) as $k ) {
-		$p = (int) dfw_mod( 'dfw_price_' . $k );
-		if ( $p ) { $prices[] = $p; }
-	}
-	$business = array(
-		'@context'    => 'https://schema.org',
-		'@type'       => 'LodgingBusiness',
-		'@id'         => home_url( '/#business' ),
-		'name'        => get_bloginfo( 'name' ),
-		'url'         => home_url( '/' ),
-		'description' => dfw_mod( 'dfw_meta_description' ),
-		'image'       => dfw_img_url( 'dfw_hero_image', 'living-kitchen.jpg' ),
-		'priceRange'  => $prices ? '$' . min( $prices ) . ' - $' . max( $prices ) . ' per month' : '$$',
-		'audience'    => array( '@type' => 'Audience', 'audienceType' => 'Commuting airline pilots and crew' ),
-		'amenityFeature' => array(
-			array( '@type' => 'LocationFeatureSpecification', 'name' => 'Free Wi-Fi', 'value' => true ),
-			array( '@type' => 'LocationFeatureSpecification', 'name' => 'Free parking', 'value' => true ),
-			array( '@type' => 'LocationFeatureSpecification', 'name' => 'Weekly housekeeping', 'value' => true ),
-			array( '@type' => 'LocationFeatureSpecification', 'name' => 'Linens provided', 'value' => true ),
-			array( '@type' => 'LocationFeatureSpecification', 'name' => 'Keyless entry', 'value' => true ),
-		),
-	);
-	$faq = array( '@context' => 'https://schema.org', '@type' => 'FAQPage', 'mainEntity' => array() );
-	foreach ( dfw_faq_items() as $qa ) {
-		$faq['mainEntity'][] = array( '@type' => 'Question', 'name' => $qa[0], 'acceptedAnswer' => array( '@type' => 'Answer', 'text' => $qa[1] ) );
-	}
-	echo '<script type="application/ld+json">' . wp_json_encode( $business, JSON_UNESCAPED_SLASHES ) . '</script>' . "\n";
-	echo '<script type="application/ld+json">' . wp_json_encode( $faq, JSON_UNESCAPED_SLASHES ) . '</script>' . "\n";
-}
-add_action( 'wp_head', 'dfw_schema' );
-
-/**
- * Yoast prints its own description and social tags from the site tagline,
- * which put a second, weaker description on the homepage. Hand it ours.
- */
-function dfw_yoast_description( $desc ) {
-	if ( is_front_page() ) {
-		$ours = dfw_mod( 'dfw_meta_description' );
-		if ( $ours ) { return wp_strip_all_tags( $ours ); }
-	} elseif ( is_singular() && ! $desc ) {
-		// Pages carry their search description in the excerpt field.
-		$ex = get_the_excerpt();
-		if ( $ex ) { return wp_strip_all_tags( $ex ); }
-	}
-	return $desc;
-}
-add_filter( 'wpseo_metadesc', 'dfw_yoast_description', 20 );
-add_filter( 'wpseo_opengraph_desc', 'dfw_yoast_description', 20 );
-add_filter( 'wpseo_twitter_description', 'dfw_yoast_description', 20 );
-
-/**
- * Sitemap hygiene for Yoast: leave out pages that are noindex anyway
- * (thank-you, sign, the HTML sitemap page) and the empty category/author lists.
- */
-function dfw_sitemap_exclude_pages( $ids ) {
-	foreach ( array( 'thank-you', 'apply-thank-you', 'sign', 'sitemap' ) as $slug ) {
-		$p = get_page_by_path( $slug );
-		if ( $p ) { $ids[] = $p->ID; }
-	}
-	return $ids;
-}
-add_filter( 'wpseo_exclude_from_sitemap_by_post_ids', 'dfw_sitemap_exclude_pages' );
-add_filter( 'wpseo_sitemap_exclude_taxonomy', function ( $exclude, $tax ) { return in_array( $tax, array( 'category', 'post_tag', 'post_format' ), true ) ? true : $exclude; }, 10, 2 );
-add_filter( 'wpseo_sitemap_exclude_author', '__return_true' );
-
-/** Guide pages (the SEO landing pages), for the footer and for cross-links. */
-function dfw_guide_pages() {
-	$out = array();
-	foreach ( array( 'crashpad-near-dfw-airport', 'crashpad-for-dfw-based-airline-crews', 'cold-bed-crashpad-guide' ) as $slug ) {
-		$p = get_page_by_path( $slug );
-		if ( $p && 'publish' === $p->post_status ) { $out[] = $p; }
-	}
-	return $out;
-}
-
-/**
- * Keep the signing page and thank-you page out of search results.
- */
-function dfw_noindex_private_pages() {
-	if ( is_page( array( 'sign', 'thank-you', 'apply-thank-you', 'sitemap' ) ) ) {
-		echo '<meta name="robots" content="noindex, nofollow">' . "\n";
-	}
-}
-add_action( 'wp_head', 'dfw_noindex_private_pages' );
-
-/**
- * Fallback header menu when no menu is assigned.
- */
-function dfw_fallback_menu() {
-	$home = home_url( '/' );
-	echo '<a href="' . esc_url( $home . '#rooms' ) . '">' . esc_html__( 'Rooms & Pricing', 'dfw-crashpads' ) . '</a>';
-	echo '<a href="' . esc_url( $home . '#amenities' ) . '">' . esc_html__( "What's Included", 'dfw-crashpads' ) . '</a>';
-	echo '<a href="' . esc_url( $home . '#faq' ) . '">' . esc_html__( 'FAQ', 'dfw-crashpads' ) . '</a>';
 }
 
 /**

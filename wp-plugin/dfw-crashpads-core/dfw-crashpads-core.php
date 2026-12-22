@@ -2,7 +2,7 @@
 /**
  * Plugin Name: DFW Crashpads Core
  * Description: Application form, lead storage, e-signed agreements, email and Google Sheet notifications, availability API for the phone app, and photo privacy (strips hidden location data from uploads). Companion to the DFW Crashpads theme.
- * Version: 1.7.1
+ * Version: 1.9.0
  * Author: DFW Crashpads, LLC
  * Requires at least: 6.0
  * Requires PHP: 7.4
@@ -44,6 +44,7 @@ add_action( 'init', 'dfw_core_register_lead_type' );
 
 require_once __DIR__ . '/includes/agreements.php';
 require_once __DIR__ . '/includes/speed.php';
+require_once __DIR__ . '/includes/content.php';
 
 /* =========================================================
  * Every email the site sends comes from DFW Crashpads,
@@ -213,43 +214,43 @@ function dfw_core_form_shortcode() {
 		<?php endif; ?>
 		<div class="form-grid">
 			<label class="field" for="dfw-name">Your name<input id="dfw-name" name="dfw[name]" type="text" autocomplete="name" required value="<?php echo $v( 'name' ); ?>"></label>
-			<label class="field" for="dfw-phone">Mobile phone<input id="dfw-phone" name="dfw[phone]" type="tel" autocomplete="tel" required value="<?php echo $v( 'phone' ); ?>"></label>
+			<label class="field" for="dfw-phone">Mobile phone<input id="dfw-phone" name="dfw[phone]" type="tel" inputmode="tel" autocomplete="tel" required value="<?php echo $v( 'phone' ); ?>"></label>
 			<fieldset class="field full choice">
 				<legend>I am a</legend>
 				<div class="choice-row">
 					<?php foreach ( array( 'Pilot', 'Other airline crew' ) as $opt ) : ?>
-						<label><input type="radio" name="dfw[position]" value="<?php echo esc_attr( $opt ); ?>" <?php checked( $v( 'position' ) ? $v( 'position' ) : 'Pilot', $opt ); ?>> <?php echo esc_html( $opt ); ?></label>
+						<label><input type="radio" name="dfw[position]" value="<?php echo esc_attr( $opt ); ?>" <?php checked( $v( 'position' ) ? $v( 'position' ) : 'Pilot', $opt ); ?>> <?php echo esc_html( 'Pilot' === $opt ? $opt : 'Other crew' ); ?></label>
 					<?php endforeach; ?>
 				</div>
 			</fieldset>
-			<fieldset class="field full choice">
-				<legend>Sex <span class="muted">(optional, helps us match rooms)</span></legend>
-				<div class="choice-row">
-					<?php foreach ( array( 'Male', 'Female' ) as $opt ) : ?>
-						<label><input type="radio" name="dfw[sex]" value="<?php echo esc_attr( $opt ); ?>" <?php checked( $v( 'sex' ), $opt ); ?>> <?php echo esc_html( $opt ); ?></label>
+			<label class="field full" for="dfw-bed">Which bed?
+				<select id="dfw-bed" name="dfw[bed]">
+					<?php foreach ( array( 'Any available', 'Top bunk', 'Bottom bunk', 'Semi-private', 'Private' ) as $opt ) : ?>
+						<option <?php selected( $v( 'bed' ), $opt ); ?>><?php echo esc_html( $opt ); ?></option>
 					<?php endforeach; ?>
-				</div>
-			</fieldset>
-			<details class="full more-details" <?php echo ( $v( 'email' ) || $v( 'airline' ) || $v( 'start' ) ) ? 'open' : ''; ?>>
-				<summary>Add more details (optional, saves time on the call)</summary>
-				<div class="form-grid" style="margin-top: 14px;">
+				</select>
+			</label>
+			<details class="full more-details" <?php echo ( $v( 'email' ) || $v( 'airline' ) || $v( 'start' ) || $v( 'sex' ) ) ? 'open' : ''; ?>>
+				<summary>Add your airline and dates (optional, makes the call shorter)</summary>
+				<div class="form-grid">
+					<label class="field" for="dfw-airline">Airline<input id="dfw-airline" name="dfw[airline]" type="text" autocomplete="organization" value="<?php echo $v( 'airline' ); ?>"></label>
+					<label class="field" for="dfw-start">Move-in date<input id="dfw-start" name="dfw[start]" type="date" value="<?php echo $v( 'start' ); ?>"></label>
 					<label class="field" for="dfw-email">Email<input id="dfw-email" name="dfw[email]" type="email" autocomplete="email" value="<?php echo $v( 'email' ); ?>"></label>
-					<label class="field" for="dfw-airline">Airline<input id="dfw-airline" name="dfw[airline]" type="text" value="<?php echo $v( 'airline' ); ?>"></label>
-					<label class="field" for="dfw-start">Move-in date<input id="dfw-start" name="dfw[start]" type="date" min="<?php echo esc_attr( gmdate( 'Y-m-d' ) ); ?>" value="<?php echo $v( 'start' ); ?>"></label>
-					<label class="field" for="dfw-bed">Bed preference
-						<select id="dfw-bed" name="dfw[bed]">
-							<?php foreach ( array( 'Any available', 'Top bunk', 'Bottom bunk', 'Semi-private', 'Private' ) as $opt ) : ?>
-								<option <?php selected( $v( 'bed' ), $opt ); ?>><?php echo esc_html( $opt ); ?></option>
-							<?php endforeach; ?>
-						</select>
-					</label>
 					<label class="field" for="dfw-source">How did you find us?
 						<select id="dfw-source" name="dfw[source]">
-							<?php foreach ( array( 'Google', 'Facebook', 'Referral from a friend', 'Airline forum or group chat', 'Other' ) as $opt ) : ?>
-								<option <?php selected( $v( 'source' ), $opt ); ?>><?php echo esc_html( $opt ); ?></option>
+							<?php foreach ( array( '', 'Google', 'Facebook', 'Referral from a friend', 'Airline forum or group chat', 'AI assistant (ChatGPT, Claude...)', 'Other' ) as $opt ) : ?>
+								<option value="<?php echo esc_attr( $opt ); ?>" <?php selected( $v( 'source' ), $opt ); ?>><?php echo esc_html( $opt ? $opt : 'Choose one' ); ?></option>
 							<?php endforeach; ?>
 						</select>
 					</label>
+					<fieldset class="field full choice">
+						<legend>Sex <span class="hint">(optional, the house is men only)</span></legend>
+						<div class="choice-row">
+							<?php foreach ( array( 'Male', 'Female' ) as $opt ) : ?>
+								<label><input type="radio" name="dfw[sex]" value="<?php echo esc_attr( $opt ); ?>" <?php checked( $v( 'sex' ), $opt ); ?>> <?php echo esc_html( $opt ); ?></label>
+							<?php endforeach; ?>
+						</div>
+					</fieldset>
 					<label class="field full" for="dfw-notes">Anything we should know?<textarea id="dfw-notes" name="dfw[notes]" rows="3"><?php echo esc_textarea( isset( $old['notes'] ) ? $old['notes'] : '' ); ?></textarea></label>
 				</div>
 			</details>
@@ -260,12 +261,13 @@ function dfw_core_form_shortcode() {
 				<div class="full cf-turnstile" id="dfw-turnstile"
 					data-sitekey="<?php echo esc_attr( get_option( 'dfw_core_turnstile_site' ) ); ?>"
 					data-theme="light"
+					data-appearance="interaction-only"
 					data-callback="dfwTurnstileReady"
 					data-expired-callback="dfwTurnstileExpired"
 					data-timeout-callback="dfwTurnstileExpired"
 					data-error-callback="dfwTurnstileError"></div>
-				<p class="form-note full" id="dfw-turnstile-msg" style="display:none;">The bot check could not load. Refresh the page, or just text us instead.</p>
-				<button class="btn btn-cta btn-block full" type="submit" id="dfw-submit">Text me back</button>
+				<p class="form-note full" id="dfw-turnstile-msg" style="display:none;">The bot check could not load. Refresh the page, or <?php echo dfw_core_phone_shortcode( array( 'label' => 'text us instead', 'type' => 'sms' ) ); ?>.</p>
+				<button class="btn btn-go btn-block full" type="submit" id="dfw-submit">Send my application</button>
 				<script>
 				/*
 				 * Cloudflare's bot check is about 120 KB across three requests. Almost
@@ -355,9 +357,40 @@ function dfw_core_form_shortcode() {
 				})();
 				</script>
 			<?php else : ?>
-				<button class="btn btn-cta btn-block full" type="submit">Text me back</button>
+				<button class="btn btn-go btn-block full" type="submit">Send my application</button>
 			<?php endif; ?>
-			<p class="form-note full">We text you within a day to set up a quick call. Your details are only used to arrange your stay.</p>
+			<script>
+			/* Say what is missing right under the box, without a trip to the server. */
+			(function () {
+				var form = document.querySelector('form.dfw-apply');
+				var rules = [
+					['dfw-name', function (v) { return v.trim().length > 1; }, 'Enter your name.'],
+					['dfw-phone', function (v) { return v.replace(/\D/g, '').length > 9; }, 'Enter a 10-digit mobile number so we can text you.'],
+					['dfw-email', function (v) { return !v || /^\S+@\S+\.\S+$/.test(v); }, 'Check this email address.']
+				];
+				function check(r) {
+					var el = document.getElementById(r[0]), id = r[0] + '-err', note = document.getElementById(id), ok = r[1](el.value);
+					el.setAttribute('aria-invalid', ok ? 'false' : 'true');
+					if (ok) { if (note) { note.remove(); el.removeAttribute('aria-describedby'); } return true; }
+					if (!note) {
+						note = document.createElement('span'); note.id = id; note.className = 'field-error'; note.textContent = r[2];
+						el.parentNode.appendChild(note); el.setAttribute('aria-describedby', id);
+					}
+					return false;
+				}
+				form.addEventListener('submit', function (e) {
+					var bad = rules.filter(function (r) { return !check(r); });
+					if (bad.length) {
+						e.preventDefault(); e.stopImmediatePropagation();
+						document.getElementById(bad[0][0]).focus();
+					}
+				}, true);
+				form.addEventListener('input', function (e) {
+					rules.forEach(function (r) { if (e.target.id === r[0] && e.target.getAttribute('aria-invalid') === 'true') { check(r); } });
+				});
+			})();
+			</script>
+			<p class="form-note full">We text you within a day to set up a short call. Your details are only used to arrange your stay.</p>
 		</div>
 	</form>
 	<?php
@@ -418,8 +451,12 @@ function dfw_core_handle_submission() {
 	if ( empty( $_POST['dfw_apply_nonce'] ) || ! isset( $_POST['dfw'] ) ) {
 		return;
 	}
-	if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['dfw_apply_nonce'] ) ), 'dfw_apply' ) ) {
-		$GLOBALS['dfw_core_errors'] = array( 'The form timed out. Please try again.' );
+	// A page left open overnight carries an expired token. That is a real person
+	// far more often than an attack, and there is nothing here to attack: the form
+	// only creates an application. Turnstile, when it is on, decides instead.
+	$fresh = wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['dfw_apply_nonce'] ) ), 'dfw_apply' );
+	if ( ! $fresh && ! ( get_option( 'dfw_core_turnstile_site' ) && get_option( 'dfw_core_turnstile_secret' ) ) ) {
+		$GLOBALS['dfw_core_errors'] = array( 'This page was open for a long time. Press send once more.' );
 		return;
 	}
 	// Bots fill hidden fields and submit instantly.
@@ -566,6 +603,24 @@ function dfw_core_rest_set( $request ) {
 		update_option( 'dfw_open_beds', $beds );
 		update_option( 'dfw_open_beds_at', current_time( 'M j, g:i a' ) );
 	}
+	/*
+	 * The Google rating and review count, read from Google once a day by the
+	 * tracker. Stored here rather than fetched on page load: the site should
+	 * never wait on Google's servers to draw the homepage, and Google charges
+	 * per call once past its free monthly allowance.
+	 *
+	 * Guarded deliberately. A bad reply from Google that came back as 0 stars
+	 * and 0 reviews would otherwise quietly replace a real 5.0 from 15 people.
+	 */
+	if ( isset( $body['reviews'] ) && is_array( $body['reviews'] ) ) {
+		$rating = isset( $body['reviews']['rating'] ) ? (float) $body['reviews']['rating'] : 0;
+		$count  = isset( $body['reviews']['count'] ) ? absint( $body['reviews']['count'] ) : 0;
+		if ( $rating >= 1 && $rating <= 5 && $count >= 1 ) {
+			update_option( 'dfw_reviews_rating', number_format( $rating, 1 ) );
+			update_option( 'dfw_reviews_count', $count );
+			update_option( 'dfw_reviews_at', current_time( 'M j, g:i a' ) );
+		}
+	}
 	foreach ( array( 'top', 'bottom', 'semi', 'private' ) as $k ) {
 		if ( empty( $body[ $k ] ) || ! is_array( $body[ $k ] ) ) {
 			continue;
@@ -643,12 +698,12 @@ register_activation_hook( __FILE__, 'dfw_core_activate' );
 
 /* If the plugin was updated in place (not reactivated), make sure the template exists. */
 function dfw_core_maybe_upgrade() {
-	if ( get_option( 'dfw_core_version' ) !== '1.6.0' ) {
+	if ( get_option( 'dfw_core_version' ) !== '1.9.0' ) {
 		if ( function_exists( 'dfw_agr_install' ) ) {
 			dfw_agr_install();
 		}
 		flush_rewrite_rules();
-		update_option( 'dfw_core_version', '1.6.0' );
+		update_option( 'dfw_core_version', '1.9.0' );
 	}
 }
 add_action( 'admin_init', 'dfw_core_maybe_upgrade' );

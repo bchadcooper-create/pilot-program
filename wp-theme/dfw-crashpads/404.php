@@ -1,9 +1,15 @@
 <?php get_header(); ?>
-<div class="page-content">
-	<div class="wrap entry">
-		<h1><?php esc_html_e( 'That page is not here.', 'dfw-crashpads' ); ?></h1>
-		<p><?php esc_html_e( 'The link may be old. Head back to the homepage to see rooms, pricing, and how to apply.', 'dfw-crashpads' ); ?></p>
-		<a class="btn btn-cta" href="<?php echo esc_url( home_url( '/' ) ); ?>"><?php esc_html_e( 'Go to homepage', 'dfw-crashpads' ); ?></a>
+<div class="sheet">
+	<div class="wrap reading">
+		<h1><?php esc_html_e( 'That page has moved or never existed', 'dfw-crashpads' ); ?></h1>
+		<p class="lead"><?php esc_html_e( 'You probably want one of these.', 'dfw-crashpads' ); ?></p>
+		<section class="next">
+			<a href="<?php echo esc_url( home_url( '/#rooms' ) ); ?>"><?php esc_html_e( 'Beds and prices', 'dfw-crashpads' ); ?></a>
+			<?php foreach ( dfw_guides() as $p ) : ?>
+				<a href="<?php echo esc_url( get_permalink( $p ) ); ?>"><?php echo esc_html( get_the_title( $p ) ); ?></a>
+			<?php endforeach; ?>
+		</section>
+		<?php echo dfw_closing(); ?>
 	</div>
 </div>
 <?php get_footer(); ?>

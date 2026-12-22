@@ -1,19 +1,20 @@
+/* Menu */
 (function () {
   var toggle = document.querySelector('.nav-toggle');
   var nav = document.getElementById('site-nav');
   if (!toggle || !nav) return;
-  toggle.addEventListener('click', function () {
-    var open = nav.classList.toggle('is-open');
+  function set(open) {
+    nav.classList.toggle('is-open', open);
     toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-  });
-  nav.addEventListener('click', function (e) {
-    if (e.target.tagName === 'A') {
-      nav.classList.remove('is-open');
-      toggle.setAttribute('aria-expanded', 'false');
-    }
+  }
+  toggle.addEventListener('click', function () { set(!nav.classList.contains('is-open')); });
+  nav.addEventListener('click', function (e) { if (e.target.closest('a')) set(false); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && nav.classList.contains('is-open')) { set(false); toggle.focus(); }
   });
 })();
 
+/* Phone numbers and email, put together here so scrapers never see them */
 (function () {
   var links = document.querySelectorAll('a.dfw-c[data-h]');
   for (var i = 0; i < links.length; i++) {
@@ -22,4 +23,98 @@
       links[i].textContent = atob(links[i].getAttribute('data-t'));
     } catch (e) {}
   }
+})();
+
+/* "Apply for a top bunk" fills in the bed on the form */
+(function () {
+  var select = document.getElementById('dfw-bed');
+  if (!select) return;
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest('[data-pick]');
+    if (!a) return;
+    for (var i = 0; i < select.options.length; i++) {
+      if (select.options[i].text === a.getAttribute('data-pick')) select.selectedIndex = i;
+    }
+  });
+})();
+
+/* Crashpad or hotel */
+(function () {
+  var boxes = document.querySelectorAll('[data-calc]');
+  function money(n, cents) {
+    return '$' + n.toLocaleString('en-US', { minimumFractionDigits: cents ? 2 : 0, maximumFractionDigits: cents ? 2 : 0 });
+  }
+  Array.prototype.forEach.call(boxes, function (box) {
+    var q = function (s) { return box.querySelector(s); };
+    function run() {
+      var price = +q('[data-bed]').value, nights = +q('[data-nights]').value, hotel = Math.max(0, +q('[data-hotel]').value || 0);
+      var total = nights * hotel, diff = total - price, text;
+      q('[data-nights-out]').textContent = nights;
+      q('[data-hotel-total]').textContent = money(total);
+      q('[data-pad-total]').textContent = money(price);
+      if (!hotel) {
+        text = 'Enter your hotel rate to compare.';
+      } else if (diff > 0) {
+        text = 'The crashpad saves you ' + money(diff) + ' a month and works out to ' + money(price / nights, true) + ' a night.';
+      } else {
+        var even = Math.floor(price / hotel) + 1;
+        text = (diff === 0 ? 'They cost the same.' : 'The hotel is ' + money(-diff) + ' cheaper at that many nights.') + ' The crashpad wins from ' + even + ' nights a month.';
+      }
+      q('[data-verdict]').textContent = text;
+    }
+    box.addEventListener('input', run);
+    run();
+  });
+})();
+
+/* Photo viewer. Without it, each photo is a plain link to the full picture. */
+(function () {
+  var set = document.querySelector('[data-photos]');
+  if (!set || !window.HTMLDialogElement) return;
+  var links = Array.prototype.slice.call(set.querySelectorAll('a')), at = 0, box, img, cap;
+  function build() {
+    box = document.createElement('dialog');
+    box.className = 'viewer';
+    box.setAttribute('aria-label', 'Photo');
+    box.innerHTML = '<img alt=""><p></p><div class="viewer-bar"><button type="button" data-go="-1">Previous</button><button type="button" data-go="1">Next</button><button type="button" data-close>Close</button></div>';
+    document.body.appendChild(box);
+    img = box.querySelector('img'); cap = box.querySelector('p');
+    box.addEventListener('click', function (e) {
+      if (e.target === box || e.target.hasAttribute('data-close')) box.close();
+      if (e.target.hasAttribute('data-go')) show(at + +e.target.getAttribute('data-go'));
+    });
+    box.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowRight') show(at + 1);
+      if (e.key === 'ArrowLeft') show(at - 1);
+    });
+    var x = null;
+    box.addEventListener('touchstart', function (e) { x = e.touches[0].clientX; }, { passive: true });
+    box.addEventListener('touchend', function (e) {
+      if (x === null) return;
+      var d = e.changedTouches[0].clientX - x; x = null;
+      if (Math.abs(d) > 50) show(at + (d < 0 ? 1 : -1));
+    });
+  }
+  function show(i) {
+    at = (i + links.length) % links.length;
+    img.src = links[at].href;
+    img.alt = cap.textContent = links[at].querySelector('img').alt;
+  }
+  set.addEventListener('click', function (e) {
+    var a = e.target.closest('a');
+    if (!a || e.metaKey || e.ctrlKey) return;
+    e.preventDefault();
+    if (!box) build();
+    show(links.indexOf(a));
+    box.showModal();
+  });
+})();
+
+/* The phone action bar steps aside while the form is on screen */
+(function () {
+  var bar = document.querySelector('.sticky-bar'), form = document.querySelector('.form-panel');
+  if (!bar || !form || !('IntersectionObserver' in window)) return;
+  new IntersectionObserver(function (e) {
+    bar.classList.toggle('is-away', e[0].isIntersecting);
+  }).observe(form);
 })();

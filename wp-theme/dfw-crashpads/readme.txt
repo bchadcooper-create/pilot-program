@@ -1,12 +1,15 @@
 === DFW Crashpads ===
-Requires at least: 6.0
-Tested up to: 6.7
-Requires PHP: 7.4
-License: GPLv2 or later
+Version 2.0.0
 
-Conversion-focused theme for the DFW Crashpads website.
+Edit from WordPress: Appearance > Customize > DFW Crashpads
+  Contact info, headline, Google rating and reviews, prices, availability, room photos.
+Prices and availability also update by themselves from the phone app.
 
-Install: Appearance > Themes > Add New > Upload Theme > choose dfw-crashpads.zip > Activate.
-Then install and activate the DFW Crashpads Core plugin (dfw-crashpads-core.zip) for the application form.
-Edit everything under Appearance > Customize > DFW Crashpads.
-The theme draws the homepage itself, so no homepage setup is needed.
+Put live facts in any page or post:
+  [dfw_price bed="top"]   also bottom, semi, private
+  [dfw_rating]            5.0 on Google from 16 reviews
+  [dfw_night_table]       cost per night by nights used
+  [dfw_calculator]        crashpad or hotel calculator
+
+2.0.0  New design, live prices everywhere, FAQ and business data for Google,
+       share picture, llms.txt, thank-you page that saves our number.

@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.115.2 / 20261222_14
+ * Version/build: fcf-v5.115.3 / 20261222_15
  */
 
-const FCF_VERSION = 'fcf-v5.115.2';
-const FCF_BUILD   = '20261222_14';
+const FCF_VERSION = 'fcf-v5.115.3';
+const FCF_BUILD   = '20261222_15';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -26595,8 +26595,8 @@ function hideFirstFlight() {
   firstFlightNote('hidden');
   renderPage();
 }
-function firstFlightRow(where, icon, title, sub) {
-  return '<button class="btn btn-outline mb8" style="display:flex;align-items:center;gap:14px;text-align:left;text-transform:none;letter-spacing:0;padding:14px 16px;min-height:64px" onclick="startFirstFlight(\'' + where + '\')">' +
+function firstFlightRow(where, icon, title, sub, fn) {
+  return '<button class="btn btn-outline mb8" style="display:flex;align-items:center;gap:14px;text-align:left;text-transform:none;letter-spacing:0;padding:14px 16px;min-height:64px" onclick="' + (fn || "startFirstFlight('" + where + "')") + '">' +
     '<span style="font-size:1.375rem;line-height:1">' + icon + '</span><span style="flex:1;min-width:0"><span style="display:block;font-size:0.9375rem;font-weight:600">' + title + '</span>' +
     '<span style="display:block;font-size:0.75rem;font-weight:400;color:var(--muted);margin-top:2px;line-height:1.4">' + sub + '</span></span><span style="color:var(--muted)">›</span></button>';
 }
@@ -26606,10 +26606,10 @@ function firstFlightHtml() {
   const row = firstFlightRow;
   return '<div class="card mb12" id="firstFlightCard" style="border-color:var(--gold)">' +
     '<div style="font-size:1.25rem;font-weight:700;margin-bottom:4px">Where are you right now?</div>' +
-    '<div style="font-size:0.8125rem;color:var(--muted);line-height:1.55;margin-bottom:14px">' + (ST.goalPicked ? 'Your plan is ready, or start with something short.' : 'Tap one and start. No setup needed.') + '</div>' +
-    (ST.goalPicked ? planPickerRow('🎯', 'Start my plan: ' + ST.muscleGroup, 'Built from your goal and level', "haptic(\'light\');switchTab(\'preflight\')") : '') +
+    '<div style="font-size:0.8125rem;color:var(--muted);line-height:1.55;margin-bottom:14px">' + (ST.goalPicked ? 'Start your plan, or something short.' : 'Tap one and start. No setup needed.') + '</div>' +
+    (ST.goalPicked ? row('plan', '🎯', 'Start my plan: ' + ST.muscleGroup, 'Built from your goal and level', "haptic(\'light\');switchTab(\'preflight\')") : '') +
     row('room', '🏨', FIRST_FLIGHT_ROOM, 'About 10 minutes, no equipment') +
-    row('gym', '🏋️', FIRST_FLIGHT_GYM, 'About 15 minutes, a bench and one dumbbell') +
+    row('gym', '🏋️', FIRST_FLIGHT_GYM, 'About 15 minutes, ' + (ST.goalPicked ? 'bench, dumbbell' : 'a bench and one dumbbell')) +
     row('walk', '🚶', FIRST_FLIGHT_WALK, routeRecorderAvailable() ? 'Any length, with your route on a map' : 'Any length, timed as you go') +
     '<div class="fb" style="gap:12px;margin-top:4px">' + (ST.goalPicked ? '<span></span>' : '<button class="btn-ghost" style="font-size:0.8125rem;padding:10px 0" onclick="haptic(\'light\');openGuidedSetup()">Set up my full plan</button>') +
     '<button class="btn-ghost" style="font-size:0.8125rem;color:var(--muted);padding:10px 0" onclick="hideFirstFlight()">Look around first</button></div></div>';

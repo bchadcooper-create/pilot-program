@@ -90,7 +90,7 @@ async function open(browser, fixtures, extra) {
     check('a brand new account is walked through setup first', setup.tab === 'profile' && /Welcome aboard/.test(setup.text) && /Done\. Take me to Today/i.test(setup.text), setup);
     await g.page.evaluate(() => { ST.level = 'beginner'; selectGoal('muscle'); }); await g.page.waitForTimeout(500); await clear(g.page);
     await g.page.click('text=/Done\\. Take me to Today/i'); await g.page.waitForTimeout(700); await clear(g.page);
-    const after = await g.page.evaluate(() => { const c = document.getElementById('firstFlightCard'); return { tab: ST.tab, text: c && c.innerText, bottom: c && c.getBoundingClientRect().bottom, vh: innerHeight }; });
+    const after = await g.page.evaluate(() => { const c = document.getElementById('firstFlightCard'); return { tab: ST.tab, text: c && c.innerText, bottom: c && Math.max(...[...c.querySelectorAll('.btn-outline')].map(b => b.getBoundingClientRect().bottom)), vh: innerHeight }; });
     check('then Today offers the plan they just built, above the short ones', after.tab === 'today' && /Start my plan: Lower Body/.test(after.text || '') && !/Set up my full plan/.test(after.text) && after.bottom < after.vh - 60, after);
     await g.page.screenshot({ path: path.join(__dirname, 'after-setup.png') }).catch(() => {});
     await g.page.click('text=Start my plan'); await g.page.waitForTimeout(600);

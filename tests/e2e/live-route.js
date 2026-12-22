@@ -114,6 +114,15 @@ function nativeStub() {
     await page.evaluate(i => stopStopwatch(i, null), id);
     await page.waitForTimeout(400);
     check('a new recording starts a new line, not joined to the last', (await page.evaluate(i => routeDraft(i).pts.length, id)) === 3);
+    // Stop a moment after a handover: the last stretch is empty.
+    await page.evaluate(i => { ST.sets[i] = [{}]; startStopwatch(i, null, null); }, id);
+    await page.evaluate(() => { window.__step(20); routeLivePeek(); });
+    await page.waitForTimeout(250);
+    check('the box is not green while still timing', !(await page.evaluate(i => document.getElementById('tb_' + i).classList.contains('ok'), id)));
+    await page.evaluate(i => stopStopwatch(i, null), id);
+    await page.waitForTimeout(400);
+    const quick = await page.evaluate(i => ST.sets[i][0].miles, id);
+    check('Stop right after an update still fills the distance', parseFloat(quick) >= 0.12, quick);
     check('no script errors', errors.length === 0, errors);
   } catch (e) { fail++; console.log('FAIL run crashed: ' + e.message); }
   await browser.close(); server.kill();

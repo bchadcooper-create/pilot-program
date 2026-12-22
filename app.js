@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.113.1 / 20261222_04
+ * Version/build: fcf-v5.113.2 / 20261222_05
  */
 
-const FCF_VERSION = 'fcf-v5.113.1';
-const FCF_BUILD   = '20261222_04';
+const FCF_VERSION = 'fcf-v5.113.2';
+const FCF_BUILD   = '20261222_05';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -9789,8 +9789,8 @@ function routeDistanceMiles(pts) {
 // overwrites a figure the member typed, nor one Apple Health measured:
 // Health fuses GPS with step data and is the better number for a walk when
 // it eventually arrives. Only a previous route-derived figure is replaced.
-function fillDistanceFromRoute(exId, pts) {
-  const miles = routeDistanceMiles(pts);
+function fillDistanceFromRoute(exId, pts, measured) {
+  const miles = measured > 0 ? measured : routeDistanceMiles(pts);
   if (!(miles > 0)) return false;
   ensureSetEntry(exId, 0);
   const set = ST.sets[exId][0];
@@ -10017,7 +10017,10 @@ function routeStoreAfterSave(drafts, store, exIds, sessionKey, nowIso) {
   return { store: next, route };
 }
 function routeTakeForSession(session, sessionKey) {
-  const r = routeStoreAfterSave(routeReadJson(ROUTE_DRAFT_KEY), routeReadJson(ROUTE_STORE_KEY), Object.keys((session && session.sets) || {}), sessionKey, new Date().toISOString());
+  // A live walk keeps every point while it runs; thinned once, here.
+  const drafts = routeReadJson(ROUTE_DRAFT_KEY);
+  Object.keys(drafts).forEach(k => { if (drafts[k] && Array.isArray(drafts[k].pts)) drafts[k].pts = routeClean(drafts[k].pts); });
+  const r = routeStoreAfterSave(drafts, routeReadJson(ROUTE_STORE_KEY), Object.keys((session && session.sets) || {}), sessionKey, new Date().toISOString());
   if (r.route) routeWriteJson(ROUTE_STORE_KEY, r.store);
   try { localStorage.removeItem(ROUTE_DRAFT_KEY); } catch (e) { /* nothing to clear */ }
   return r.route;
@@ -10070,14 +10073,23 @@ window.addEventListener('fcf:healthRoute', (e) => {
   const rec = routeRecRead();
   const live = p.source === 'FCF' && rec && rec.exId === p.exId;
   const d = live ? routeLiveMerge(routeDraft(p.exId), p, rec.id) : healthRouteUpdate(routeDraft(p.exId), p);
-  if (!d) return;
+  if (live) routeLivePace(!!p.success);
+  if (!d) {
+    // Stopped within a few steps of the last handover: the final stretch is
+    // empty, but the walk before it still has to fill the distance.
+    const have = live && !routeLiveOn(p.exId) ? routeDraft(p.exId) : null;
+    if (!have || have.recId !== rec.id || !Array.isArray(have.pts) || have.pts.length < 2) return;
+    fillDistanceFromRoute(p.exId, have.pts, routeDraftMiles(have));
+    if (ST.tab === 'flight') renderFlight(document.getElementById('mainPage'));
+    return;
+  }
   routeDraftSet(p.exId, d);
   // While the walk is still going the map draws, and the distance box waits
   // for Stop: filling it mid-walk marked the exercise done (and set off
   // badges) before the walk was over.
   if (routeLiveOn(p.exId)) { routeLiveDraw(p.exId); return; }
   // The route is in hand, so measure it rather than waiting on Health.
-  if (d.src === 'FCF') fillDistanceFromRoute(p.exId, d.pts);
+  if (d.src === 'FCF') fillDistanceFromRoute(p.exId, d.pts, routeDraftMiles(d));
   if (ST.tab === 'flight') renderFlight(document.getElementById('mainPage'));
 });
 // ── Live route while the walk or run is timed (Dec 22 2026) ─────────────
@@ -10092,6 +10104,7 @@ const ROUTE_REC_KEY = 'fcf_route_rec';
 const ROUTE_LIVE_MS = 8000;
 function routeRecBegin(exId) {
   try { localStorage.setItem(ROUTE_REC_KEY, JSON.stringify({ exId, id: String(Date.now()) })); } catch (e) {}
+  _routeLiveWait = ROUTE_LIVE_MS; _routeLastPeek = Date.now();
   routeLiveHookVisibility();
   routeLiveArm();
 }
@@ -10100,14 +10113,46 @@ function routeRecRead() {
 }
 // Pure. One stretch joined onto the walk it belongs to. A stretch from a
 // new recording starts a new line. A stretch with no points changes nothing.
+//
+// BUG FIX (found Dec 22 2026 by simulating long walks, the day the live map
+// shipped): each join thinned the whole line to 400 points and measured what
+// was left, so every handover shaved the walk again and 6 miles read as
+// under 3. The line now keeps every point until it is saved, and the
+// distance (mi) is added up from each new stretch, never re-measured.
+// Each handover also restarts the GPS, whose first fix can be a cached one
+// from before the handover (older than lastTs) or the spot he is standing
+// on: neither is distance.
+const ROUTE_LIVE_MAX_POINTS = 20000;
+const ROUTE_LIVE_MIN_STEP_MI = 0.0025; // about 4 meters
 function routeLiveMerge(current, p, recId) {
   const payload = p || {};
-  const pts = routeClean(payload.points);
-  if (!payload.success || !pts.length) return null;
+  if (!payload.success || !Array.isArray(payload.points)) return null;
   const cur = current && current.recId === recId && current.src === 'FCF' && Array.isArray(current.pts) ? current : null;
-  const joined = routeClean((cur ? cur.pts : []).concat(pts));
-  if (joined.length < 2) return null;
-  return { pts: joined, share: !!(current && current.share), src: 'FCF', recId };
+  const pts = cur ? cur.pts.slice() : [];
+  let mi = cur ? (typeof cur.mi === 'number' ? cur.mi : routeDistanceMiles(cur.pts)) : 0;
+  let lastTs = (cur && cur.lastTs) || 0;
+  let added = 0;
+  payload.points.forEach(raw => {
+    const q = routeClean([raw])[0];
+    if (!q) return;
+    const ts = Array.isArray(raw) ? Number(raw[2]) || 0 : 0;
+    if (ts && ts < lastTs) return;
+    const last = pts[pts.length - 1];
+    if (last) {
+      const step = haversineMiles(last, q);
+      if (step < ROUTE_LIVE_MIN_STEP_MI) return;
+      if (step <= ROUTE_MAX_STEP_MI) mi += step;
+    }
+    if (ts) lastTs = ts;
+    pts.push(q); added++;
+  });
+  if (!added) return null;
+  return { pts: routeClean(pts, ROUTE_LIVE_MAX_POINTS), mi, lastTs, share: !!(current && current.share), src: 'FCF', recId };
+}
+// The miles of a route: the running total when it was recorded live.
+function routeDraftMiles(d) {
+  if (!d) return 0;
+  return typeof d.mi === 'number' ? Math.round(d.mi * 100) / 100 : routeDistanceMiles(d.pts);
 }
 function routeLiveOn(exId) {
   return !!(ST.stopwatch && ST.stopwatch.active && !ST.stopwatch.side && ST.stopwatch.exId === exId &&
@@ -10119,15 +10164,25 @@ function routeLivePeek() {
   if (!exId || !routeLiveOn(exId) || !routeRecorderAvailable()) return false;
   const rec = routeRecRead();
   if (!rec || rec.exId !== exId || _routeDeniedRec === rec.id) return false;
+  _routeLastPeek = Date.now();
   routeRecorderSend('stop', exId, false);
   routeRecorderSend('start', exId);
   return true;
 }
 // The timer runs only while a recording is live, and stops itself after.
 let _routeLiveTimer = null;
+// The recorder answers "no points" for a stretch with fewer than two fixes,
+// 5 meters apart, and drops the one it had. At a slow stroll every 8 second
+// stretch is that short and nothing would ever be recorded, so an empty
+// answer makes the next stretch longer, up to 32 seconds.
+let _routeLiveWait = ROUTE_LIVE_MS, _routeLastPeek = 0;
+function routeLivePace(gotPoints) {
+  _routeLiveWait = gotPoints ? ROUTE_LIVE_MS : Math.min(_routeLiveWait * 2, 32000);
+}
 function routeLiveTick() {
   const exId = ST.stopwatch && ST.stopwatch.exId;
   if (!exId || !routeLiveOn(exId)) { clearInterval(_routeLiveTimer); _routeLiveTimer = null; return; }
+  if (Date.now() - _routeLastPeek < _routeLiveWait - 500) return;
   routeLivePeek();
 }
 function routeLiveArm() {
@@ -10145,8 +10200,7 @@ function walkLiveValues(exId) {
   const secs = ST.stopwatch && ST.stopwatch.exId === exId ? (ST.stopwatch.seconds || 0) : 0;
   const min = secs > 0 ? Math.floor(secs / 6) / 10 : '';
   const d = routeDraft(exId), rec = routeRecRead();
-  const pts = d && rec && d.recId === rec.id ? d.pts : [];
-  const miles = pts.length >= 2 ? Math.round((routeDistanceMiles(pts) || 0) * 100) / 100 : 0;
+  const miles = d && rec && d.recId === rec.id ? routeDraftMiles(d) : 0;
   return { min: min === 0 ? '0' : String(min), dist: miles > 0 ? distInputVal(String(miles)) : '' };
 }
 function walkLiveFill(exId) {
@@ -10156,8 +10210,7 @@ function walkLiveFill(exId) {
   if (a) a.value = v.min;
   if (b && v.dist) b.value = v.dist;
 }
-function routeLiveStats(pts, seconds) {
-  const miles = routeDistanceMiles(pts || []) || 0;
+function routeLiveStats(miles, seconds) {
   const km = typeof unitDist === 'function' && unitDist() === 'km';
   const dist = km ? miles * 1.609344 : miles;
   const per = dist >= 0.05 && seconds > 0 ? seconds / dist : 0;
@@ -10183,7 +10236,7 @@ async function routeLiveDraw(exId) {
   const pts = d && rec && d.recId === rec.id ? d.pts : [];
   walkLiveFill(exId);
   const st = document.getElementById('routeLiveStats_' + exId);
-  if (st && pts.length >= 2) { const x = routeLiveStats(pts, ST.stopwatch.seconds || 0); st.textContent = x.dist + ' ' + x.unit + ' · ' + x.pace; }
+  if (st && pts.length >= 2) { const x = routeLiveStats(routeDraftMiles(d), ST.stopwatch.seconds || 0); st.textContent = x.dist + ' ' + x.unit + ' · ' + x.pace; }
   if (pts.length < 2 || !(await routeLoadLeaflet()) || !el.isConnected) return;
   try {
     if (!_routeLive || _routeLive.el !== el) {
@@ -17772,7 +17825,7 @@ function buildExCard(exItem, phaseKey) {
       const liveAttr = liveNow ? ' readonly style="color:var(--gold)"' : '';
       // While the walk is timed, its live map comes first, where Oura has it.
       if (liveNow) { parts.push(routeLiveHtml(exItem.id)); setTimeout(() => routeLiveDraw(exItem.id), 0); }
-      parts.push('<div class="timed-box '+(valMin?'ok':'')+'" id="tb_'+exItem.id+'">');
+      parts.push('<div class="timed-box '+(valMin&&!liveNow?'ok':'')+'" id="tb_'+exItem.id+'">');
       parts.push('<div style="display:flex;gap:8px">');
       parts.push('<div style="flex:1"><div style="font-family:var(--mono);font-size:0.625rem;color:var(--muted);letter-spacing:0.08em;margin-bottom:8px">TIME</div>');
       parts.push('<input class="timed-inp" id="wkMin_'+exItem.id+'"'+liveAttr+' type="text" inputmode="decimal" placeholder="0" value="'+valMin+'" oninput="liveSetValMin(\''+exItem.id+'\',0,\'seconds\',this.value);document.getElementById(\'tb_'+exItem.id+'\').className=\'timed-box\'+(this.value?\' ok\':\'\');">');

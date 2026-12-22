@@ -2,120 +2,141 @@
 title: The Least Training That Still Works When You Fly 80 Hours a Month
 seo_title: Minimum Effective Dose of Training for Busy Pilots
 slug: minimum-training-that-works-for-pilots
-description: The minimum effective dose of training for pilots flying 80 hours a month. The research numbers, why two days a week works, and how to spread sets over a trip.
+description: One hard set per lift, two or three times a week, still builds strength. What the research says about the minimum, plus how to hold on in a bad month.
 category: training
 date: 2026-10-13
+updated: 2026-12-22
+video:
+  youtube: 7UuDy5-MDb8
+  poster: https://pub-68bd26d8584e4e51b7ef32b90c6169ae.r2.dev/2026-12-22/f5ee748f-1b9a-49a2-8ce8-930bfbd4372f.jpg
+  title: "The trip will always be busy. Twenty minutes will always be enough."
+  description: A 9 second Short filmed in a hotel room. A pilot lays a towel on the floor to start a workout.
+  duration: 9
+  upload_date: 2026-12-17
+  vertical: true
+  caption: All the setup a 20 minute session needs.
+related: [short-layover-workout-or-sleep-crew, hotel-gym-workout-for-pilots, tired-on-day-four-of-a-trip-crew]
+charts:
+  - id: gains
+    title: What one hard set per session added
+    subtitle: Average one-rep max gain in kilograms after 8 to 12 weeks, trained men
+    unit: " kg"
+    max: 25
+    bars:
+      - {label: "Squat", v: 17.5}
+      - {label: "Bench press", v: 8.3}
+    source: Androulakis-Korakakis et al., Sports Medicine, 2020. Five studies pooled; the true average could be roughly half or one and a half times the squat figure.
 takeaways:
-  - The minimum effective dose of training is about 3 to 6 hard sets per lift per week for strength, and 2 to 3 sets of 6 to 12 reps per lift for general lifters. That fits in two sessions of 20 to 40 minutes, which fits in an 80-hour month.
-  - Two days a week is enough to progress, not just maintain, as long as every set is taken within a few reps of failure and the rest between sets is real.
-  - Spread the sets across the four-day by layover, not by body part. Squat and hinge where there is a rack, push and pull where there is a floor, and let the schedule decide the split.
+  - The minimum that still builds strength is about one hard set of 6 to 12 reps per lift, two or three times a week. In a review of trained men, that added about 17 kg to the squat over 8 to 12 weeks.
+  - Two sessions of 20 to 30 minutes a week cover it. Pick a squat, a hinge, a push and a pull, and take each set to within a rep or two of failure.
+  - Holding on takes even less. Adults who cut their training to a third for 32 weeks kept most of their strength, though people over 60 needed more work to keep the muscle.
 faq:
-  - q: What is the minimum effective dose of strength training?
-    a: Research summarized by Stronger by Science found that 3 to 6 weekly sets of 1 to 5 reps per lift, taken at 0 to 3 reps in reserve, produced meaningful strength gains in 6 to 12 weeks. For general lifters not chasing a powerlifting total, 2 to 3 weekly sets of 6 to 12 reps per lift was enough to progress. The sets must be hard and the rest between them must be real.
+  - q: What is the minimum amount of strength training that works?
+    a: About one hard set of 6 to 12 reps per lift, two or three times a week. A 2020 review of trained men found that was enough to raise squat and bench press strength over 8 to 12 weeks when sets were taken to failure. Stronger by Science suggests two to three sets per lift per week for general lifters, which lands in the same place.
   - q: Is training twice a week enough to build muscle?
-    a: Yes, for most people with a job that is not lifting. Two sessions a week covering a squat, a hinge, a push and a pull, with three hard sets of each, puts you at six sets per movement per week. That is inside the range the minimum dose research found produces progress. More sessions help, but two is enough to move forward rather than tread water.
+    a: For most crew, yes. Two sessions with a squat, a hinge, a push and a pull give each lift two or more hard sets a week, which is inside the range shown to build strength. Muscle grows more with more sets, so add them in months when you have the time. The sets have to be hard for the low number to work.
   - q: How long should a workout be on a layover?
-    a: Twenty to forty minutes, and the length is set by the rest, not the exercises. Three hard sets of two compound movements with two to three minutes between sets takes about 25 minutes. Adding a third movement pushes it toward 40. If the layover does not have 40 minutes, drop a movement rather than shortening the rest.
-  - q: What is the difference between maintaining and progressing?
-    a: Maintenance is the dose that keeps what you have. Progress is the dose that adds to it. Holding steady is a lower bar than adding, so a busy month where you only manage one session a week is not a disaster. It holds the line. Two sessions a week, with hard sets and real rest, moves it forward.
+    a: Twenty to thirty minutes covers two to four lifts with proper rest. Most of that time is rest, and it is worth keeping. If the layover is tight, drop a lift and leave the rest periods alone. Under about 12 hours from release to report, keep it to ten minutes in the room or sleep.
+  - q: How little can I do to keep my strength during a busy month?
+    a: About a third of what you normally do. In a 2011 study, adults trained three days a week for 16 weeks, then cut to a third or a ninth of that for 32 weeks. Strength was largely kept. Younger adults also kept their muscle size on either dose. Adults aged 60 to 75 did not, so do more than the bare minimum as you get older.
 references:
+  - title: "Androulakis-Korakakis P, Fisher JP, Steele J. The minimum effective training dose required to increase 1RM strength in resistance-trained men. Sports Med, 2020"
+    url: https://www.pubmed.gov/31797219/
+    note: Single sets of 6 to 12 reps at about 70 to 85 percent of max, 2 to 3 times a week, to failure, for 8 to 12 weeks. Squat up 17.48 kg, bench press up 8.25 kg.
+  - title: "Bickel CS, Cross JM, Bamman MM. Exercise dosing to retain resistance training adaptations in young and older adults. Med Sci Sports Exerc, 2011"
+    url: https://pubmed.ncbi.nlm.nih.gov/21131862/
+    note: 70 adults; 16 weeks of training, then 32 weeks at one third, one ninth or nothing.
   - title: Stronger by Science, The minimum effective dose of training (2024)
     url: https://www.strongerbyscience.com/minimum-effective-dose/
-    note: 3 to 6 weekly sets of 1 to 5 reps per lift at 0 to 3 reps in reserve produced meaningful strength gains in 6 to 12 weeks; 2 to 3 weekly sets of 6 to 12 reps for general lifters.
-  - title: Schoenfeld BJ, et al. Longer interset rest periods enhance muscle strength and hypertrophy in resistance-trained men. J Strength Cond Res, 2016
+    note: 3 to 6 weekly sets of 1 to 5 reps for lifters chasing a max; 2 to 3 weekly sets of 6 to 12 reps for general lifters.
+  - title: "Schoenfeld BJ, et al. Longer interset rest periods enhance muscle strength and hypertrophy in resistance-trained men. J Strength Cond Res, 2016"
     url: https://pubmed.ncbi.nlm.nih.gov/26605807/
-    note: Three minutes of rest produced roughly double the strength and muscle thickness gains of one minute over eight weeks. The reason a minimum dose session is short on exercises, not short on rest.
-  - title: AOPA, Fit to fly, avoid injuries (2023)
-    url: https://aopa.org/news-and-media/all-news/2023/january/pilot/fit-to-fly-avoid-injuries
-    note: On the stiffness long cockpit sitting produces and the case for basic strength work in a crew schedule.
+    note: Three minutes of rest gave about twice the squat strength gain of one minute.
   - title: FAA, Fatigue in Aviation (pilot safety brochure)
     url: https://www.faa.gov/pilots/safety/pilotsafetybrochures/media/fatigue_aviation.pdf
-    note: No hard exercise two to three hours before bed, the reason a short layover is a sleep night rather than a training night.
+    note: No hard exercise two to three hours before bed.
 ---
-An 80-hour month is not 80 hours of work. It is 80 hours of flight time, which means something closer to 200 hours of duty, commuting, van rides, hotel check-ins and sitting in a crew room waiting for an aircraft that is still in Houston.
+Eighty hours a month is flight time. Add the sits, the van rides, the commute and the crew room, and it is a full-time job in a different city every night.
 
-So when somebody tells you to train five days a week for an hour, the honest answer is no. Not "I should try harder." No. The schedule does not have five hours in it, and pretending it does is how people end up training zero days a week instead of two.
+So when somebody tells you to train five days a week for an hour, the answer is no. A plan that size usually ends with zero sessions, because the first missed day turns into a missed week.
 
-The useful question is the other one. What is the least training that still works? Not the least that feels like you did something. The least that produces measurable progress, in a month where the gym is a different room every night and two of those rooms are closed when you arrive.
-
-There is a real answer, and it is smaller than you think.
+A better question is how little you can do and still get stronger. Researchers have tested it, and the number is small.
 
 {{CTA}}
 
-## The numbers
+## How little is enough
 
-Stronger by Science reviewed the research on minimum effective training doses in 2024 and the findings are specific enough to plan around.
+A 2020 review in Sports Medicine set out to find the smallest amount of lifting that still raises strength in men who already train. It landed on this:
 
-For strength: 3 to 6 weekly sets of 1 to 5 reps per lift, taken at 0 to 3 reps in reserve, produced meaningful strength gains in 6 to 12 weeks. That is the dose for somebody who cares about the number on the bar.
+- one set per lift
+- 6 to 12 reps
+- 70 to 85 percent of your max
+- two or three times a week
+- taken to failure, for 8 to 12 weeks
 
-For general lifters, which is most pilots: 2 to 3 weekly sets of 6 to 12 reps per lift was enough to make progress.
+{{CHART:gains}}
 
-Read those again, because they are small. Three sets of squats a week. Three sets of a hinge. Three sets of a press, three sets of a row. Twelve hard sets, across the week, and you are at the floor for progress on every movement that matters.
+On that dose, squats went up by about 17 kg and bench press by about 8. The authors called the gains "suboptimal, yet significant," which is a fair deal for a month with 80 hours in it. The review was small, and it could not say whether the same dose works for trained women or for deadlifts.
 
-The catch is the phrase "0 to 3 reps in reserve." The sets have to be hard. A set of ten where you could have done eighteen does not count toward the dose. It counts toward the warm-up. The minimum dose is a minimum of effort as well as time, and the effort is the part that does not get smaller.
+Stronger by Science looked at the same question in 2024 and suggested two to three weekly sets of 6 to 12 reps per lift for general lifters. For people chasing a bigger max, it was three to six sets of 1 to 5 reps.
 
-## Why two days a week is enough
+So plan on two or three hard sets per lift per week. More will build more. This is where it starts working.
 
-Take the twelve hard sets and split them in half. Six sets on day one, six on day two. Each day is a squat or hinge plus a push or pull, three sets each, and if the room allows it a third movement.
+## What counts as a hard set
 
-With proper rest, that is 25 to 40 minutes. Twice a week. That is the whole program.
+The small number only works if each set is close to your limit. The review had people going to failure. In a hotel gym on your own, stop when you have one or two good reps left.
 
-It works because the research is counting sets per week, not sessions per week. The muscle does not know whether it did its three sets on Monday and Thursday or all six on Monday. What it responds to is the number of hard sets it saw before the week ended. Two sessions is simply the smallest number that lets you do that with enough rest to make every set a real one.
+A quick test: if you finished ten reps and could have done fifteen, that was a warm-up. Slow it down, use one leg, or pick up more weight. The [hotel gym workout](/blog/hotel-gym-workout-for-pilots.html) lists the ways to make light dumbbells hard.
 
-It also works because the alternative, for most pilots, is not five days a week. The alternative is nothing, or a treadmill session that was downgraded from a workout because the dumbbell rack stopped at 30. Two hard sessions beat five intentions.
+Rest matters as much as effort. In an eight week study, lifters who rested three minutes between sets gained about twice as much on the squat as lifters who rested one minute. Two minutes is a reasonable middle ground. If the van is coming, do fewer lifts.
 
-Captain's note: Twenty minutes is the floor, not the goal. Set the floor low enough that you clear it on your worst day. For most of us the worst day is a 9 p.m. hotel arrival after four legs, a closed fitness room and a 5:15 van. Twenty minutes of split squats and push-ups on the room floor clears that bar. A floor of 45 minutes in a real gym gets cleared about six times a year.
+## The 20 minute session
 
-## Maintenance is cheaper than progress
+Pick one from each row. Do two sets of each, two minutes of rest, about 25 minutes. With 20 minutes, drop one row.
 
-There is a second idea that matters for a bad month.
+| | Hotel gym | Hotel room |
+|---|---|---|
+| Legs | Split squat or goblet squat | Split squat, 3 seconds down |
+| Hinge | Romanian deadlift | Single-leg hinge or glute bridge |
+| Push | Dumbbell press | Push-up, feet on the bed |
+| Pull | One-arm row | Crew bag row or band row |
 
-The numbers above are the dose for progress. Holding what you already have is a lower bar than adding to it, which is the practical reason a month where you only manage one session a week is not a reset to zero. It holds the line. I am not going to put a precise number on the maintenance dose because the review I am citing is about gains, not about holding steady, but the direction is not in doubt.
+Twice a week, that is four hard sets per lift. You are above the minimum with room to miss one.
 
-This changes the way you think about a heavy bid month. Say January has you flying 90 hours with three commutes and a recurrent training event. You are not going to get two sessions a week. You might get one. One session a week of six hard sets, three of a lower body movement and three of an upper body movement, is a maintenance dose. February, when the schedule opens up, you go back to two and start progressing again.
+Captain's note: Treat twenty minutes as the floor on any overnight of 12 hours or more. When the gym is closed, split squats and push-ups on the carpet clear it. On a minimum rest night, sleep.
 
-What you do not do is skip January entirely because you cannot do it properly. Properly is not the standard. The standard is the floor.
+## Spread it over the trip
 
-## Spreading the sets across a four-day
+Look at the pairing before you leave and give each overnight a job.
 
-Here is where pilots have to think differently from everyone else reading minimum dose research, because the research assumes you go to the same gym with the same equipment every time. You do not.
+- **18 hours or more:** the full session, plus a third set if you feel good.
+- **12 to 18 hours:** the 20 minute session.
+- **Under 12 hours:** sleep, or ten minutes in the room. The FAA says no hard exercise two to three hours before bed, and on a short overnight that leaves very little room.
+- **A day off at home:** whatever the trip skipped.
 
-Plan by layover. You know the hotels a month out. Look up which have a fitness room and which have a room with floor space, and assign the sets to the nights that can hold them.
+The [layover length guide](/blog/short-layover-workout-or-sleep-crew.html) goes through each band. Put the hardest session early in the trip, because [day four](/blog/tired-on-day-four-of-a-trip-crew.html) is when the short nights catch up with you.
 
-**A layover with a real dumbbell rack.** This is squat and hinge night. Three hard sets of a deficit dumbbell squat, three sets of a Romanian deadlift with the heaviest pair they have, and if there is a bench, three sets of a row. The [hotel gym article](/blog/hotel-gym-workout-for-pilots.html) covers how to make a rack that stops at 30 into a real working set.
+## How to hold on through a bad month
 
-**A layover with nothing.** This is push and single-leg night. Push-ups with your feet on the bed, split squats, single-leg hip hinges, a plank. The [hotel room session](/blog/hotel-room-workout-no-equipment.html) is built for exactly this, no equipment, no jumping, 20 minutes.
+Some months are just bad: a heavy line, a recurrent training event, three commutes. You can hold on with much less than it took to build.
 
-**A layover under 10 hours.** Sleep. Not a session. The FAA's fatigue guidance says no hard exercise two to three hours before bed, and on a short layover every hour is within three hours of bed.
+In a 2011 study, 70 adults trained three days a week for 16 weeks. Then they were split up for 32 weeks. One group stopped. One cut to a third of the work. One cut to a ninth.
 
-**A day off at home.** Whatever you missed. If the trip gave you a squat night and a push night, the day off is a row and a hinge.
+Strength was largely kept, even in the group that stopped, with a slight drop at the end. Muscle size was different. Adults aged 20 to 35 held it on either reduced dose. Adults aged 60 to 75 lost some even at a third.
 
-Across a four-day plus one day off, that is three sessions and every movement has seen at least three hard sets. That is the dose. It was never going to be the same session three times. The schedule does not allow that, and the research does not require it.
+The study did not include anyone from 36 to 59, which is most of the seniority list. If that is you, do a bit more than the bare minimum. One hard session a week is the least, and a second is worth protecting.
 
-The Flight Crew Fitness schedule import does this assignment automatically, placing the Takeoff heavy block on the layovers with a gym and the bodyweight sessions on the ones without. But the logic is the same with a pen.
+Do not wait for a clean month to restart. Do the next session at the same weights with one set fewer, then build back over two weeks.
 
-## Do not shrink the rest
+## A month, start to finish
 
-The minimum dose is small because every set counts. Every set counts because every set is hard. Every set is hard because you rested long enough to make it hard.
+| Week | Schedule | Plan |
+|---|---|---|
+| 1 | Four-day trip | Two sessions on the long overnights |
+| 2 | Three days off, two-day trip | Two at home, one in a hotel room |
+| 3 | Four-day trip, short overnights | One session, and sleep on the rest |
+| 4 | Reserve | Two short ones, early in the day |
 
-Break that chain and the dose stops working.
+That is eight sessions and about four hours of training. Keep it up for two or three months, which is how long the studies ran, and you should be able to measure the difference.
 
-In an eight-week study of trained men, Schoenfeld and colleagues found the group resting three minutes between sets gained roughly double the squat strength and muscle thickness of the group resting one minute, on otherwise identical programs. The one-minute group did the same sets. They just did them tired, and tired sets are lighter sets, and lighter sets build less.
-
-So when the van leaves in 35 minutes and you want to fit all three movements in, the answer is not shorter rest. It is two movements. Six hard sets with three minutes between them is a complete session. Nine rushed sets with 45 seconds between them is a conditioning workout that looks like strength training.
-
-This is the one place the minimum dose idea gets misread. People hear "it only takes three sets" and try to do those three sets in six minutes. The sets take three minutes each when you count the rest. That is the actual minimum. It is still small.
-
-## The twenty-minute floor
-
-Everything above compresses into one rule.
-
-Twenty minutes, two movements, three hard sets each, real rest. That is the floor. It fits in a hotel room with no equipment. It fits in a fitness room with 30 lb dumbbells. It fits between the van and the shower on all but the shortest layovers. Clear it twice a week and you are inside the dose the research says produces progress.
-
-Above the floor is where the good months live. A third movement when the room has a bench. A third session when the schedule opens. Heavier sets when the rack cooperates. All of that is progress on top of a base that was already working.
-
-Below the floor is one session a week. That is maintenance, and it is fine for a month.
-
-What is not fine is zero, and zero is what happens when the plan requires an hour, a barbell, and a schedule that does not move. AOPA's Fit to Fly series makes the point that long sitting leaves the body stiff and weak in the places you need. The answer to that is not a perfect program. It is a floor low enough that you clear it in a city you have never been to, in a room you did not choose, at an hour you would rather be asleep.
-
-Eighty hours a month is not a reason to skip training. It is the reason the training has to be this small.
+The [Flight Crew Fitness app](/) places sessions on your imported schedule for you. If you would rather do it by hand, mark the long overnights on the pairing before you pack.

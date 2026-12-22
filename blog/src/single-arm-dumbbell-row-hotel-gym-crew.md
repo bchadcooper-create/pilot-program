@@ -4,7 +4,19 @@ seo_title: Single-Arm Dumbbell Row Form for Crew in a Hotel Gym
 slug: single-arm-dumbbell-row-hotel-gym-crew
 description: How to do a single-arm dumbbell row in a hotel gym, why bracing one hand spares your back, and how to keep progressing when the heaviest dumbbell is 50 lb.
 category: training
+related: [split-squat-vs-squat-hotel-gym-crew, back-pain-from-the-cockpit-seat, hotel-gym-workout-for-pilots]
+charts:
+  - id: compression
+    title: The unsupported barbell row loads the low back most
+    subtitle: Compression at the lowest lumbar level, newtons
+    max: 4500
+    bars:
+      - {label: "Bent-over barbell row", v: 3576, text: "3,576 N"}
+      - {label: "One-arm cable row", v: 2457, text: "2,457 N"}
+      - {label: "Inverted (body-weight) row", v: 2339, text: "2,339 N"}
+    source: Fenwick, Brown and McGill, 2009. Seven healthy men. A dumbbell row was not tested.
 date: 2026-12-18
+updated: 2026-12-22
 video:
   youtube: 1SBoQ2wtv_0
   poster: https://pub-68bd26d8584e4e51b7ef32b90c6169ae.r2.dev/2026-12-18/47f7b156-54c1-462f-b7dd-d669741f3465.jpg
@@ -46,7 +58,7 @@ references:
 ---
 Most hotel gyms have a dumbbell rack that stops somewhere between 30 and 50 lb, one flat bench, and a cable machine that is either missing or out of order. For your legs, that is a problem. For your back, it is not, because the best back exercise in that room is already there.
 
-The single-arm dumbbell row trains the muscles that pull your shoulders back and hold your upper back upright. Those are the muscles eight hours in the seat leaves switched off. It needs one dumbbell and something to lean on, and done properly it is easy on your lower back.
+The single-arm dumbbell row trains the muscles that pull your shoulders back and hold your upper back upright. Those muscles do very little during eight hours in the seat. The row needs one dumbbell and something to lean on, and done properly it is easy on your lower back.
 
 The catch is the rack. At home you would add weight every few weeks. On the road, 50 lb is 50 lb. This is how to row well, and how to keep progressing when the weight cannot go up.
 
@@ -74,9 +86,11 @@ Do all your reps on one side, then switch. Start with your weaker side so the st
 
 ## Why bracing one hand spares your back
 
-There are a lot of ways to row. The one you see most in commercial gyms is the bent-over barbell row: feet on the floor, torso leaning forward, no support. Your lower back holds your entire upper body in that lean for every rep.
+There are a lot of ways to row. The one you see most in commercial gyms is the bent-over barbell row: feet on the floor, torso leaning forward, no support. Your lower back holds up your whole upper body for every rep.
 
 A University of Waterloo study measured what that costs. Fenwick, Brown and McGill had seven healthy men do three kinds of row: a bent-over barbell row, a one-arm cable row and an inverted (body-weight) row. The bent-over row produced about 3,576 newtons of compression at the L4/L5 level of the lower back. The one-arm cable row produced about 2,457 N. The inverted row was lowest at about 2,339 N. The authors wrote that people who want to spare the low back may choose the inverted row.
+
+{{CHART:compression}}
 
 That study did not test a dumbbell row, so do not read those numbers as yours. Seven men in a lab is also a small sample. The direction is what transfers: rows that take the lean off your lower back load it less. Bracing one hand on a bench does exactly that. Your arm holds part of your torso up, and your lower back's job shrinks to keeping your spine still.
 
@@ -124,7 +138,7 @@ Rows are the pull in a push, pull, legs session. A simple hotel gym order:
 - **Push and pull paired.** Dumbbell press or push-ups, then the row, alternating sets with rest in between.
 - **Finish with a carry.** One heavy dumbbell held at your side, walked slowly. It trains grip and the side of your trunk, and it uses the same 50 lb dumbbell you just rowed.
 
-If the fitness room is closed, a resistance band around a door handle will do. Sit on the floor facing the door, feet against the wall, and row the band toward your hips. It is not the same load, but it keeps the movement in your week.
+If the fitness room is closed, a resistance band will do. Anchor it to a locked door that closes toward you and test it with a firm pull first. Sit on the floor facing the door, feet against the wall, and row the band toward your hips. It is not the same load, but it keeps the movement in your week.
 
 Aim to do at least as many sets of rows as you do of pressing. Pressing is what everyone enjoys. Pulling is what the seat takes away.
 

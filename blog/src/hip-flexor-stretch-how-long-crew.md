@@ -4,7 +4,9 @@ seo_title: "Hip Flexor Stretch: How Long to Hold It After Sitting"
 slug: hip-flexor-stretch-how-long-crew
 description: Hold a hip flexor stretch for 30 seconds, three rounds a side, most days. What the studies found on sitting, tight hips and weekly stretching time for crew.
 category: recovery
+related: [back-pain-from-the-cockpit-seat, split-squat-vs-squat-hotel-gym-crew, tired-on-day-four-of-a-trip-crew]
 date: 2026-12-21
+updated: 2026-12-22
 video:
   src: https://pub-68bd26d8584e4e51b7ef32b90c6169ae.r2.dev/2026-12-21/7cdca603-4ded-40af-83b0-42fe7c4b47c1.mp4
   poster: https://pub-68bd26d8584e4e51b7ef32b90c6169ae.r2.dev/2026-12-21/5d364134-187d-4ead-b8dd-f4151f75c496.jpg
@@ -119,7 +121,7 @@ Expect weeks, not one layover. A single session will make you feel looser on the
 
 Stretching buys you range. Strength is what lets you use it when you haul a bag up the jet bridge stairs. The two jobs go together, and if you only have time for one on a gym night, do the strength work.
 
-A split squat is the obvious partner because the back leg goes through nearly the same position with load on it. A glute bridge trains the muscle you have been squeezing. Both are in the [five moves for back pain from the cockpit seat](/blog/back-pain-from-the-cockpit-seat.html), and both work with no equipment in the [20 minute hotel room workout](/blog/hotel-room-workout-no-equipment.html).
+A [split squat](/blog/split-squat-vs-squat-hotel-gym-crew.html) is the obvious partner because the back leg goes through nearly the same position with load on it. A glute bridge trains the muscle you have been squeezing. Both are in the [five moves for back pain from the cockpit seat](/blog/back-pain-from-the-cockpit-seat.html), and both work with no equipment in the [20 minute hotel room workout](/blog/hotel-room-workout-no-equipment.html).
 
 A simple week on the road looks like this. Three minutes of hip flexor stretching on most nights. Two or three short strength sessions wherever the gym allows. A walk whenever the layover gives you daylight. If you want the sessions planned around your actual duty days, the [Flight Crew Fitness app](/) builds them for a hotel gym or a hotel room, with a warm-up at the front and decompression at the end.
 

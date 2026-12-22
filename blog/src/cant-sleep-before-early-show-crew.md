@@ -4,7 +4,20 @@ seo_title: "Can't Sleep Before an Early Flight? Why, and What Helps"
 slug: cant-sleep-before-early-show-crew
 description: Why lights out at 8 p.m. for a 5 a.m. show leaves you staring at the ceiling, what the forbidden zone for sleep is, and what helps crew fall asleep early.
 category: sleep
+related: [sleep-rules-for-pilots, caffeine-cutoff-for-pilots, workout-after-short-night-sleep-pilots]
+charts:
+  - id: shift
+    title: Morning light moved the body clock two to three times as far
+    subtitle: Hours earlier after three days of getting up an hour earlier each day
+    unit: " h"
+    max: 3
+    bars:
+      - {label: "Dim light after waking", v: 0.6}
+      - {label: "Bright light on and off", v: 1.5}
+      - {label: "Bright light throughout", v: 2.1}
+    source: Burgess et al., J Biol Rhythms, 2003. 28 adults, 3.5 hours of light each morning.
 date: 2026-12-19
+updated: 2026-12-22
 video:
   src: https://pub-68bd26d8584e4e51b7ef32b90c6169ae.r2.dev/2026-12-19/3fb57883-34f6-45ea-b1b3-9b0302dd675b.mp4
   poster: https://pub-68bd26d8584e4e51b7ef32b90c6169ae.r2.dev/2026-12-19/7adaab00-4646-4bca-abad-10415f305af3.jpg
@@ -81,11 +94,7 @@ The FAA's brochure on circadian rhythm disruption says to shift bedtime by about
 
 There is good research behind doing it in steps with light. Burgess, Eastman and colleagues ran a study in 2003 on adjusting before eastward travel, which asks the body for the same thing an early show does: an earlier clock. Twenty-eight adults aged 22 to 43 moved their sleep schedule one hour earlier each day for three days. Each morning after waking, they sat in bright light, dim light, or bright light that switched on and off every half hour, for three and a half hours.
 
-The results:
-
-- **Dim light:** the body clock moved about 0.6 hours earlier.
-- **Intermittent bright light:** about 1.5 hours earlier.
-- **Continuous bright light:** about 2.1 hours earlier.
+{{CHART:shift}}
 
 The schedule shift alone moved the clock some. Adding morning light moved it two to three times as much. The side effects in the study were small.
 
@@ -118,7 +127,7 @@ Sometimes there is no chance to shift ahead. The trip swaps from late arrivals t
 
 The forbidden zone is the main problem, but the rest of the day can make it worse.
 
-**Caffeine.** The FAA's fatigue brochure says to avoid caffeine and alcohol for three to four hours before bed. On an early show night, that cutoff lands in the middle of the afternoon. The [caffeine cutoff article](/blog/caffeine-cutoff-for-pilots.html) explains why the research argues for stopping even earlier.
+**Caffeine.** The FAA's fatigue brochure says to avoid caffeine and alcohol for three to four hours before bed. Newer research puts the cutoff for one coffee at almost nine hours, which means 11 a.m. for an 8 p.m. bedtime. The [caffeine cutoff article](/blog/caffeine-cutoff-for-pilots.html) has a table by show time.
 
 **Training.** The same FAA brochures say to exercise regularly, but not near bedtime. If tomorrow is an early show, train in the afternoon or skip to a short session. The [short layover guide](/blog/short-layover-workout-or-sleep-crew.html) has a version for layovers that are too short for both a full workout and a full night.
 

@@ -2,11 +2,24 @@
 title: "Split Squat vs Squat: Is One Leg Enough When the Hotel Gym Has No Rack?"
 seo_title: "Split Squat vs Squat: Leg Day With No Squat Rack"
 slug: split-squat-vs-squat-hotel-gym-crew
-description: No squat rack in the hotel gym? A split squat trained strength as well as back squats in a 5 week study. How to set it up, load it and program it on a trip.
+description: No squat rack in the hotel gym? Heavy split squats matched back squats for strength in a 5 week study. How to set up, load and program them on a trip.
 category: training
+related: [single-arm-dumbbell-row-hotel-gym-crew, back-pain-from-the-cockpit-seat, hotel-gym-workout-for-pilots]
+charts:
+  - id: speirs
+    title: Each group improved on both lifts, whichever one they trained
+    subtitle: Percent gain in one-rep max after 5 weeks, 18 rugby players
+    unit: "%"
+    series: ["Trained heavy split squats only", "Trained back squats only"]
+    max: 14
+    bars:
+      - {label: "Back squat max", v: [5.7, 5.0]}
+      - {label: "Split squat max", v: [9.2, 10.5]}
+    source: Speirs et al., J Strength Cond Res, 2016. Split squats were done with the back foot on a bench.
 date: 2026-12-22
+updated: 2026-12-22
 video:
-  src: https://pub-68bd26d8584e4e51b7ef32b90c6169ae.r2.dev/2026-12-22/2c2f7076-7028-4e95-8986-fc00a30412bb.mp4
+  src: https://pub-68bd26d8584e4e51b7ef32b90c6169ae.r2.dev/2026-12-22/40096f71-b208-4b6e-977b-ea3c15cd372d.mp4
   poster: https://pub-68bd26d8584e4e51b7ef32b90c6169ae.r2.dev/2026-12-22/f641c10f-1093-4587-8402-b26226646112.jpg
   title: "Split squats in a hotel gym with no squat rack"
   description: A 21 second side view of bodyweight split squats in a hotel gym. One foot forward, one back, lower the back knee slowly toward the floor, then drive up through the front foot.
@@ -15,9 +28,9 @@ video:
   vertical: true
   caption: The 21 second version, filmed from the side in a hotel gym.
 takeaways:
-  - Yes, a split squat can replace the back squat on the road. In a 5 week study, athletes who trained only the rear foot elevated split squat gained back squat strength about as well as athletes who trained only the back squat.
-  - The split squat puts most of your weight through the front leg. In the rear foot elevated version, the front foot produced about 84% of the vertical force, which is why light hotel dumbbells start to feel heavy again.
-  - Lower for about 3 seconds, take each set close to failure, and do 2 to 3 hard sets of 8 to 12 per leg, two or three times a week. Start with bodyweight before you pick up dumbbells.
+  - Yes, for a trip. In a 5 week study, athletes who trained only a heavy split squat with the back foot on a bench gained about as much back squat strength as athletes who trained only the back squat.
+  - Most of your weight goes through the front leg. With the back foot up on a bench, the front foot produced about 84% of the force in one study, which is why light hotel dumbbells start to feel heavy again.
+  - Do 2 or 3 sets of 8 to 12 per leg, lower for about 3 seconds, and stop with a rep or two left. Start with bodyweight before you pick up dumbbells.
 faq:
   - q: Is a split squat as good as a back squat?
     a: For building leg strength, it held up in research. Academy rugby players who trained only the rear foot elevated split squat for five weeks improved their back squat 1RM by 5.7%, against 5.0% for players who trained only the back squat. Both groups also got faster over 40 m. The study was small and short, but it supports the split squat as a real substitute when there is no rack.
@@ -51,13 +64,13 @@ You walk into the fitness room at the hotel. There is a treadmill facing a wall,
 
 At home you squat with a barbell. Here you look at the 40s, do a few goblet squats that feel like a warm-up, and wonder whether leg day is just off until you get home.
 
-It does not have to be. Put one foot forward, one foot back, and squat on one leg at a time. The split squat is the best leg exercise in most hotel gyms, and the research says it trains strength about as well as the back squat. The rest of this article covers that research, how to set the exercise up, and how to load it when the dumbbells are light.
+You can keep it. Put one foot forward and one foot back, and squat with most of your weight on the front leg. In one study, athletes who trained only a heavy version with the back foot on a bench gained about as much squat strength as athletes who trained only the barbell squat. Here is how to set it up, and how to load it when the dumbbells are light.
 
 {{CTA}}
 
 ## Can a split squat replace the back squat?
 
-The cleanest test I have found is a 2016 study from the UK. Eighteen academy rugby players trained twice a week for five weeks. Half did only the rear foot elevated split squat, the version with the back foot up on a bench. The other half did only the barbell back squat. Both groups lifted heavy, from four sets of six at 75% of their max in week one up to four sets of three at 92% in week five.
+The best direct test is a 2016 study of academy rugby players. Eighteen of them trained twice a week for five weeks. Half did only the rear foot elevated split squat, the version with the back foot up on a bench. The other half did only the barbell back squat. Both groups lifted heavy, from four sets of six at 75% of their max in week one up to four sets of three at 92% in week five.
 
 Then everyone was tested on both lifts.
 
@@ -65,25 +78,27 @@ Then everyone was tested on both lifts.
 - On the split squat, the split squat group improved 9.2% and the back squat group 10.5%.
 - Both groups got faster over 40 meters and on an agility test, with no real difference between them.
 
-The authors called the two approaches "equally effective" for lower body strength, sprinting and change of direction.
+{{CHART:speirs}}
 
-Two cautions. These were 18 year old athletes, not a 45 year old first officer on a four-day, and five weeks is short. Neither caution changes the main point for us: losing the barbell for a trip does not mean losing your legs.
+The authors said the two approaches "appear equally effective" for lower body strength, sprinting and change of direction.
+
+Two cautions. These were 18 year old athletes, and five weeks is short. Nobody has run it on a 45 year old first officer with a bad knee. It also used heavy weights, so with light hotel dumbbells expect to hold your strength on a trip more than build it. What it shows is that single-leg work carries over to the squat.
 
 ## Why one leg at a time feels so much heavier
 
-Stand in a split stance and most of your weight goes through the front leg. Researchers put 26 recreationally trained men on force plates doing rear foot elevated split squats and measured each foot. The front foot produced about 84% of the total vertical force. The back foot is mostly there for balance.
+Put your back foot on a bench and most of your weight goes through the front leg. Researchers put 26 recreationally trained men on force plates doing rear foot elevated split squats and measured each foot. The front foot produced about 84% of the total vertical force. The back foot is mostly there for balance. With both feet on the floor the split is less lopsided.
 
-That matters in a hotel gym. A pair of 40 pound dumbbells is a light goblet squat for many people. Hold the same 40s in a split squat and one leg is carrying most of your bodyweight plus the dumbbells. The weight rack did not get heavier. You just gave it to fewer muscles.
+That matters in a hotel gym. A single 40 pound dumbbell makes a light goblet squat for many people. Hold a pair of 40s in a split squat and one leg is carrying most of your bodyweight plus the dumbbells.
 
 It also asks more of your balance. A 2019 study had 11 moderately trained adults take the plain split squat, the rear foot elevated split squat and a single-leg squat to failure, with sensors on the main leg muscles. The glutes and quads worked about the same in all three. The rear foot elevated version worked the hamstrings harder than the plain split squat. The single-leg squat worked the glute medius hardest, the muscle on the side of the hip that keeps your knee from caving in.
 
-The practical version: one-leg squats hit the big leg muscles hard, and they make the side of the hip work to keep you upright. After a day of sitting, that is useful work. It is the same reason it shows up in the [five moves for back pain from the cockpit seat](/blog/back-pain-from-the-cockpit-seat.html).
+So single-leg work hits the big leg muscles hard and adds a balance challenge on top. That is why the split squat shows up in the [five moves for back pain from the cockpit seat](/blog/back-pain-from-the-cockpit-seat.html).
 
 ## How to do a split squat in a hotel gym
 
 This is the version in the video above. Start with bodyweight.
 
-1. **Set the stance.** Stand tall, then step one foot back about a long stride. Back heel up, weight on the ball of the back foot. Your feet should be hip width apart side to side, like train tracks, not on a tightrope.
+1. **Set the stance.** Stand tall, then step one foot back about a long stride. Back heel up, weight on the ball of the back foot. Keep your feet hip width apart, as if you were standing on train tracks.
 2. **Brace.** Chest up, ribs down, hands at your sides or holding dumbbells.
 3. **Lower slowly.** Bend both knees and let the back knee travel straight down toward the floor. Take about three seconds. Stop just before the knee touches.
 4. **Drive up through the front foot.** Push the floor away with the whole front foot, not just the toes. Stand most of the way up, and do not lock the front knee hard at the top.
@@ -93,7 +108,7 @@ If your front heel lifts, your stance is too short. Slide the front foot forward
 
 Stance length changes how the exercise feels. Find the length where your front heel stays down and your back knee drops straight, then keep it the same every session so you can compare one trip to the next.
 
-Captain's note: do the weaker leg first, and let it set the reps. If your left leg gets 10, your right leg gets 10, even if it could do 13. On the road you will usually find that one side has been doing more of the walking, the bag hauling and the stairs. Evening that out is part of the point.
+Captain's note: do the weaker leg first, and let it set the reps. If your left leg gets 10, your right leg gets 10, even if it could do 13. Most people have a stronger side, and this keeps the gap from growing.
 
 ## Making light dumbbells heavy again
 
@@ -111,9 +126,9 @@ If you want the full menu of hotel gym workarounds, including what to do with on
 
 ## How many sets on a trip
 
-You do not need a lot. For general lifters, two to three hard sets of 6 to 12 reps per exercise per week is a workable minimum for strength. Split across two or three sessions on a trip, that is one or two sets of split squats per leg each time.
+You do not need a lot. For general lifters, two to three hard sets of 6 to 12 reps per exercise per week is a workable minimum for strength. Three sets on one good layover covers it, and a second session is a bonus.
 
-Rest more than you think. A one-leg exercise tempts you to call the other leg your rest. It is not. In an 8 week study of trained men, three minutes between sets produced about twice the squat strength gain of one minute. You will not always have three minutes before the van, but rest long enough that the second set gets close to the reps of the first.
+Rest more than you think. With one-leg exercises it is easy to count the other leg's set as your rest and keep going. In an 8 week study of trained men, three minutes between sets produced about twice the squat strength gain of one minute. You will not always have three minutes before the van, but rest long enough that the second set gets close to the reps of the first.
 
 A sample week:
 

@@ -4,7 +4,9 @@ seo_title: How Many Push-Ups Should You Do by Age? Norms for Crew
 slug: how-many-push-ups-by-age-crew
 description: Push-up norms by age for men and women, what the firefighter heart study found, and how to test and raise your number from a hotel room floor.
 category: training
+related: [hotel-room-workout-no-equipment, minimum-training-that-works-for-pilots, split-squat-vs-squat-hotel-gym-crew]
 date: 2026-12-13
+updated: 2026-12-22
 video:
   youtube: fLRWQpvjriM
   poster: https://pub-68bd26d8584e4e51b7ef32b90c6169ae.r2.dev/2026-12-13/5f17bd74-3bf4-4799-b6a4-48f599b33b83.jpg
@@ -55,7 +57,7 @@ That makes the question worth answering properly. How many should you be able to
 
 ## Push-up norms by age
 
-The most searched version of this question is "how many push-ups should I be able to do at 40". The honest answer is that it depends on your age and which table you use, so here are two.
+The most searched version of this question is "how many push-ups should I be able to do at 40". It depends on your age and which table you use, so here are two.
 
 The first is a 1-minute percentile table published by Los Angeles World Airports. It is the scale used in the video above. It does not name its source, so treat it as a reference point, not a standard. Men, push-ups in one minute, by percentile (50th is the median):
 

@@ -1,131 +1,150 @@
 ---
 title: How Airline Pilots Stay Fit on a Four Day Trip
-seo_title: How to Stay Fit as a Pilot
+seo_title: "How Airline Pilots Stay Fit: A Four-Day Trip Plan"
 slug: how-airline-pilots-stay-fit
-description: How to stay fit as a pilot when the job is sitting, terminal food and a schedule that moves every week. The minimum that works, from a working airline captain.
+description: How airline pilots and flight attendants stay fit on the road. A day by day plan for a four-day trip covering workouts, food, sleep and water.
 category: training
 date: 2026-10-13
+updated: 2026-12-22
+video:
+  youtube: sIpmwYKARS8
+  poster: https://pub-68bd26d8584e4e51b7ef32b90c6169ae.r2.dev/2026-12-22/dfec05cd-e39e-4995-8cc2-1ad74fc44990.jpg
+  title: "10 habits for a long flying career"
+  description: A 26 second Short that counts through ten habits for crew, including lifting twice a week, walking the terminal, protein at every meal, guarding sleep and knowing your numbers before your AME does.
+  duration: 26
+  upload_date: 2026-12-03
+  vertical: true
+  caption: Ten habits in 26 seconds.
+related: [minimum-training-that-works-for-pilots, eating-healthy-on-layovers, best-fitness-apps-for-pilots]
+charts:
+  - id: risks
+    title: More than half of airline pilots are overweight, and half do not move enough
+    subtitle: Percent of pilots, pooled from studies in 20 countries
+    unit: "%"
+    max: 100
+    bars:
+      - {label: "Overweight or obese", v: 58.6}
+      - {label: "Under 150 minutes of activity a week", v: 51.5}
+      - {label: "Blood pressure of 140/90 or higher", v: 27.6}
+      - {label: "Obese", v: 11.7}
+    source: Wilson et al., Int J Environ Res Public Health, 2022. 48 studies, 36,958 pilots; each figure uses a different subset.
 takeaways:
-  - Staying fit as a pilot comes down to two or three strength sessions a week of 20 to 40 minutes, a lunch bag that replaces terminal food, water at about 0.3 liters per flight hour, and protecting sleep on the layover. None of it needs a home gym or a stable schedule.
-  - The job does three things to a body, sitting for hours, broken sleep and food from a kiosk at 10 p.m., and all three are fixable with planning rather than willpower.
-  - The medical is the reason. Nobody fails it out of nowhere. The numbers your AME reads move slowly over years, and the habits in this article are what move them the right way.
+  - Fit pilots plan by layover. Two or three workouts of 20 to 30 minutes go on the long overnights, and the short ones are for sleep.
+  - Food is decided at home. A bag with protein, fruit and nuts for four days beats anything you will pick at a gate when you are hungry.
+  - Pilots carry about as much extra weight as everyone else and move less. Across 48 studies, 59 percent were overweight or obese and 52 percent got too little exercise.
 faq:
   - q: How do airline pilots stay fit with an irregular schedule?
-    a: By setting a low floor and planning by layover rather than by week. Two or three strength sessions of 20 to 40 minutes, placed on the layovers that have a usable gym or a hotel room with floor space, is enough to make progress. The schedule is known a month ahead, so the sessions can be too. Food and water are packed before the trip, not bought in the terminal.
+    a: They use the pairing. You know each layover's length before you leave, so give every overnight a job. Lift for 20 to 30 minutes on the ones over 12 hours and sleep on the short ones. Pack food for the whole trip, drink about half a liter of water a leg, and finish coffee about nine hours before bed.
   - q: How much exercise does a pilot need per week?
-    a: Less than most people assume. Research on minimum effective training doses shows meaningful strength gains from as few as 3 to 6 hard sets per lift per week, which fits in two or three sessions of 20 to 40 minutes. The sessions have to be hard and the rest between sets has to be real, but the total time is small enough to survive an 80-hour month.
-  - q: How much water should a pilot drink while flying?
-    a: Flight Crew Fitness uses about 0.3 liters per flight hour with a floor on no-fly days. The Flight Safety Foundation notes flight deck humidity runs around 3 to 5 percent and recommends about two quarts of water per 24 hours as a baseline. Thirst does not show up until about 2 percent of body weight is gone, so drink on a schedule, not on thirst.
-  - q: Why does fitness matter for the FAA medical?
-    a: Because the medical measures things that respond to training and food. Seated blood pressure, weight and the sleep apnea screening that follows from it are all on the AME's checklist, and all of them move in response to strength training, what you eat and how you sleep. The medical is a slow test. It rewards habits held for years, and it punishes the absence of them the same way.
+    a: The CDC says 150 minutes of moderate activity and two days of strength work a week. Terminal walking counts toward the first number. For strength, two sessions of 20 to 30 minutes with hard sets are enough to improve, according to research on minimum training doses. Most crew can fit both into a four-day trip and one day at home.
+  - q: Are most airline pilots overweight?
+    a: More than half are, about the same as the general public. A 2022 review of 48 studies found 59 percent of airline pilots were overweight or obese. Another study found pilots were less likely to be obese than the general population, but slept less and got fewer minutes of exercise.
+  - q: Do airline pilots have to pass a fitness test?
+    a: No. There is no running, push-up or weight standard in the FAA medical. The exam does include blood pressure, where the average seated reading should not exceed 155 over 95, and a sleep apnea screen that looks at body mass index. Exercise lowers resting blood pressure on average, so the habits still show up at the exam.
 references:
-  - title: AOPA, Fit to fly, avoid injuries (2023)
-    url: https://aopa.org/news-and-media/all-news/2023/january/pilot/fit-to-fly-avoid-injuries
-    note: On the stiffness long cockpit sitting produces and the value of bodyweight strength work before asking the body to do anything else.
-  - title: Mayo Clinic, What are the risks of sitting too much?
-    url: https://www.mayoclinic.org/healthy-lifestyle/adult-health/expert-answers/sitting/faq-20058005
-    note: Prolonged sitting is linked to higher blood pressure, blood sugar and waist circumference, three of the things the medical looks at.
-  - title: Stronger by Science, The minimum effective dose of training (2024)
-    url: https://www.strongerbyscience.com/minimum-effective-dose/
-    note: 3 to 6 weekly sets of 1 to 5 reps per lift at 0 to 3 reps in reserve produced meaningful strength gains in 6 to 12 weeks; 2 to 3 weekly sets of 6 to 12 reps for general lifters.
-  - title: Flight Safety Foundation, Dehydration Presents Unique Risks for Pilots (2001)
-    url: https://flightsafety.org/hf/hf_jul-aug01.pdf
-    note: Flight deck humidity about 3 to 5 percent, thirst at about 2 percent body weight loss, about two quarts of water per 24 hours recommended, caffeine and alcohol as diuretics.
-  - title: FAA, Fatigue in Aviation (pilot safety brochure)
-    url: https://www.faa.gov/pilots/safety/pilotsafetybrochures/media/fatigue_aviation.pdf
-    note: Eight hours of uninterrupted sleep for healthy adults, no caffeine or alcohol 3 to 4 hours before bed, no hard exercise 2 to 3 hours before bed, naps under 30 minutes.
+  - title: "Wilson D, et al. The prevalence of cardiometabolic health risk factors among airline pilots: a systematic review. Int J Environ Res Public Health, 2022"
+    url: https://pmc.ncbi.nlm.nih.gov/articles/PMC9030706
+    note: 48 studies, 36,958 pilots, 20 countries. Overweight and obesity 58.6 percent, insufficient activity 51.5, hypertension 27.6.
+  - title: Study comparing airline pilots with the general population on health risk factors (PubMed 35298070)
+    url: https://www.pubmed.gov/35298070/
+    note: Pilots had less obesity, shorter sleep and fewer minutes of activity; overall overweight and blood pressure did not differ.
+  - title: CDC, Adult activity, an overview
+    url: https://www.cdc.gov/physical-activity-basics/guidelines/adults.html
+    note: 150 minutes of moderate activity and at least 2 days of muscle-strengthening activity a week.
+  - title: National Academies, Report sets dietary intake levels for water (2004)
+    url: https://www.nationalacademies.org/news/report-sets-dietary-intake-levels-for-water-salt-and-potassium-to-maintain-health-and-reduce-chronic-disease-risk
+    note: 3.7 liters of total water a day for men and 2.7 for women, about 80 percent from drinks.
   - title: FAA Guide for Aviation Medical Examiners, Item 55, Blood Pressure
     url: https://www.faa.gov/ame_guide/app_process/exam_tech/item55/et
-    note: Seated blood pressure must not exceed 155 systolic over 95 diastolic for all classes of medical certificate.
+    note: Seated blood pressure should not exceed 155 over 95 for any class.
+  - title: "Edwards JJ, et al. Exercise training and resting blood pressure. Br J Sports Med, 2023"
+    url: https://pure.canterbury.ac.uk/en/publications/exercise-training-and-resting-blood-pressure-a-large-scale-pairwi-2/
+    note: 270 trials, 15,827 people. Every type of exercise tested lowered resting blood pressure.
+  - title: UK Civil Aviation Authority, Physiology of flight
+    url: https://www.caa.co.uk/air-passengers/about-your-trip/health-and-medical/guidance-for-health-professionals/physiology-of-flight/
+    note: Dry cabin air costs about 150 ml of extra fluid over 8 hours.
 ---
 Your medical is the only performance review that can end your career in a single afternoon. Nobody fails it out of nowhere. It goes slowly, across years of sitting for a living, eating what the terminal sells at 10 p.m., and sleeping on a schedule that moves every week.
 
-That is the honest answer to how airline pilots stay fit. Not a program. A set of small defenses against a job that is quietly built to make you unfit.
-
-I fly the Embraer 175 out of Phoenix. A typical four-day for me is a dozen or more legs, three hotels, two or three 5 a.m. shows, and at least one layover that is too short to do anything with. The advice below is what survives that schedule. Anything that does not survive it is not advice, it is a wish.
+The pilots and flight attendants who stay in shape do it with a short routine that fits any trip. This is that routine, day by day, with links to the detail on each part.
 
 {{CTA}}
 
-## What the job does to a body
+## What the studies say about pilots
 
-Three things, and they compound.
+In 2022, researchers pulled together 48 studies covering nearly 37,000 airline pilots.
 
-**Sitting.** Eight hours in a seat that was designed around a sightline, not a spine. The Mayo Clinic links prolonged sitting to higher blood pressure, higher blood sugar and a larger waist, which happens to be three of the measurements your AME takes. AOPA's Fit to Fly series makes the same point from the cockpit side: long sitting leaves the body stiff and weak in the places that have to hold you up when you stand.
+{{CHART:risks}}
 
-**Sleep.** A 5 a.m. show on Tuesday and a 10 p.m. release on Wednesday is not a schedule the body adapts to. It is a schedule the body endures. The FAA's own fatigue brochure says healthy adults do best on eight hours of uninterrupted sleep, and that no degree of experience, motivation, coffee or will power can overcome fatigue. You know what a four-day does to that number.
+A second study compared pilots with the general population. Pilots were less likely to be obese. They also slept less and got fewer minutes of exercise.
 
-**Food.** You are working from airport terminals, hotel breakfast, and whatever is open after 10 p.m. in a city you have never been to. Most nutrition advice assumes a kitchen and a schedule. You have neither.
+None of this is surprising if you have sat through a four-leg day. The hours are long, the food is whatever is near the gate, and the hotel gym is a coin toss. A normal fitness plan assumes a kitchen, a gym and a regular bedtime, so you need one that does not.
 
-None of these is dramatic. That is the problem. Each one moves a number a fraction of a point per month, and the medical comes around on schedule to add them up.
+## The four-day plan
 
-## The minimum that works
+Here is a sample trip. Move the days around to match your own pairing.
 
-Here is the number that changes the conversation: two or three sessions a week, 20 to 40 minutes each.
+| Day | Overnight | Workout | Food | Sleep |
+|---|---|---|---|---|
+| 0, at home | | Normal session | Pack four days of snacks | Up an hour earlier if day one is early |
+| 1, early show | 14 hours | Hotel gym, 30 minutes | Cold food first | Bed when sleepy, no drink |
+| 2, late finish | 11 hours | None | Protein snack on arrival | Straight to bed |
+| 3, late show | 18 hours | Hotel gym or room, 30 minutes, then a walk | Sit-down dinner | Eight hours |
+| 4, home | | Walk the terminal | Last of the bag | Plan on more than one normal night to recover |
 
-That is not a compromise. The research on minimum effective training doses, summarized by Stronger by Science, found that 3 to 6 hard sets per lift per week, taken close to failure, produced meaningful strength gains in 6 to 12 weeks. For general lifters who are not chasing a powerlifting total, 2 to 3 sets of 6 to 12 reps per lift per week was enough to progress.
+That is two or three strength sessions, one good dinner and no heroics.
 
-Three sets of squats, three sets of a hinge, three sets of a row and three sets of a press is 12 hard sets. Spread across two sessions, that is six sets each, and with proper rest that is about 25 minutes a session. Do that twice a week and you are above the floor for progress on every major movement.
+## Workouts: two or three, on the long overnights
 
-The details on how to divide that across a four-day with three different hotel gyms are in the article on the [least training that still works](/blog/minimum-training-that-works-for-pilots.html). The short version is that the sessions do not have to be long. They have to happen, and they have to be hard.
+Two sessions a week with two to three hard sets per lift is enough for most people to get stronger. The [minimum training guide](/blog/minimum-training-that-works-for-pilots.html) has the studies.
 
-Captain's note: The most common mistake I see from people training on a layover is rushing the rest. You have 40 minutes before the van, so you cut rest to 45 seconds and try to get it all in. Feels efficient. It is not. Cut exercises if you have to. Never cut the rest.
+- **Decent hotel gym:** the [30 minute hotel gym workout](/blog/hotel-gym-workout-for-pilots.html).
+- **Closed or terrible gym:** the [20 minute hotel room workout](/blog/hotel-room-workout-no-equipment.html).
+- **Three minutes in a hallway:** a [suitcase carry](/blog/suitcase-carry-crew-bag-exercise.html) with your crew bag.
+- **Stiff from the seat:** the [five moves for back pain](/blog/back-pain-from-the-cockpit-seat.html).
+- **Not sure if you should train at all:** let the [layover length](/blog/short-layover-workout-or-sleep-crew.html) decide.
 
-## Plan by layover, not by week
+Walk the rest. The CDC target is 150 minutes of moderate activity a week, and a brisk lap of a big terminal on each sit gets you a long way there.
 
-Here is where pilots have an advantage over almost everyone else trying to stay fit. You know your schedule a month in advance. You know which hotel you are in on every night of every trip. You can find out, before you leave home, whether that hotel has a fitness room worth walking to.
+Want a number to track? Do a [one minute push-up test](/blog/how-many-push-ups-by-age-crew.html) on a day off and repeat it every month.
 
-So plan by layover.
-
-Night one, 14-hour layover, a hotel with a real dumbbell rack: that is a session. Go heavy by the standards of the room. The [hotel gym article](/blog/hotel-gym-workout-for-pilots.html) covers how to make 30 lb dumbbells into a real squat.
-
-Night two, 10-hour layover, late arrival: that is sleep. Not a session. Sleep.
-
-Night three, 12-hour layover, a hotel with two treadmills and nothing else: that is the [hotel room session](/blog/hotel-room-workout-no-equipment.html). Four movements, no equipment, no jumping, 20 minutes.
-
-Two sessions on a four-day, plus one at home on a day off, is three for the week. That is above the minimum. Most pilots who think they cannot stay fit are not short on time. They are short on a plan that was made before they left the house, when the information was available and the decision was easy.
-
-The schedule import in Flight Crew Fitness does this automatically: it reads the duty days and layovers and places the sessions on the nights that can hold them. But a pen and the hotel list works too.
-
-## The lunch bag
+## Food: decide at home
 
 Training on a four-day is the easy half. Eating is the hard half.
 
-The terminal has one job, which is to sell you food that keeps. That means salt, sugar and fat in a wrapper. The hotel breakfast is pastries and a waffle machine. The place that is open after 10 p.m. is a bar.
+Pack protein, something crunchy and fruit for every day of the trip. The [four-day snack list](/blog/healthy-snacks-crew-bag-four-day-trip.html) has amounts and what gets through security. Then use four habits:
 
-The fix is a bag. Not a cooler, a soft lunch bag that fits in your roller. Mine holds four days of what I actually eat on the road: tuna pouches, jerky, nuts, protein bars I have checked the label on, and fruit that survives being sat on. It gets packed the night before the trip and it means the terminal is a choice rather than a default.
+1. Eat protein at each meal. [How much depends on your weight](/blog/how-much-protein-pilots-need.html), and it is 30 to 40 grams a meal for most people.
+2. At the hotel breakfast, take the eggs before you look at the waffles.
+3. At the gate, turn the package over and [read two lines on the label](/blog/is-low-fat-food-healthier-crew.html).
+4. After a 10 p.m. arrival, have a [small protein snack](/blog/protein-before-bed-late-arrival-crew.html) and go to bed.
 
-Protein is the thing that goes missing first on the road. The bag solves that. Carry enough that you can hit a protein target at every meal without buying anything, and let the airport cover coffee and the occasional real meal when the layover gives you one.
+The full system, including crew dinner, is in [eating healthy on layovers](/blog/eating-healthy-on-layovers.html).
 
-The point is not perfection. The point is that on day three, at 2 p.m., in a terminal you did not plan to be in because of a reroute, the answer to "what do I eat" is already in your bag.
+Captain's note: Pack for day three first. Everyone remembers day one. The gate pretzel happens on the afternoon of day three, when the good food is gone and the next real meal is two legs away.
 
-## Water: 0.3 liters per flight hour
+## Water: half a liter a leg
 
-The flight deck is one of the driest places you will ever spend eight hours. The Flight Safety Foundation puts the humidity at about 3 to 5 percent, drier than most deserts. You lose water through breathing alone at a rate that would surprise you.
+Aim for about 3 liters of drinks a day if you are a man and 2.2 if you are a woman, coffee included. Dry cabin air adds only about 150 ml over eight hours. Crew fall behind because the bottle is empty after security and the turns are short.
 
-Thirst is a late signal. The Flight Safety Foundation notes it does not show up until you have lost about 2 percent of your body weight in water, and that by around 5 percent you are looking at fatigue, nausea and emotional instability. Nobody wants to find out what that does to a CRM conversation on leg four.
+Fill a one liter bottle at the first fountain and drink half of it on each leg. The [hydration guide](/blog/pilot-dehydration-how-much-water.html) covers the lavatory question too.
 
-Flight Crew Fitness uses 0.3 liters per flight hour as the working number, with a floor on days you are not flying. Six flight hours is about 1.8 liters on top of whatever you drink on the ground. The Flight Safety Foundation's baseline recommendation is about two quarts per 24 hours, and a flying day should sit above that. Coffee counts against you, not for you. The FSF notes that caffeine and alcohol are both diuretics.
+## Sleep: the part you cannot skip
 
-The practical version: a bottle in the flight bag, filled before every leg, finished before the next one. The hydration reminders in the app are built around flight hours for the same reason.
+A workout you miss costs you very little. Sleep you miss follows you through the trip. Three habits do most of the work:
 
-## Sleep is the session you cannot skip
+- [Coffee stops nine hours before bed.](/blog/caffeine-cutoff-for-pilots.html)
+- The room goes dark and cold at check-in. The [sleep rules](/blog/sleep-rules-for-pilots.html) have the two minute version.
+- Before a run of early shows, [shift your wake-up an hour a day](/blog/cant-sleep-before-early-show-crew.html).
 
-Everything above assumes you are getting some sleep. If you are not, the training does not stick, the food choices get worse, and the blood pressure number drifts the wrong way.
+If the trip still leaves you flat, read why [day four feels the worst](/blog/tired-on-day-four-of-a-trip-crew.html).
 
-The FAA's fatigue brochure has a short list that holds up: avoid caffeine and alcohol three to four hours before bed, no hard exercise two to three hours before bed, no heavy meal before bed, and keep naps under 30 minutes to avoid sleep inertia.
+## What it does for the medical
 
-The exercise rule matters for layover planning. A session at 10 p.m. before a 5 a.m. show is a bad trade. If the layover only has a late window, do a short easy session or none, and protect the eight hours. The session can move to the next night. The sleep cannot.
+There is no fitness test in the FAA medical. The AME does check your blood pressure, where the average seated reading should not exceed 155 over 95, and screens you for sleep apnea using body mass index among other things. A pooled analysis of 270 trials found regular exercise lowers resting blood pressure. The guides on [FAA blood pressure limits](/blog/faa-blood-pressure-limits.html) and [weight, BMI and sleep apnea](/blog/faa-weight-bmi-sleep-apnea.html) cover what happens in the exam room. The free [medical expiration calculator](/tools/faa-medical-expiration-calculator.html) tells you when the next one is due.
 
-This is also why the app runs a Go / Marginal / No-Go toggle off your sleep data. A No-Go morning after a short layover removes the heavy lifting from the session rather than asking you to grind through it on five hours.
+## Start with one trip
 
-## The medical is the reason
+Take your next pairing and circle the overnights longer than 12 hours. Those are your workouts. Pack the snack bag the night before you leave. Do that twice before you change anything else.
 
-Everything in this article points at one appointment.
-
-Your AME is going to take your blood pressure, weigh you, and work out your BMI. Seated blood pressure has to be at or under 155 over 95 for all classes. Weight is not a pass or fail item on its own, but it feeds the sleep apnea screening, and that is where a lot of pilots first find out that the number on the scale was never as irrelevant as it looked.
-
-These numbers move slowly, in both directions. The Mayo Clinic's list of what prolonged sitting does to a body, higher blood pressure, higher blood sugar, a bigger waist, is close to the list of things that surface at the medical. The job pushes those numbers one way. Training, food and sleep push them the other.
-
-Nobody fails the medical out of nowhere. The habits in this article, the two or three sessions, the bag, the water, the eight hours, are what keep the numbers moving the right way across the 16 or 20 or 30 years between now and mandatory retirement. None of them is heroic. All of them are specific, and all of them fit inside a four-day.
-
-The iPhone app is [on the App Store](https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&ct=Blog&mt=8), and the same account works in any browser at flightcrew.fit. It was built by a line pilot to do exactly this: take the schedule you already have and make the fitness fit inside it. But you do not need an app to start. You need a lunch bag, a water bottle, two sessions a week, and a plan made before the trip rather than during it.
+The [Flight Crew Fitness app](/) will read the schedule and do the circling for you. If you want to compare it with the other options, here is a [side by side of the crew fitness apps](/blog/best-fitness-apps-for-pilots.html).

@@ -4,7 +4,9 @@ seo_title: Healthy Snacks for Flight Attendants and Pilots
 slug: healthy-snacks-crew-bag-four-day-trip
 description: Which snacks survive a four-day trip with no fridge, what gets through security, the two label lines to check, and how many to pack so the gate stops deciding.
 category: nutrition
+related: [eating-healthy-on-layovers, protein-before-bed-late-arrival-crew, is-low-fat-food-healthier-crew]
 date: 2026-12-15
+updated: 2026-12-22
 video:
   youtube: aAwiJwFKnK8
   poster: https://pub-68bd26d8584e4e51b7ef32b90c6169ae.r2.dev/2026-12-15/3a43d9ee-f630-4d0e-a2fb-b06fa212f98f.jpg
@@ -22,9 +24,9 @@ faq:
   - q: What are good healthy snacks for flight attendants and pilots?
     a: Snacks that need no fridge and travel as solids. Jerky, tuna or chicken pouches and protein bars cover protein. Nuts and roasted chickpeas cover the crunchy craving. Apples and oranges handle a few days in a bag. Hard cheese and crackers round it out. USDA lists whole fruit, hard cheese, canned meat and fish, crackers and peanut butter as foods that do not require refrigeration.
   - q: Can crew bring snacks through airport security?
-    a: Yes. TSA says solid food items, not liquids or gels, can go in carry-on or checked bags within the continental United States. Liquids and gels over 3.4 oz are not allowed in carry-on bags, and creamy cheese is limited to 3.4 oz. Flying from Hawaii, Puerto Rico or the U.S. Virgin Islands to the mainland, most fresh fruit and vegetables cannot come with you.
+    a: Yes. TSA says solid food items, not liquids or gels, can go in carry-on or checked bags within the continental United States. Liquids and gels over 3.4 oz are not allowed in carry-on bags, and that includes yogurt and nut butter. Flying from Hawaii, Puerto Rico or the U.S. Virgin Islands to the mainland, most fresh fruit and vegetables cannot come with you.
   - q: How long can yogurt or cooked chicken stay in a crew bag?
-    a: Without a cold source, USDA says perishable food should not sit at room temperature more than 2 hours, or 1 hour above 90 F. For a duty day, use an insulated soft-sided bag with at least two cold sources, such as two frozen gel packs, or a gel pack plus a frozen water bottle. Once those have thawed, treat the yogurt as done.
+    a: Without a cold source, USDA says perishable food should not sit at room temperature more than 2 hours, or 1 hour above 90 F. For a duty day, use an insulated soft-sided bag with at least two cold sources, such as two frozen gel packs, or a gel pack plus a frozen water bottle. Once those have thawed, treat the yogurt as done. At passenger security, yogurt is also limited to 3.4 oz.
   - q: Is beef jerky a healthy snack for pilots?
     a: It is a good protein source that needs no fridge, but check two lines on the label. Sodium varies a lot between brands, and the FDA calls 20% of the Daily Value or more per serving high. Some jerky also carries real added sugar. If your blood pressure is close to the FAA limit at your medical, pick a lower sodium brand and pair it with fruit.
 references:
@@ -46,6 +48,9 @@ references:
   - title: American Heart Association, How too much added sugar affects your health
     url: https://cpr.heart.org/en/healthy-living/healthy-eating/eat-smart/sugar/how-too-much-added-sugar-affects-your-health-infographic
     note: Limit added sugar to 36 g a day for most men and 25 g for most women.
+  - title: CLEAR, Can you bring food through TSA? (Nov 2026)
+    url: https://www.clearme.com/blog/can-you-bring-food-through-tsa
+    note: Yogurt, nut butter and spreads must be in containers of 3.4 ounces or less in a carry-on.
 ---
 It is day three. You have been up since 4:15, the second leg ran late, and the turn is 35 minutes. You are starving at the gate. The options are a pretzel the size of a steering wheel, a breakfast sandwich, and a cooler of drinks that are mostly sugar.
 
@@ -59,7 +64,7 @@ This article is about the snacks: what survives four days with no fridge, what g
 
 Every snack bag that works on a trip has the same three parts.
 
-**Protein that needs no fridge.** Jerky, tuna or chicken pouches, a protein bar, hard cheese. This is the part that keeps you full until the next real meal. A snack does not have to be a meal. It has to get you closer to one than the pretzel does.
+**Protein that needs no fridge.** Jerky, tuna or chicken pouches, a protein bar, hard cheese. This is the part that keeps you full until the next real meal.
 
 **Something crunchy.** Nuts, roasted chickpeas, a small bag of pretzels if that is what keeps you out of the food court. The crunch matters more than people admit. When you want chips, a soft protein bar does not scratch the itch, and you buy the chips anyway.
 
@@ -90,7 +95,8 @@ TSA's rule for food is simple. Solid food items, not liquids or gels, can go in 
 
 A few details matter for a snack bag:
 
-- **Solid cheese** is fine. **Creamy cheese** is limited to 3.4 oz in a carry-on.
+- **Solid cheese** is fine. **Creamy cheese** is limited to 3.4 oz in a carry-on, and yogurt and nut butter are treated the same way. A single yogurt cup is usually over 5 oz, so eat it on the drive in or buy it past security.
+- **Ice packs and frozen bottles** have to be frozen solid when they reach the scanner.
 - **Pouches, jerky, bars, nuts and whole fruit** are solids.
 - **Protein powder** travels dry in the shaker. Add water after the checkpoint. The [protein article](/blog/how-much-protein-pilots-need.html) covers how to pace it across a duty day.
 - **Hawaii, Puerto Rico and the U.S. Virgin Islands** are the exception. TSA says passengers flying from there to the mainland cannot take most fresh fruits and vegetables, because of invasive plant pests. Eat the orange before you leave.

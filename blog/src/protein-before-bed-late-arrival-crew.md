@@ -4,7 +4,9 @@ seo_title: Protein Before Bed? What Crew Should Eat on a Late Arrival
 slug: protein-before-bed-late-arrival-crew
 description: Does protein before bed help or hurt sleep? What the overnight casein studies found, how big a late snack should be, and what to eat after a 10 p.m. arrival.
 category: nutrition
+related: [how-much-protein-pilots-need, eating-healthy-on-layovers, sleep-rules-for-pilots]
 date: 2026-12-20
+updated: 2026-12-22
 video:
   src: https://pub-68bd26d8584e4e51b7ef32b90c6169ae.r2.dev/2026-12-20/487d6b02-e8df-4ab5-9521-fa3767c21e51.mp4
   poster: https://pub-68bd26d8584e4e51b7ef32b90c6169ae.r2.dev/2026-12-20/9cb4e172-57d1-4082-bb3f-ac8b1d3d701e.jpg
@@ -73,15 +75,15 @@ Most advice about late eating mixes two different things: what you eat and how m
 
 A 2015 review of night eating by Kinsey and Ormsbee found that small snacks of about 150 calories before bed, whether a single nutrient or a small mixed snack, did not appear to be harmful. The negative outcomes showed up with large mixed meals, in people who eat most of their daily food at night. The same review suggests a small, nutrient dense, high protein drink of about 150 calories before bed. For reference, the 40 g casein drink in the Res study was about 160 calories.
 
-The FAA's Fatigue in Aviation brochure lists no heavy meal before bed in the same short list as the caffeine and alcohol cutoffs. That is the part that matters on a 5:15 alarm. A burger, fries and a soda at 10:30 is a heavy meal. A Greek yogurt is not.
+The FAA's Fatigue in Aviation brochure lists no heavy meal before bed in the same short list as the caffeine and alcohol cutoffs. That is the part that matters on a 5:15 alarm. A burger, fries and a soda at 10:30 is a heavy meal. A Greek yogurt is a snack.
 
-So the rule is simple. On a late arrival, eat. Keep it small and make most of it protein. Save the real dinner for a night when you have time to digest it.
+On a late arrival, eat. Keep it small and make most of it protein. Save the real dinner for a night when you have time to digest it.
 
-Captain's note: The mistake I see on late arrivals is not eating the yogurt. It is skipping food entirely because it feels too late, then waking at 4:45 starving and buying the first thing at the airport. A small protein snack at 10:30 protects the next morning as much as the night. The [protein article](/blog/how-much-protein-pilots-need.html) covers how to spread the rest of the day's protein around duty events.
+Captain's note: The common mistake on a late arrival is skipping food because it feels too late, then waking at 4:45 starving and buying the first thing at the airport. A small protein snack at 10:30 protects the next morning as much as the night. The [protein article](/blog/how-much-protein-pilots-need.html) covers how to spread the rest of the day's protein around duty events.
 
-## How this fits with the advice to eat two to three hours before bed
+## What about not eating close to bedtime?
 
-Earlier articles here, and plenty of sleep advice, say to finish eating two to three hours before bed. That advice is about meals. The FAA and ALPA both warn against heavy meals before sleep, and ALPA is specific about heavy carbohydrate and fat meals.
+Plenty of sleep advice says to finish eating two to three hours before bed. That advice is about meals. The FAA and ALPA both warn against heavy meals before sleep, and ALPA is specific about heavy carbohydrate and fat meals.
 
 The protein research is about a drink of 30 to 40 g taken about 30 minutes before sleep. Those two pieces of advice do not conflict once you look at the portion. A full plate belongs well before bed. A small protein drink or a yogurt can go right before it.
 
@@ -89,7 +91,7 @@ On a normal layover with a 7 p.m. dinner, the dinner handles your protein and yo
 
 ## What to eat after a 10 p.m. arrival
 
-The video at the top of this page is a real late arrival. The bag had a pouch of lentils, a Greek yogurt with 15 g of protein on the lid, and a protein bar. It is not a perfect dinner, and that is the point. It was packed, so it beat the drive-through.
+The video at the top of this page is a real late arrival. The bag had a pouch of lentils, a Greek yogurt with 15 g of protein on the lid, and a protein bar. It was an ordinary dinner, and it was packed, so it beat the drive-through.
 
 Good late options, roughly in order of how well they match the research:
 

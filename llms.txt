@@ -9,7 +9,7 @@ Key facts:
 - Readiness: a Go / Marginal / No-Go pilot condition, set from Apple Health (Apple Watch, Oura, Whoop, Garmin), a direct Oura connection, or a 15-second self-check. Heavy lifting is reduced or removed on No-Go days.
 - Session structure: Taxi (warm-up), Takeoff (heavy), En Route (volume), Landing (cool-down). Sessions can be trimmed to the time available without cutting the warm-up or cool-down.
 - Mission objectives include strength, muscle, fat loss, longevity and a Runner objective with a weekly mileage plan.
-- Nutrition: protein targets paced around duty times, food photo recognition, quick-add road meals. Hydration target of about 0.3 liters per flight hour.
+- Nutrition: protein targets paced around duty times, food photo recognition, quick-add road meals. Hydration target of about 3 liters of drinks a day for men and 2.2 for women, with small additions for flight hours and workouts.
 - Weekly Meal Planner (Pro): reads the week's trips and places 3 to 5 meals a day where the crew member can actually eat (before report, between legs, at the hotel), with food safety by trip day, hotel breakfast bar plates, airline crew meals, one batch-cooking prep day and one shopping list (Costco, Walmart or grocery), fitted to calorie and protein targets, diet, religious and allergy restrictions, and a time and money budget.
 - Biometrics tracked with the clinical measurement protocol: weight, waist, blood pressure, fasting glucose.
 - FAA Medical page (free, on-device only): certificate privilege end dates by class and seat under 14 CFR 61.23, ECG expectation, blood pressure, glucose and BMI against the FAA lines, a medication check of nearly 300 drugs against the FAA do-not-issue and do-not-fly lists, and near, mid and distance vision tests. Nothing on it leaves the phone.
@@ -41,19 +41,19 @@ All tools: https://flightcrew.fit/tools/
 - [Is low-fat food healthier? A label guide for crew](https://flightcrew.fit/blog/is-low-fat-food-healthier-crew.html): why low-fat often means more sugar, the two label lines to read in a terminal, and what the FDA's new healthy claim means.
 - [Working out after a short night of sleep, for crew](https://flightcrew.fit/blog/workout-after-short-night-sleep-pilots.html): what sleep loss does to a workout, which training holds up, and a 20 minute short-night session.
 - [Muscle soreness after a workout, explained for crew](https://flightcrew.fit/blog/muscle-soreness-after-workout-pilots.html): what next-day soreness means, why the first hotel gym of a trip hurts most, and how to train while sore.
-- [Hotel gym workout for pilots](https://flightcrew.fit/blog/hotel-gym-workout-for-pilots.html): a real strength session from a hotel gym with light dumbbells.
+- [Hotel gym workout: a 30 minute session with light dumbbells](https://flightcrew.fit/blog/hotel-gym-workout-for-pilots.html): four moves, sets, reps and rest, and how to make a rack that stops at 30 lb hard enough.
 - [20 minute hotel room workout, no equipment, no jumping](https://flightcrew.fit/blog/hotel-room-workout-no-equipment.html)
-- [How airline pilots stay fit on a four-day trip](https://flightcrew.fit/blog/how-airline-pilots-stay-fit.html)
-- [The least training that still works when you fly 80 hours a month](https://flightcrew.fit/blog/minimum-training-that-works-for-pilots.html)
-- [Back pain from the cockpit seat](https://flightcrew.fit/blog/back-pain-from-the-cockpit-seat.html)
+- [How airline pilots stay fit on a four-day trip](https://flightcrew.fit/blog/how-airline-pilots-stay-fit.html): a day by day plan, with data from 48 studies of pilot health.
+- [The least training that still works when you fly 80 hours a month](https://flightcrew.fit/blog/minimum-training-that-works-for-pilots.html): one hard set per lift two or three times a week, and how little holds your strength in a bad month.
+- [Pilot back pain: five exercises for after the cockpit seat](https://flightcrew.fit/blog/back-pain-from-the-cockpit-seat.html): what a survey of 310 airline pilots found, seat fixes, five moves and when to see a doctor.
 - [FAA blood pressure limits](https://flightcrew.fit/blog/faa-blood-pressure-limits.html): 155/95 for all classes, and what moves the number.
 - [FAA weight limit, BMI and sleep apnea](https://flightcrew.fit/blog/faa-weight-bmi-sleep-apnea.html)
-- [Eating healthy on layovers](https://flightcrew.fit/blog/eating-healthy-on-layovers.html)
-- [How much protein pilots need](https://flightcrew.fit/blog/how-much-protein-pilots-need.html)
-- [Pilot dehydration and how much water fixes it](https://flightcrew.fit/blog/pilot-dehydration-how-much-water.html)
-- [Sleep rules for pilots](https://flightcrew.fit/blog/sleep-rules-for-pilots.html)
-- [Caffeine cutoff times for pilots](https://flightcrew.fit/blog/caffeine-cutoff-for-pilots.html)
-- [Using Oura or Whoop when your sleep window moves](https://flightcrew.fit/blog/oura-whoop-for-pilots-moving-sleep.html)
+- [Eating healthy on layovers](https://flightcrew.fit/blog/eating-healthy-on-layovers.html): what to order at the airport, hotel breakfast and crew dinner, and six meals to repeat.
+- [How much protein pilots need](https://flightcrew.fit/blog/how-much-protein-pilots-need.html): targets by body weight in pounds, a duty day schedule and what clears security.
+- [Do pilots get dehydrated? How much water to drink when flying](https://flightcrew.fit/blog/pilot-dehydration-how-much-water.html): dry cabin air costs about 150 ml over eight hours, coffee counts, and how to drink enough on short turns.
+- [How pilots sleep: early shows, late nights and red-eyes](https://flightcrew.fit/blog/sleep-rules-for-pilots.html): eight rules, a plan for each kind of night, naps and the two minute hotel room setup.
+- [When should pilots stop drinking coffee?](https://flightcrew.fit/blog/caffeine-cutoff-for-pilots.html): about nine hours before bed for one coffee, with a table by show time.
+- [Oura and Whoop for pilots: how to read the score on a trip](https://flightcrew.fit/blog/oura-whoop-for-pilots-moving-sleep.html): which numbers to trust, how to build a crew baseline and what to do on a red day.
 
 ## Optional
 

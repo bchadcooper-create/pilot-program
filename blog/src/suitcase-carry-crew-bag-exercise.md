@@ -4,7 +4,18 @@ seo_title: Suitcase Carry for Crew, the One-Hand Core Exercise
 slug: suitcase-carry-crew-bag-exercise
 description: How to do a suitcase carry with your crew bag or a hotel dumbbell, what the research found it works, why one hand is training and two hands is moving luggage.
 category: training
+related: [back-pain-from-the-cockpit-seat, hotel-room-workout-no-equipment, single-arm-dumbbell-row-hotel-gym-crew]
+charts:
+  - id: split
+    title: Splitting the weight takes a lot off your back
+    subtitle: Low back compression while walking with 30 kg, newtons
+    max: 3600
+    bars:
+      - {label: "All 30 kg in one hand", v: 2800, text: "over 2,800 N"}
+      - {label: "15 kg in each hand", v: 1570, text: "1,570 N"}
+    source: McGill, Marshall and Andersen, Ergonomics, 2013. Six men.
 date: 2026-12-16
+updated: 2026-12-22
 video:
   youtube: wKzw2y8VQG8
   poster: https://pub-68bd26d8584e4e51b7ef32b90c6169ae.r2.dev/2026-12-16/1a7eb2fc-a5b2-4a25-a6dd-c06408d1b251.jpg
@@ -62,7 +73,7 @@ The setup is simple, and the details are what make it work.
 
 The NSCA's coaching article on loaded carries gives the same three cues: keep an upright torso, walk slow and controlled, and avoid any sideways bending of the spine on one-handed carries.
 
-If you can only do it by leaning, the weight is too heavy. Go lighter. The point is not to move the bag. The point is to stay straight while the bag tries to pull you over.
+If you can only do it by leaning, go lighter. The exercise is staying straight while the bag tries to pull you over.
 
 ## What a one-handed carry works
 
@@ -74,13 +85,17 @@ The researchers' conclusion about carrying in general is the useful part for cre
 
 A 2024 study in the International Journal of Exercise Science made a related point. Healthy college-aged participants either walked with a single dumbbell averaging 25.3 kg or stood still holding it. Walking produced greater activation of two back muscles, the longissimus and multifidus, on both sides of the spine. So the walking matters. Standing in the hallway holding your bag is not the same exercise.
 
-Captain's note: Three strongmen are not a line pilot with a crew bag, and nobody should read that 87.6% as what your hip does with a 25 lb roller. The direction is what transfers. A load on one side makes the side of the hip and the trunk work to keep you upright, and that is exactly the area eight hours in a seat leaves switched off. You do not need strongman loads to train it. You need a weight heavy enough that you notice the pull, and the discipline not to lean.
+Captain's note: Three strongmen are not a line pilot with a crew bag, and nobody should read that 87.6% as what your hip does with a 25 lb roller. The direction is what transfers. A load on one side makes the side of the hip and the trunk work to keep you upright, and those muscles get no work while you sit. Pick a weight heavy enough that you notice the pull, and do not lean.
 
 ## One hand is training. Two hands is moving luggage.
 
 This is where the crew bag gets interesting, because you move luggage for a living and you do not want to train your back on every jet bridge.
 
-McGill's group ran a second study in 2013 on low back load while walking and carrying. Carrying 30 kg in one hand pushed low back compression above 2800 N. Splitting the same 30 kg between two hands brought it down to 1570 N, a 44% reduction. The more surprising result: carrying 30 kg in each hand, double the total load, still produced less compression than 30 kg in one hand.
+McGill's group ran a second study in 2013 on low back load while walking and carrying. Carrying 30 kg in one hand pushed low back compression above 2800 N. Splitting the same 30 kg between two hands brought it down to 1570 N, a 44% reduction.
+
+{{CHART:split}}
+
+The more surprising result: carrying 30 kg in each hand, double the total load, still produced less compression than 30 kg in one hand.
 
 Two practical rules follow from that.
 

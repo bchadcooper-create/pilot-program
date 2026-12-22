@@ -1,123 +1,146 @@
 ---
-title: Sleep Rules for Pilots Who Fly Early Shows and Late Nights
-seo_title: "How Pilots Sleep: Early Shows, Red Eyes and Hotel Rooms"
+title: "How Pilots Sleep: Rules for Early Shows, Late Nights and Red-Eyes"
+seo_title: "How Pilots Sleep: Early Shows, Red-Eyes and Hotels"
 slug: sleep-rules-for-pilots
-description: How pilots sleep on a schedule that moves every week. The FAA fatigue rules, the NASA nap, hotel room setup, the crew dinner trade, and where training fits.
+description: How pilots and flight attendants sleep when the schedule flips every two days. Naps, caffeine, alcohol, the hotel room, and a plan for each kind of night.
 category: sleep
 date: 2026-10-13
+updated: 2026-12-22
+related: [cant-sleep-before-early-show-crew, caffeine-cutoff-for-pilots, tired-on-day-four-of-a-trip-crew]
+charts:
+  - id: nap
+    title: Crews who napped had fewer lapses
+    subtitle: Slow responses (over half a second) on an in-flight reaction test, group totals
+    max: 150
+    bars:
+      - {label: "No rest period (9 pilots)", v: 124}
+      - {label: "40 minute rest period (12 pilots)", v: 81}
+    source: NASA, Crew Factors in Flight Operations IX, 1994. The rested group had more pilots and still had fewer lapses.
 takeaways:
-  - Pilots sleep well on the road by following a short list the FAA already published. Eight hours when the layover allows it, caffeine and alcohol stopped three to four hours before bed, naps kept under 30 minutes, and no hard training in the two to three hours before sleep.
-  - Seventeen hours awake produces impairment roughly equal to a 0.05 percent blood alcohol level. A 5 a.m. show that ends at 10 p.m. puts you there on the last leg, which is why the nap and the bedtime matter more than willpower.
-  - The hotel room is fixable in two minutes. Clothespins on the drapes, thermostat near 65 F, screens off two to three hours before bed, and the crew dinner drink skipped on the night before an early show.
+  - Protect the hours first. Aim for eight hours in bed, and when the layover will not hold it, plan a nap of 30 minutes or less for the next day.
+  - Stop coffee about nine hours before bed and skip the drink before an early show. The FAA minimum for both is three to four hours.
+  - Set the hotel room up at check-in. Turn the thermostat to about 65 F, clip the drapes shut, turn the clock away and put the phone on the desk.
 faq:
   - q: How do pilots sleep with early shows and late nights?
-    a: By protecting a fixed set of habits the FAA lists in its fatigue brochure. Stop caffeine and alcohol three to four hours before bed, avoid hard exercise two to three hours before bed, skip the heavy late meal, and keep naps under 30 minutes. On a short layover the goal is the most uninterrupted sleep the window allows, not a perfect eight, and the hotel room is set up for dark and cold before the first leg of the day.
-  - q: How long should a pilot nap before a flight?
-    a: Short. The FAA's circadian brochure recommends a nap of 30 minutes or less, and its fatigue brochure says naps under 30 minutes avoid sleep inertia, the grogginess that follows a longer nap. The NASA study behind the guidance found a planned 26 minute nap improved performance by up to 34 percent and alertness by up to 54 percent. Set an alarm and do not negotiate with it.
-  - q: Is it safe to fly after 17 hours awake?
-    a: The research says 17 hours awake produces impairment comparable to a 0.05 percent blood alcohol concentration, and 24 hours is comparable to about 0.10 percent. Legal duty limits are a separate question. The practical point is that a pilot who woke at 3:30 a.m. for a 5 a.m. show is at that 17 hour mark around 8:30 p.m., often on the last leg of the day.
+    a: They work with the window they have. Keep the room dark and near 65 F, stop coffee about nine hours before bed, avoid alcohol and heavy meals late, and go to bed when sleepy. Before a block of early shows, move bedtime and wake time an hour earlier each day for two or three days. After a short night, use a nap of 30 minutes or less.
+  - q: How long should a pilot nap?
+    a: Thirty minutes or less. The FAA brochures give that limit because longer naps can leave you groggy, which they call sleep inertia. In NASA's cockpit rest study, crews given a 40 minute rest period slept for about 26 minutes on average and stayed more alert through descent and landing. Set an alarm for 30 and get up when it goes.
+  - q: How does being awake for 17 hours affect a pilot?
+    a: In a 1997 study, 17 hours awake impaired performance about as much as a blood alcohol level of 0.05 percent, and 24 hours about as much as 0.10 percent. A pilot who gets up at 3:30 a.m. reaches 17 hours at 8:30 p.m. If you are not fit to fly, call in fatigued.
   - q: What temperature should a hotel room be for sleep?
-    a: The Sleep Foundation recommends around 65 F for sleeping, which is colder than most hotel rooms are set when you walk in. Turn the thermostat down as soon as you arrive so the room has time to cool. Pair it with the drapes clipped shut and screens off two to three hours before bed, which is what ALPA recommends in its jet lag guidance.
+    a: About 65 F, according to the Sleep Foundation. Most hotel rooms are warmer than that when you walk in, so turn the thermostat down before you unpack and give it time to cool. Some units reset themselves or switch off when they sense no movement, so check it again before you get into bed.
 references:
   - title: FAA, Fatigue in Aviation (pilot safety brochure)
     url: https://www.faa.gov/pilots/safety/pilotsafetybrochures/media/fatigue_aviation.pdf
-    note: Eight hours of uninterrupted sleep, no caffeine or alcohol three to four hours before bed, naps under 30 minutes, no hard exercise two to three hours before bed, no heavy meal before bed.
+    note: Eight hours of uninterrupted sleep; no caffeine or alcohol three to four hours before bed; naps under 30 minutes; no hard exercise two to three hours before bed; no heavy meal.
   - title: FAA, Circadian Rhythm Disruption and Flying (pilot safety brochure)
     url: https://www.faa.gov/sites/faa.gov/files/Circadian_Rhythm_English_0.pdf
-    note: Shift bedtime about an hour a day before a trip, a 30 minute nap before a long flight, caffeine used strategically during the flight, regular exercise but not near bedtime.
-  - title: Sleep Foundation, The NASA Nap (summary of Rosekind et al. 1995)
-    url: https://www.sleepfoundation.org/sleep-hygiene/nasa-nap
-    note: A planned 26 minute cockpit nap improved performance by up to 34 percent and alertness by up to 54 percent.
-  - title: Dawson D, Reid K. Fatigue, alcohol and performance impairment. Nature, 1997
+    note: Shift bedtime about an hour a day before a trip; naps of 30 minutes or less.
+  - title: "NASA, Crew Factors in Flight Operations IX: planned cockpit rest (1994)"
+    url: https://ntrs.nasa.gov/citations/19950006379
+    note: 12 crew given a 40 minute rest period and 9 without. They slept on 93 percent of opportunities, for 25.8 minutes on average.
+  - title: "Dawson D, Reid K. Fatigue, alcohol and performance impairment. Nature, 1997"
     url: https://www.nature.com/articles/40775
-    note: 17 hours awake produces impairment roughly equal to 0.05 percent BAC, 24 hours roughly 0.10 percent.
-  - title: ALPA, Effects of Jet Lag (2023)
-    url: https://www.alpa.org/articles/2023/03/effects-of-jet-lag
-    note: Daylight is the main circadian cue, avoid screens two to three hours before bed, avoid heavy carbohydrate and fat meals before sleep.
+    note: 17 hours awake was roughly equal to 0.05 percent blood alcohol, 24 hours to 0.10 percent.
+  - title: "Gardiner C, et al. The effect of alcohol on subsequent sleep in healthy adults. Sleep Med Rev, 2025"
+    url: https://research.monash.edu/en/publications/the-effect-of-alcohol-on-subsequent-sleep-in-healthy-adults-a-sys/
+    note: 27 studies. About two standard drinks reduced REM sleep, and more alcohol made it worse.
+  - title: Sleep Foundation, The NASA nap
+    url: https://www.sleepfoundation.org/sleep-hygiene/nasa-nap
+    note: Up to 34 percent better performance and 54 percent better alertness.
+  - title: American Academy of Sleep Medicine, Healthy sleep habits
+    url: https://aasm.org/wp-content/uploads/2026/11/healthy-sleep-habits-AASM.pdf
+    note: Go to bed when sleepy; if not asleep after about 20 minutes, get up and do something quiet in low light.
   - title: Sleep Foundation, Shift Work Disorder, Coping Strategies
     url: https://www.sleepfoundation.org/shift-work-disorder/tips/coping-strategies
-    note: Short naps of 15 to 20 minutes, a bedroom around 65 F, caffeine in small doses early in the shift.
+    note: Bedroom around 65 F; short naps; small doses of caffeine early in the shift.
 ---
-Here is a four-day I flew recently. Day one, 5:05 a.m. show, released at 6 p.m. Day two, 1 p.m. show, released at 11:40 p.m. Day three, 5:15 a.m. show again. Day four, noon show, home by 9.
+Picture an ordinary four-day. Day one is a 5 a.m. show. Day two starts after lunch and ends near midnight. Day three is another 5 a.m. show. Day four starts at noon.
 
-That is not an unusual trip. It is a normal one. And it is a schedule that no sleep advice written for people with a bedtime was designed to handle. Go to bed at the same time every night. Wake with the sun. Do not nap. All of it assumes a life that does not rotate 180 degrees between Tuesday and Wednesday.
+Most sleep advice starts with "go to bed at the same time every night." That person has never met a crew scheduler.
 
-Pilots do not get that life. What we get is a short list of rules that hold up when the schedule does not, and most of them are in a brochure the FAA has been publishing for years. This article is that list, with the pilot specifics filled in. I fly the Embraer 175 out of Phoenix and I have been testing these on the line for a long time.
+These rules still work when your bedtime moves by five hours overnight. Most come from brochures the FAA already gives pilots, with a few updates from newer research.
 
 {{CTA}}
 
-## The FAA list, and why it is the right one
+## The rules on one card
 
-The FAA's Fatigue in Aviation brochure is short, and the sleep section fits on a napkin. Healthy adults do best with eight hours of uninterrupted sleep. Avoid caffeine and alcohol three to four hours before bed. Avoid hard exercise two to three hours before bed. No heavy meal before bed. Keep naps under 30 minutes to avoid sleep inertia.
+1. **Aim for eight hours in bed.** When the layover is too short, protect every minute that is left.
+2. **Last coffee about nine hours before bed.** Four at the very least.
+3. **No alcohol before an early show.** On other nights, finish it three to four hours before bed.
+4. **Nap for 30 minutes or less,** early enough that you can still sleep tonight.
+5. **No hard workout in the two to three hours before bed.**
+6. **No heavy meal before bed.** A small protein snack is fine.
+7. **Set the room up when you walk in.**
+8. **Go to bed when you are sleepy,** and get up if you are still awake after about 20 minutes.
 
-There is one more line in that brochure worth memorizing: "No degree of experience, motivation, medication, coffee, or will power can overcome fatigue."
+The FAA's fatigue brochure has a line that belongs on the same card: "No degree of experience, motivation, medication, coffee, or will power can overcome fatigue."
 
-Pilots read that as a warning. It is also permission. It means the fix is not trying harder. The fix is arranging the day so the sleep happens, and the five rules above are the arrangement.
+## Match the plan to the night
 
-The eight hours is the target, not a requirement you failed when the layover is nine hours door to door. On that layover the real number is whatever is left after the van, the check-in and the shower, and the job is to make every minute of it count. That is what the rest of this article is about.
+| Tonight | What to do |
+|---|---|
+| Early show after a normal day | Coffee ends by 11 a.m., dinner by 6, screens away, bed when sleepy |
+| Late arrival, late show tomorrow | Small snack, dark room, no alarm if you can, train after you wake |
+| Late arrival, early van | Straight to bed, no workout, plan a nap for tomorrow |
+| Red-eye, sleeping in the morning | Sunglasses to the hotel, drapes clipped, sleep first and eat later |
+| Night before a block of earlies | Get up an hour earlier today and get outside soon after |
 
-## Why the clock matters more than you feel like it does
+For that last row, shift by about an hour a day for a few days, which is the FAA's advice. Moving it all at once tends to fail, because your body fights sleep hardest in the hours just before your usual bedtime. [Why you can't fall asleep before an early show](/blog/cant-sleep-before-early-show-crew.html) explains that and what to do about it.
 
-A 1997 paper in Nature by Dawson and Reid put fatigue on a scale pilots already understand. After 17 hours awake, measured performance impairment was roughly equivalent to a blood alcohol concentration of 0.05 percent. After 24 hours, roughly 0.10 percent.
+## Watch the hours awake
 
-Run the numbers on an early show. You wake at 3:30 a.m. for a 5 a.m. report. Seventeen hours later is 8:30 p.m. If the day releases at 6 p.m. you are fine. If the day has a long sit and releases at 10, the last leg is being flown by someone the research puts at 0.05.
+A 1997 paper in Nature put fatigue on a scale pilots already know. After 17 hours awake, performance dropped about as much as it does at a blood alcohol level of 0.05 percent. After 24 hours, it matched about 0.10.
 
-You will not feel it the way you would feel a drink. That is the part that makes fatigue dangerous. The impairment shows up in reaction time and judgment before it shows up in how tired you feel. Which is why the strategy for a long day is not "push through." It is the nap.
+Get up at 3:30 for a 5 a.m. show and you reach 17 hours at 8:30 p.m. A long sit and a late release can put you there on the last leg.
 
-## The 26 minute nap
+You will probably not feel how impaired you are. In a two week lab study, people's performance kept sliding while they reported feeling only a little sleepier, which is part of why [day four feels the worst](/blog/tired-on-day-four-of-a-trip-crew.html). Count the hours. If the count is bad and the nap did not happen, that is what a fatigue call is for.
 
-In the mid 1990s NASA ran a study with long haul crews and gave half of them a planned 26 minute nap during cruise. The summary from the Sleep Foundation puts the results at up to a 34 percent improvement in performance and up to 54 percent in alertness compared to crews who did not nap.
+## How to nap
 
-Twenty-six minutes was not an accident. It is long enough to get real rest and short enough to stay out of deep sleep, which is where sleep inertia comes from. The FAA's circadian brochure translates it into a rule: a 30 minute nap before a long flight, and keep naps to 30 minutes or less. The Sleep Foundation's shift work guidance goes a little shorter at 15 to 20 minutes.
+NASA tested this on long-haul crews in the early 1990s. Twelve pilots got a planned 40 minute rest period in cruise. Nine others flew without one. The rested pilots fell asleep in under six minutes and slept for about 26 minutes on average.
 
-Where this lands on a trip: the long sit in the middle of a 14 hour duty day, the crew room before a late show, the hotel room between a late arrival and an early van. Set an alarm for 25 to 30 minutes. Lie down. The alarm is not negotiable, because a longer nap brings on the sleep inertia the FAA brochure warns about, and the groggy half hour that follows might be the van ride to the airplane.
+They were sharper for the rest of the flight, through descent and landing.
 
-Captain's note: A lot of pilots think a nap on a long sit looks lazy to the FO. Ask any FO whether they would rather fly the last leg with the version of you that napped or the version that did not. The answer is not in doubt. If your airline has a crew rest area, use it. If it does not, a quiet corner of the crew room with your hat over your eyes is not undignified. Flying tired is.
+{{CHART:nap}}
 
-## The hotel room, fixed in two minutes
+The Sleep Foundation's summary of the study puts the improvement at up to 34 percent in performance and 54 percent in alertness.
 
-Every hotel room is built for a guest who sleeps at night with the drapes half open and the thermostat on 72. You are not that guest. Three fixes, in the order you walk in.
+For the ground version, set an alarm for 30 minutes. Lie down if you can, or tip a chair back and cover your eyes. Give yourself ten minutes to wake up before you do anything important. Keep naps to the early afternoon on a day you need an early bedtime.
 
-**Thermostat down to about 65 F.** The Sleep Foundation puts the ideal bedroom around 65 F. Most hotel rooms are set well above that when you arrive. Turn it down first so the room has time to cool while you shower.
+Captain's note: Some pilots skip the nap on a long sit because they think it looks lazy. Ask any first officer whether they would rather fly the last leg with the version of you that slept.
 
-**Clothespins on the drapes.** ALPA's jet lag guidance makes the point that daylight is the main cue your body clock uses, which means a two inch gap in the blackout drapes at 6 a.m. in a city two time zones east of home is telling your brain the day has started. Two clothespins in the flight bag close the gap. A pants hanger from the closet works too.
+## The hotel room in two minutes
 
-**Screens off two to three hours before bed.** Also ALPA. This is the hard one, because the two hours before bed on a layover is when you are checking the next day's weather, the schedule, and whatever everyone else is posting. The weather and the schedule take five minutes. Do them first, then put the phone across the room.
+Do this before you take your shoes off.
 
-Add the FAA's rule on heavy meals and ALPA's specific version of it, no heavy carbohydrate and fat meal before sleep, and the room is done.
+1. **Thermostat to about 65 F.** The room needs an hour to get there.
+2. **Drapes clipped shut.** A pants hanger from the closet works. So do two clothespins from your bag. Light is the main signal your body clock uses, and one gap at 6 a.m. is enough to wake you.
+3. **Cover the lights.** Put a sock over the alarm clock and a towel along the bottom of the door.
+4. **Turn the clock around.** Checking the time is a good way to stay awake.
+5. **Phone on the desk,** charging, with a second alarm set.
 
-## The crew dinner trade
+Ask for a room away from the elevator and the ice machine at check-in. Earplugs handle the rest.
 
-The crew dinner is the best part of a lot of layovers. The drink that comes with it is the worst trade in aviation.
+## The drink at crew dinner
 
-The FAA puts alcohol in the same sentence as caffeine: none in the three to four hours before bed. The reason is not the hangover. A drink can help you fall asleep faster, and then it degrades the quality of the sleep that follows, which is why the FAA treats it the same way it treats coffee. You sleep, you wake at 3 a.m. for no reason, and the 5 a.m. alarm finds you with six hours on the clock and about four hours of useful sleep.
+A review of 27 studies published in 2025 found that about two standard drinks were enough to cut REM sleep, and that more alcohol made it steadily worse. It took around five drinks to fall asleep faster.
 
-The trade is this. On a night before a late show, the dinner drink is a reasonable call. The three to four hour window is easy to hit when the alarm is at 10 a.m. On the night before an early show it is not, because dinner ends at 8:30 and the alarm is at 3:30, and the sleep you are protecting is already short.
+The FAA says to stop alcohol three to four hours before bed. Before a noon show that is easy: dinner at 7, bed at 11. Before a 5 a.m. show dinner ends too close to bedtime, so have the dinner and leave out the drink. Your company's bottle-to-throttle rule still applies on top of this.
 
-You do not have to give up the crew dinner. You have to give up the drink on the nights the schedule does not have room for it. Those are the nights it would cost you the most anyway.
+## Where the workout fits
 
-## Where training fits around a 5 a.m. show
+Train when it does not cost you sleep. The FAA says no hard exercise in the two to three hours before bed.
 
-The FAA says no hard exercise in the two to three hours before bed, and the circadian brochure says exercise regularly but not near bedtime. The question for a pilot is where that leaves the session on a trip that has a 5 a.m. show tomorrow and a 10 p.m. release today.
+- In by 2 p.m. with a noon show: full session.
+- In by 4 p.m. with an early show: 20 minutes in the [hotel room](/blog/hotel-room-workout-no-equipment.html) right away, then dinner by 6.
+- In at 6 p.m. with an early show: light dinner, a short walk, bed.
+- In at 10 p.m.: sleep.
 
-The honest answer is that some layovers do not have a session in them, and the sleep wins. A session at 9 p.m. before a 3:30 alarm is a bad trade: the FAA rule says it cuts into the sleep you are about to get, and you are about to get very little. On that night you sleep. The session moves.
+The [layover length guide](/blog/short-layover-workout-or-sleep-crew.html) covers the cases in between, and [training after a short night](/blog/workout-after-short-night-sleep-pilots.html) covers the morning after.
 
-The layovers that do have a session in them are the ones with daylight to spare. A 2 p.m. arrival and a noon show the next day is a training day, and a long one. A 6 p.m. arrival and a 5 a.m. show is a 20 minute [hotel room session](/blog/hotel-room-workout-no-equipment.html) at 6:30, finished by 7, dinner, in bed by 9. That clears the two to three hour window and still gets the work in.
+## When it is more than the schedule
 
-The article on [how airline pilots stay fit](/blog/how-airline-pilots-stay-fit.html) covers planning sessions by layover rather than by week, and that is the method here. Look at the trip before you leave. Mark the layovers that can hold a session without touching the sleep window. Train on those. On the others, the [hotel gym](/blog/hotel-gym-workout-for-pilots.html) is still there in the morning, but a short night followed by a heavy morning session is also a trade worth thinking about, which is why Flight Crew Fitness runs a Go / Marginal / No-Go toggle off your sleep data and pulls the heavy work on a No-Go morning.
+If you sleep badly on days off too, wake up unrefreshed after a full night, or have been told you snore or stop breathing, see your doctor. [Sleep apnea and the FAA medical](/blog/faa-weight-bmi-sleep-apnea.html) explains what your AME looks for. Sleep aids, melatonin included, are a question for your AME before you use them on a trip.
 
-Two more things that fit in the schedule. The FAA circadian brochure says to start shifting bedtime by about an hour a day for a few days before a trip when the trip is going to move your clock. For a block of early shows, that means going to bed earlier on the days off before, not just the night before. And for caffeine, the FAA's three to four hour rule is the floor. The research argues for longer, and the [caffeine cutoff article](/blog/caffeine-cutoff-for-pilots.html) walks through it.
-
-## The whole list on one card
-
-Protect eight hours when the layover allows. When it does not, protect every minute of what is left.
-
-Stop caffeine and alcohol three to four hours before bed, and treat the alcohol rule as absolute before an early show.
-
-Nap 20 to 30 minutes on long sits and before long legs. Set the alarm. Do not negotiate.
-
-Thermostat to 65, drapes clipped, screens off two to three hours before bed, no heavy late meal.
-
-No hard training in the two to three hours before sleep. Move the session or shorten it. Never move the sleep.
-
-None of this is new, and none of it is complicated. The reason it works for pilots is that it does not depend on a stable schedule, which is the one thing a pilot will never have. It depends on a short list that fits in the flight bag next to the clothespins.
+The [Flight Crew Fitness app](/) reads your sleep from Apple Health and makes the day's workout lighter after a bad night. The rest of this list only needs a clothespin.

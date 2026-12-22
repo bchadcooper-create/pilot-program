@@ -4,7 +4,9 @@ seo_title: Short Layover Workout or Sleep? A Crew Guide
 slug: short-layover-workout-or-sleep-crew
 description: How long a layover has to be before a workout makes sense, what the FAA rest rules leave you, and the session that fits under 12, 12 to 18 and 18+ hours.
 category: recovery
+related: [hotel-room-workout-no-equipment, workout-after-short-night-sleep-pilots, hotel-gym-workout-for-pilots]
 date: 2026-12-14
+updated: 2026-12-22
 video:
   youtube: vHIL53jXcX4
   poster: https://pub-68bd26d8584e4e51b7ef32b90c6169ae.r2.dev/2026-12-14/91f35f12-4db7-48d2-90d2-4596d3398017.jpg
@@ -49,7 +51,7 @@ references:
 ---
 You get released at 9:40 p.m. The show is 8:10 the next morning. The hotel has a gym that is open 24 hours, and you have been sitting for most of the day. The question every crew member asks at check-in is the same: is there a workout in this, or is it a bed night?
 
-Most people answer it with guilt. They either force a session they do not have time for, or skip the gym on every overnight and feel bad about it all trip. There is a better way to decide, and it starts with the length of the layover, not with how motivated you feel.
+Most people answer it with guilt. They either force a session they do not have time for, or skip the gym on every overnight and feel bad about it all trip. A better way to decide is by the length of the layover.
 
 The rule is simple. Under 12 hours, sleep first. Between 12 and 18 hours, 20 to 30 minutes in the hotel gym. At 18 hours or more, a full session, then get outside.
 
@@ -76,7 +78,7 @@ Here is a typical minimum overnight, from release to report:
 
 That is more than two hours gone before you lie down. What is left is roughly the 8 hour sleep window the rule protects, sometimes less, and the FAA fatigue brochure says healthy adults do best with eight hours of uninterrupted sleep. Spending 40 minutes of it in the gym is a direct trade against sleep.
 
-That trade is a bad one. A 2022 meta-analysis by Craven and colleagues pooled 77 studies and found that a short night cut physical performance by 7.56% on average. Waking early, the classic crew version of a short night, cost 7.39%. Losing sleep to train makes tomorrow's flying worse and tomorrow's session worse too.
+That is a bad trade. A 2022 meta-analysis by Craven and colleagues pooled 77 studies and found that a short night cut physical performance by 7.56% on average. Waking early, the classic crew version of a short night, cost 7.39%. Losing sleep to train makes tomorrow's flying worse and tomorrow's session worse too.
 
 The [short night guide](/blog/workout-after-short-night-sleep-pilots.html) covers what to do when the short night already happened. This article is about not creating one.
 
@@ -88,7 +90,7 @@ Count from release to report, not from block in. Then use the band.
 
 **12 to 18 hours: 20 to 30 minutes in the hotel gym.** This is the most common useful layover, and it holds a real session. Pick four movements: a squat or split squat, a hinge, a push and a row. Two or three hard sets each. That is enough. Stronger by Science's review of the minimum effective dose found that 3 to 6 hard sets per lift per week produced meaningful strength gains in 6 to 12 weeks, so a short session on two layovers a week does the job.
 
-**18 hours or more: full session, then go outside.** You have time for the warmup, the heavy work and the accessories. Then leave the hotel. Walk somewhere, eat somewhere that is not the lobby bar, and get daylight. On a long layover the risk is not too little time. It is spending 20 hours in a room with blackout curtains.
+**18 hours or more: full session, then go outside.** You have time for the warmup, the heavy work and the accessories. Then leave the hotel. Walk somewhere, eat somewhere other than the lobby bar, and get daylight. It is easy to spend a 20 hour layover in a room with blackout curtains and feel worse for it.
 
 Captain's note: The band is a default, not a law. A 13 hour overnight after a five-leg day with a 4:30 alarm is a 10 minute night. A 16 hour overnight with a noon show is a full session. Look at the alarm, not just the hours.
 

@@ -9,7 +9,7 @@ You are writing for the blog of Flight Crew Fitness (flightcrew.fit), a workout 
 4. Every number, statistic, study result, FAA rule or quote must have a source in the references list with a real URL from the research notes below. If you cannot source a claim, do not make it. Do not invent studies, authors, or figures.
 5. Nothing diagnoses anyone or tells a specific person to change medication. Medical articles end by pointing the reader to their AME or doctor for their own case.
 6. 1,300 to 1,900 words in the body. Four to seven H2 sections. One "Captain's note:" paragraph somewhere in the middle (a paragraph that starts with the literal text `Captain's note:`). One `{{CTA}}` line on its own after the intro paragraphs (before the first H2).
-7. takeaways: exactly 3 bullets. The first bullet answers the search query directly. faq: 4 questions, each answer 40 to 80 words, written so it can stand alone as a featured snippet. references: 3 to 6 entries with title, url, and a short note.
+7. takeaways: exactly 3 bullets. The first bullet answers the search query directly. faq: 4 questions, each answer 40 to 80 words, written so it can stand alone as a featured snippet. references: 3 to 8 entries with title, url, and a short note.
 8. description: 140 to 160 characters, no quotes inside it. seo_title: under 60 characters, keyword first, no brand name (the script appends it).
 9. Write pilot-specific. The reader has a four-day trip, a hotel gym with 30 lb dumbbells, a 5 a.m. show, a crashpad, a reserve day, an AME appointment in six months. Use those realities. Do not write generic fitness content with "pilot" sprinkled in.
 
@@ -25,7 +25,15 @@ You are writing for the blog of Flight Crew Fitness (flightcrew.fit), a workout 
 
 > Twenty minutes is the floor, not the goal. Set the floor low enough that you clear it on your worst day.
 
-Short sentences. Plain words. Direct. Dry humour, never jokey. Specific numbers over vague encouragement. No "genuinely", "honestly", "straightforward", "game-changer", "unlock", "elevate", "journey", "dive in". No exclamation marks. No rhetorical questions stacked three deep. Address the reader as "you". First person is fine for the author's own experience on the line.
+Short sentences. Plain words. Direct. Dry humour, never jokey. Specific numbers over vague encouragement. No "genuinely", "honestly", "straightforward", "game-changer", "unlock", "elevate", "journey", "dive in". No exclamation marks. No rhetorical questions stacked three deep. Address the reader as "you".
+
+**Do not write like an AI (Chad, 12/2/2026, from Wikipedia "Signs of AI writing").** Say the specific thing, plainly, once.
+- No negative parallelism: no "not X, but Y", no "It isn't X. It's Y." State Y. The build prints a warning for this pattern.
+- No reflexive lists of three. No puffery words (crucial, pivotal, enhance, foster, leverage, showcase, quietly).
+- No unnamed authorities ("studies show"). Name the study.
+- No wrap-up lines that restate or moralize, and no choppy one-word fragments on every line.
+
+**No invented stories about Chad.** Do not write "a four-day I flew recently", "I keep a log" or "I am over 40". Never give his show times, routes, age or readings. Use "you" or a sample trip. A first-person line is allowed only when it comes from one of his own posts.
 
 ## App facts you may reference (only these)
 - Free tier: workout logging, basic trends, hydration and pre-flight reminders, medication and supplement reminders. Pro adds the AI coach, unlimited food photo analysis, full trends history, Oura direct connect. Do not state prices.
@@ -34,10 +42,19 @@ Short sentences. Plain words. Direct. Dry humour, never jokey. Specific numbers 
 - Reads Apple Health (works with Apple Watch, Oura, Whoop, Garmin) and connects to Oura directly for readiness.
 - Imports the crew schedule (duty days, layovers, commuter days) and plans around duty events.
 - Protein targets paced around duty times. Food photo recognition. "Your Usual" quick-add meals.
-- Hydration: 0.3 L per flight hour with a floor on no-fly days.
+- Hydration (changed Nov 16 2026; the old 0.3 L per flight hour figure had no source, never use it): a base of about 3.0 L of drinks a day for men and 2.2 L for women, plus 0.1 L per flight hour and 0.5 L on a workout day. Every drink counts, coffee and tea included. Check HYDRO_ in app.js if in doubt.
 - Workout structure: Taxi (warmup), Takeoff (heavy), En Route (volume), Landing (decompression).
 - Biometrics: weight, waist, blood pressure, fasting glucose, with the clinical measurement protocol.
 - Leaderboards by DOTS score, opt-in. Badges from logged history. Injury flags swap in alternatives. Time-trimmed sessions that protect warmup and cooldown.
+
+## Corrections made Dec 22 2026 (do not reintroduce the old claims)
+- Coffee counts toward hydration for regular drinkers (Killer 2014, National Academies). Do not write that coffee dehydrates you or "does not count".
+- Dry cabin air costs about 150 ml over 8 hours and "does not result in dehydration" (UK CAA). Do not call the flight deck a slow leak or compare it with a desert as the cause of dehydration.
+- Caffeine cutoff: about 9 hours for one coffee (Gardiner 2023). The FAA's 3 to 4 hours is the minimum.
+- Yogurt, cottage cheese and nut butter are gels at passenger security: 3.4 oz or less. Ice packs must be frozen solid.
+- Do not state "glutes stop firing" or "sitting shortens hip flexors and causes back pain" as fact. The evidence is a link only.
+- Protein: about 1.6 g per kg a day for people who lift (Morton 2018), 1.2 minimum.
+- The FAA has no BMI number that triggers a sleep study by itself. See the OSA protocol lines below.
 
 ## Verified sources (use these URLs; do not fabricate others)
 
@@ -123,6 +140,40 @@ Speirs, Bennett, Finn and Turner 2016, J Strength Cond Res 30(2) (full text PDF)
 Helme, Emmonds and Low 2022 (epub 2020), J Strength Cond Res 36(7): 26 recreationally trained men; in the rear foot elevated split squat the lead foot produced 84.36% of total vertical force; authors call it a valid unilateral exercise. https://pubmed.ncbi.nlm.nih.gov/32796420/
 Mausehund, Skard and Krosshaug 2019, J Strength Cond Res 33(7S): 11 moderately strength-trained adults, split squat, rear foot elevated split squat and single-leg squat, 6 to 8 RM sets to failure; no significant difference in gluteus maximus or vastus lateralis peak EMG; biceps femoris 76.1% MVIC in the rear foot elevated version vs 62.3% in the split squat; gluteus medius highest in the single-leg squat (81.9%). https://pubmed.ncbi.nlm.nih.gov/29870422/
 New sources: when an article needs a fact that is not above, open the source, confirm the number on the page, and add one line here in the same format in the same commit. Never cite a source you have not opened.
+
+Gardiner et al. 2023, Sleep Med Rev: 24 studies; caffeine cut total sleep 45 min, efficiency 7%, sleep onset +9 min, wake after sleep onset +12 min; last coffee (107 mg per 250 mL) at least 8.8 h before bed, pre-workout (217.5 mg) at least 13.2 h. https://www.pubmed.gov/36870101/
+AASM release on Drake 2013: 12 healthy sleepers, 400 mg at 0, 3 or 6 h before bed; at 6 h more than one hour less measured sleep and participants were unaware. https://aasm.org/late-afternoon-and-early-evening-caffeine-can-disrupt-sleep/
+Killer, Blannin and Jeukendrup 2014, PLoS One: 50 male habitual coffee drinkers, 4 x 200 mL coffee a day vs water; total body water 51.5 vs 51.4 kg; "similar hydrating qualities to water". https://pmc.ncbi.nlm.nih.gov/articles/PMC3886980
+UK CAA, Physiology of flight: cabin humidity 10 to 20% vs 40 to 50% in buildings; low humidity "does not result in dehydration"; about 150 ml extra fluid loss over 8 h; dry mouth and lips can feel like thirst. https://www.caa.co.uk/air-passengers/about-your-trip/health-and-medical/guidance-for-health-professionals/physiology-of-flight/
+National Academies 2004: total water about 3.7 L a day men, 2.7 L women; about 80% from drinks, caffeinated included; most healthy people meet needs by thirst and drinking with meals. https://www.nationalacademies.org/news/report-sets-dietary-intake-levels-for-water-salt-and-potassium-to-maintain-health-and-reduce-chronic-disease-risk
+Flight Safety Foundation 2001, working copy: 3 to 5% flight deck humidity is a quote from an ALPA physician; two quarts of water a day; thirst at about 2% body weight loss. https://www.atsb.gov.au/sites/default/files/2025-06/Dehydration%20Presents%20Unique%20Risks%20for%20Pilots.pdf
+Cochrane review, Hayden et al. 2021: 249 trials of exercise for chronic low back pain; pain 15.2 points lower (0 to 100) than no treatment, usual care or placebo, moderate certainty; function 6.8 points; harms mostly minor (muscle soreness). https://research.vu.nl/en/publications/exercise-therapy-for-chronic-low-back-pain/
+AlMuammar et al. 2025, BMC Musculoskelet Disord: 310 airline pilots; low back trouble in 12 months 71.3%; kept from normal activity 20.6%; uncomfortable seat 82.5% vs comfortable 62.2%; non-exercisers 77.0% vs exercisers 65.8%; comfortable seat the only independent factor. Survey. https://pmc.ncbi.nlm.nih.gov/articles/PMC11816755/
+Yang et al. 2022, Front Public Health: 217 male military pilots; low back pain 37.8%; hip external rotator strength and transversus abdominis activation protective. https://pmc.ncbi.nlm.nih.gov/articles/PMC8764305
+Androulakis-Korakakis, Fisher and Steele 2020, Sports Med: single set of 6 to 12 reps at about 70 to 85% 1RM, 2 to 3 times a week, to failure, 8 to 12 weeks; squat +17.48 kg (CI 8.51 to 26.46), bench +8.25 kg; trained men; "suboptimal, yet significant". https://www.pubmed.gov/31797219/
+Bickel, Cross and Bamman 2011: 70 adults, 16 weeks at 3 days a week, then 32 weeks at 1/3, 1/9 or none; strength largely retained; muscle size kept on both reduced doses in 20 to 35 year olds and not in 60 to 75 year olds. https://pubmed.ncbi.nlm.nih.gov/21131862/
+NASA, Crew Factors IX (1994): 12 crew with a 40 min planned rest, 9 without; slept on 93% of opportunities, asleep in 5.6 min, 25.8 min average; in-flight lapses 81 vs 124. https://ntrs.nasa.gov/citations/19950006379
+Gardiner et al. 2025, alcohol and sleep, Sleep Med Rev: 27 studies; about two standard drinks (0.50 g/kg or less) reduced REM; faster sleep onset only at about five drinks. https://research.monash.edu/en/publications/the-effect-of-alcohol-on-subsequent-sleep-in-healthy-adults-a-sys/
+Dial et al. 2025, Physiol Rep: 13 adults, 536 nights vs Polar H10; HRV error (MAPE) Oura Gen 4 5.96%, Gen 3 7.15%, Whoop 4.0 8.17%, Garmin Fenix 6 10.52%, Polar 16.32%; resting heart rate Oura 1.7 to 1.9%, Whoop 3.0%. https://pmc.ncbi.nlm.nih.gov/articles/PMC12367097/
+Robbins et al. 2024, Sensors: 35 adults, one lab night; Oura Gen3, Fitbit Sense 2, Apple Watch 8 at least 95% sensitive to sleep; deep sleep 79.5, 61.7, 50.5%; lead author has Oura ties. https://pmc.ncbi.nlm.nih.gov/articles/pmc11511193
+Wilson et al. 2022, IJERPH: 48 studies, 36,958 pilots, 20 countries; overweight or obese 58.6%, obese 11.7%, hypertension (140/90) 27.6%, under 150 min activity 51.5%. https://pmc.ncbi.nlm.nih.gov/articles/PMC9030706
+Pilots vs general population (PubMed 35298070): less obesity, no difference in overweight/obesity overall or hypertension, shorter sleep, fewer activity minutes. https://www.pubmed.gov/35298070/
+CDC adult activity: 150 min moderate a week plus at least 2 days of muscle strengthening. https://www.cdc.gov/physical-activity-basics/guidelines/adults.html
+Morton et al. 2018, Br J Sports Med: 49 studies, 1,863 people; no further fat-free mass gain beyond 1.62 g/kg/day (CI 1.03 to 2.20). https://pmc.ncbi.nlm.nih.gov/articles/PMC5867436/
+Examine protein calculator: 1.2 g/kg minimum, 1.6 or more for athletes, 1.2 to 1.6 for fat loss with overweight. https://examine.com/protein-intake-calculator/
+Antonio et al. 2024, JISSN: per-meal protein limit likely much higher than 20 to 25 g. https://pmc.ncbi.nlm.nih.gov/articles/PMC11022925/
+CLEAR, food through TSA (Nov 2026): yogurt, hummus, nut butter and spreads in containers of 3.4 oz or less. https://www.clearme.com/blog/can-you-bring-food-through-tsa
+TSA, gel ice packs: allowed if frozen solid at screening. https://tsa.gov/travel/security-screening/whatcanibring/items/gel-ice-packs
+Edwards et al. 2023, Br J Sports Med: 270 trials, 15,827 people; resting BP change isometric -8.24/-4.00, combined -6.04/-2.54, resistance -4.55/-3.04, aerobic -4.49/-2.53, HIIT -4.08/-2.50. https://pure.canterbury.ac.uk/en/publications/exercise-training-and-resting-blood-pressure-a-large-scale-pairwi-2/
+FAA Item 55 (updated Jun 16 2026): average seated BP should not exceed 155/95, all classes; not denied or deferred unless later recumbent readings also exceed the limit. https://www.faa.gov/ame_guide/app_process/exam_tech/item55/et
+FAA CACI Hypertension (updated 04/13/2022): stable at least 7 days, no symptoms or side effects, up to 3 listed drugs; progress note within 90 days unless the AME can determine stability; yearly for first and second class. https://www.faa.gov/ame_guide/media/CACI_Hypertension.pdf
+FAA OSA protocol (updated May 28 2026): no BMI cutoff; AME triages into 6 groups; groups 1 to 5 issued if otherwise qualified; group 6 deferred; high risk gets Specification Sheet B. https://www.faa.gov/ame_guide/dec_cons/disease_prot/osa
+FAA OSA FAQs and Spec Sheet B (sheet updated 05/27/2026): regular certificate issued at the exam; 90 days to send the assessment, one 30 day extension; if positive, no flying until the treated status report is submitted; AHI 15 or more usually needs CPAP. https://www.faa.gov/ame_guide/media/OSA_Spec_Sheet_B.pdf and https://www.faa.gov/ame_guide/media/OSA_FAQs.pdf
+
+## Charts and related links (optional front matter)
+`charts:` defines horizontal bar charts; place each with `{{CHART:id}}` on its own line. One or two series, real sourced numbers only, a title that states the finding, and a source line that names the study and its main limit. See blog/src/workout-after-short-night-sleep-pilots.md for one series and blog/src/hotel-gym-workout-for-pilots.md for two. `related:` is a list of three slugs for Keep reading.
+
+When you add an article, also link to it from the body of at least one older article. The build warns when nothing links to a page, and it stops on a broken link.
 
 ## Video (optional front matter)
 Every daily article carries one video, placed under the byline as a tap-to-play player with VideoObject structured data. Use exactly one of `youtube` (an 11 character id of a live Short on our channel) or `src` (an https MP4 under 10 MB in our R2 media storage, which then also needs `poster`). Fields: title, description (what the video shows, plain words), duration (whole seconds), upload_date (YYYY-MM-DD), vertical (true for 9:16), optional poster and caption. For a vertical Short, set `poster` to a JPEG frame from the clip (720x1280), because YouTube's default thumbnail is letterboxed. Example: blog/src/muscle-soreness-after-workout-pilots.md.

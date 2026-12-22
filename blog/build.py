@@ -22,11 +22,14 @@ Front matter fields:
   faq          list of {q: ..., a: ...}
   references   list of {title: ..., url: ..., note: ...} (note optional)
   featured     true for the one large card on the index (optional)
+  related      list of up to 3 slugs for "Keep reading" (optional)
+  charts       list of bar charts (optional), see render_chart()
 
 Body conventions (Markdown):
   ## headings become the table of contents.
   A paragraph starting with "Captain's note:" becomes a callout box.
   Write {{CTA}} on its own line to place the mid-article app box.
+  Write {{CHART:id}} on its own line to place a chart from the front matter.
 """
 import glob
 import html
@@ -122,6 +125,24 @@ article blockquote{margin:0 0 22px;padding:14px 18px;border-left:3px solid var(-
 .ctabox .txt span{font-size:.9rem;color:var(--muted)}
 .btn{display:inline-block;background:var(--gold-grad);color:#080d17;text-decoration:none;font-weight:800;letter-spacing:.05em;text-transform:uppercase;font-size:.8125rem;padding:13px 20px;border-radius:10px;box-shadow:0 2px 16px rgba(201,168,76,.3);white-space:nowrap}
 .btn:hover{color:#080d17;filter:brightness(1.08)}
+.tblwrap{overflow-x:auto;margin:0 0 22px;-webkit-overflow-scrolling:touch}
+.tblwrap table{margin:0}
+.tblwrap.wide5 table{min-width:560px}
+.chart{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:18px 20px;margin:0 0 24px}
+.chart .ct{color:#fff;font-weight:700;font-size:1rem;line-height:1.35;margin:0 0 4px}
+.chart .cs{color:var(--muted);font-size:.8125rem;margin:0 0 14px}
+.chart .lg{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0 0 12px;font-size:.8125rem;color:var(--text)}
+.chart .lg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:7px;vertical-align:-1px}
+.chart .s0{background:#b8922e}
+.chart .s1{background:#4f86e8}
+.chart .row{margin:0 0 12px}
+.chart .rl{font-size:.875rem;color:var(--text);margin:0 0 4px;line-height:1.35}
+.chart .br{display:flex;align-items:center;gap:8px;margin:0 0 2px}
+.chart .tr{flex:1 1 auto;border-left:1px solid #3a4b68;height:14px;position:relative}
+.chart .tr b{position:absolute;top:0;height:14px;border-radius:0 4px 4px 0;min-width:2px}
+.chart .tr b.rng{border-radius:4px}
+.chart .vl{flex:0 0 92px;font-size:.8125rem;color:var(--text);font-weight:600;font-variant-numeric:tabular-nums}
+.chart .src{color:var(--muted);font-size:.75rem;line-height:1.5;margin:12px 0 0}
 .faq h2{margin-top:44px}
 .faq details{border-top:1px solid var(--border);padding:14px 0}
 .faq details:last-of-type{border-bottom:1px solid var(--border)}
@@ -163,7 +184,7 @@ footer.bottom a{color:var(--muted);text-decoration:none;margin-right:16px}
 footer.bottom a:hover{color:var(--gold)}
 .intro{font-size:1.125rem;color:var(--text)}
 
-@media (max-width:600px){.video.v{max-width:300px}.logo{font-size:.8125rem;letter-spacing:.08em}h1{font-size:1.75rem}body{font-size:1rem}nav.topnav a:not(.cta){display:none}.card.feat h3{font-size:1.375rem}}
+@media (max-width:600px){.tblwrap table{font-size:.8125rem}.tblwrap th,.tblwrap td{padding:7px 8px}.chart .vl{flex-basis:78px;font-size:.75rem}.video.v{max-width:300px}.logo{font-size:.8125rem;letter-spacing:.08em}h1{font-size:1.75rem}body{font-size:1rem}nav.topnav a:not(.cta){display:none}.card.feat h3{font-size:1.375rem}}
 """
 
 HEAD = """<!DOCTYPE html>
@@ -186,7 +207,7 @@ HEAD = """<!DOCTYPE html>
 <meta name="twitter:title" content="{og_title}">
 <meta name="twitter:description" content="{description}">
 <meta name="twitter:image" content="{og_image}">
-<meta name="theme-color" content="#0a0f1a">
+{extra_meta}<meta name="theme-color" content="#0a0f1a">
 <link rel="icon" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -314,6 +335,99 @@ def jsonld_video(meta, url):
     return obj
 
 
+def render_chart(c):
+    """Horizontal bar chart as plain HTML, so the numbers are real text.
+    charts:
+      - id: rest
+        title: What the chart shows, as a finding
+        subtitle: unit and measure
+        unit: "%"            # appended to values (optional)
+        series: [A, B]       # one or two names; needed when bars have two values
+        max: 20              # axis maximum (optional)
+        bars:
+          - {label: Squat, v: [15.2, 7.6]}   # or v: 12
+          - {label: Humidity, lo: 3, hi: 5}  # a range
+          - {label: X, v: 3, text: "3 lb"}   # custom value text
+        source: Name, year.
+    """
+    series = c.get("series") or []
+    unit = c.get("unit", "")
+    vals = lambda b: b["v"] if isinstance(b.get("v"), list) else [b["v"]] if "v" in b else [b["hi"]]
+    top = c.get("max") or max(max(vals(b)) for b in c["bars"]) * 1.02
+    fmt = lambda n: f"{n:,}{unit}"
+    out = [f'<figure class="chart"><p class="ct">{esc(c["title"])}</p>']
+    if c.get("subtitle"):
+        out.append(f'<p class="cs">{esc(c["subtitle"])}</p>')
+    if len(series) == 2:
+        out.append('<div class="lg">' + "".join(f'<span><i class="s{i}"></i>{esc(n)}</span>' for i, n in enumerate(series)) + "</div>")
+    for b in c["bars"]:
+        out.append(f'<div class="row"><div class="rl">{esc(b["label"])}</div>')
+        if "lo" in b:
+            left, width = 100 * b["lo"] / top, 100 * (b["hi"] - b["lo"]) / top
+            txt = b.get("text") or f'{b["lo"]} to {fmt(b["hi"])}'
+            out.append(f'<div class="br"><div class="tr"><b class="s0 rng" style="left:{left:.1f}%;width:{width:.1f}%"></b></div><span class="vl">{esc(txt)}</span></div>')
+        else:
+            for i, v in enumerate(vals(b)):
+                txt = b.get("text") or fmt(v)
+                out.append(f'<div class="br"><div class="tr"><b class="s{i}" style="left:0;width:{100 * v / top:.1f}%"></b></div><span class="vl">{esc(txt)}</span></div>')
+        out.append("</div>")
+    if c.get("source"):
+        out.append(f'<figcaption class="src">Source: {esc(c["source"])}</figcaption>')
+    out.append("</figure>")
+    return "".join(out)
+
+
+BANNED = re.compile(r"\b(genuinely|honestly|straightforward|game-changer|dive in|testament|pivotal|crucial|delve|tapestry|quietly|seamless|leverage)\b", re.I)
+NEG_PARALLEL = re.compile(r"\b(?:is|are|was|do|does|did|will)(?: not|n't) [^.\n]{2,70}\. (?:It|They|That|This) (?:is|are|was)\b")
+
+
+def lint(arts):
+    """Stops the build on broken links; prints warnings for style and SEO gaps."""
+    slugs = {a["slug"] for a in arts}
+    inbound = {s: set() for s in slugs}
+    errors, warns = [], []
+    for a in arts:
+        s, body = a["slug"], a["body_md"]
+        for t in re.findall(r"\]\((/[^)#?\s]*)", body):
+            m = re.match(r"/blog/([\w-]+)\.html$", t)
+            if m:
+                if m.group(1) not in slugs:
+                    errors.append(f"{s}: broken link {t}")
+                elif m.group(1) != s:
+                    inbound[m.group(1)].add(s)
+            elif not os.path.exists(os.path.join(ROOT, t.lstrip("/") or "index.html")):
+                errors.append(f"{s}: broken link {t}")
+        for t in a.get("related") or []:
+            if t not in slugs or t == s:
+                errors.append(f"{s}: bad related slug {t}")
+        ids = {c["id"] for c in a.get("charts") or []}
+        used = set(re.findall(r"\{\{CHART:([\w-]+)\}\}", body))
+        if ids != used:
+            errors.append(f"{s}: charts defined {sorted(ids)} but placed {sorted(used)}")
+        if not 140 <= len(a["description"]) <= 160:
+            warns.append(f"{s}: description is {len(a['description'])} chars")
+        if len(a.get("seo_title") or a["title"]) > 60:
+            warns.append(f"{s}: seo_title over 60 chars")
+        if len(a["takeaways"]) != 3 or len(a["faq"]) != 4:
+            warns.append(f"{s}: needs 3 takeaways and 4 FAQs")
+        for q in a["faq"]:
+            n = len(q["a"].split())
+            if not 38 <= n <= 85:
+                warns.append(f"{s}: FAQ answer is {n} words: {q['q'][:50]}")
+        text = body + " ".join(a["takeaways"]) + " ".join(q["a"] for q in a["faq"])
+        for w in sorted({m.group(1).lower() for m in BANNED.finditer(text)}):
+            warns.append(f"{s}: banned word '{w}'")
+        for m in NEG_PARALLEL.finditer(text):
+            warns.append(f"{s}: 'not X. It is Y.' pattern: {m.group(0)[:80]}")
+    for s, src in inbound.items():
+        if not src:
+            warns.append(f"{s}: no other article links here")
+    for w in warns:
+        print("  warning:", w)
+    if errors:
+        sys.exit("\n".join(errors))
+
+
 def read_articles():
     arts = []
     for path in sorted(glob.glob(os.path.join(SRC, "*.md"))):
@@ -356,6 +470,8 @@ def render_body(meta, arts):
             inner = md.convert(text)
             md.reset()
             lines.append(f'<div class="note"><b class="lbl">Captain\'s note</b>{inner}</div>')
+        elif re.fullmatch(r"\{\{CHART:[\w-]+\}\}", p):
+            lines.append(render_chart(next(c for c in meta["charts"] if c["id"] == p[8:-2])))
         elif p == "{{CTA}}":
             head, sub = CTA_BY_CAT[meta["category"]]
             lines.append(CTA_HTML.format(head=esc(head), sub=esc(sub), slug=meta["slug"]))
@@ -373,6 +489,8 @@ def render_body(meta, arts):
         return f'<h2 id="{hid}">{m.group(1)}</h2>'
 
     body = re.sub(r"<h2>(.*?)</h2>", h2, body)
+    # Tables scroll sideways on a phone only when they have five or more columns.
+    body = re.sub(r"<table>.*?</table>", lambda m: f'<div class="tblwrap{" wide5" if len(re.findall(r"<th[ >]", m.group(0))) >= 5 else ""}">{m.group(0)}</div>', body, flags=re.S)
     # first paragraph gets the intro style
     body = body.replace("<p>", '<p class="intro">', 1)
     return body, toc
@@ -435,7 +553,8 @@ def render_article(meta, arts):
     if "Flight Crew Fitness" not in seo_title:
         seo_title += " | Flight Crew Fitness"
     out = [HEAD.format(seo_title=esc(seo_title), description=esc(meta["description"]), url=url, og_type="article",
-                       og_title=esc(meta["title"]), og_image=og, jsonld=jsonld_article(meta, url, og))]
+                       og_title=esc(meta["title"]), og_image=og, jsonld=jsonld_article(meta, url, og),
+                       extra_meta=f'<meta property="article:published_time" content="{meta["date"]}">\n<meta property="article:modified_time" content="{meta.get("updated", meta["date"])}">\n<meta name="author" content="{AUTHOR}">\n')]
     out.append('<main class="wrap"><article>')
     out.append(f'<div class="crumbs"><a href="/">Home</a> / <a href="/blog/">Blog</a> / {esc(CATEGORIES[meta["category"]])}</div>')
     out.append(f'<span class="cat">{esc(CATEGORIES[meta["category"]])}</span>')
@@ -459,7 +578,9 @@ def render_article(meta, arts):
         out.append(f'<li><a href="{esc(r["url"])}" rel="noopener" target="_blank">{esc(r["title"])}</a>.{note}</li>')
     out.append("</ol></section>")
     out.append(f'<div class="author"><div class="av">CC</div><div><b>{AUTHOR}</b><p>{AUTHOR_TITLE}. Flies the Embraer 175 out of Phoenix and has trained in more hotel gyms than he can count. Every article here cites its sources so you can check the work.</p></div></div>')
-    rel = [a for a in arts if a["slug"] != meta["slug"] and a["category"] == meta["category"]][:3]
+    by_slug = {a["slug"]: a for a in arts}
+    rel = [by_slug[s] for s in (meta.get("related") or [])][:3]
+    rel += [a for a in arts if a["slug"] != meta["slug"] and a["category"] == meta["category"] and a not in rel][: 3 - len(rel)]
     if len(rel) < 3:
         rel += [a for a in arts if a["slug"] != meta["slug"] and a not in rel][: 3 - len(rel)]
     out.append('<section class="related"><h2>Keep reading</h2><div class="grid">' + "".join(card(a) for a in rel) + "</div></section>")
@@ -485,7 +606,7 @@ def render_index(arts):
     }
     desc = "Workouts, layover nutrition, sleep and FAA medical guidance for airline pilots and flight crew, written by a working airline captain. Every article cites its sources."
     out = [HEAD.format(seo_title="Pilot Fitness Blog | Flight Crew Fitness", description=esc(desc), url=url,
-                       og_type="website", og_title="The Flight Crew Fitness Blog", og_image=SITE + "/og-image.png", jsonld=json.dumps(graph))]
+                       og_type="website", og_title="The Flight Crew Fitness Blog", og_image=SITE + "/og-image.png", jsonld=json.dumps(graph), extra_meta="")]
     out.append('<main class="wrap wide">')
     out.append('<div class="crumbs"><a href="/">Home</a> / Blog</div>')
     out.append('<h1>Fitness for people who fly for a living</h1>')
@@ -505,8 +626,14 @@ def render_index(arts):
 
 
 def make_og(meta):
-    from PIL import Image, ImageDraw, ImageFont
+    from PIL import Image, ImageDraw, ImageFont, PngImagePlugin
     os.makedirs(os.path.join(OUT, "og"), exist_ok=True)
+    # Redraw only when the title or category changed, so a build does not touch
+    # every share image. The key is stored inside the PNG.
+    path = os.path.join(OUT, "og", meta["slug"] + ".png")
+    key = meta["title"] + "|" + meta["category"]
+    if os.path.exists(path) and Image.open(path).info.get("fcf_key") == key:
+        return
     W, H = 1200, 630
     img = Image.new("RGB", (W, H), "#080d17")
     d = ImageDraw.Draw(img)
@@ -533,7 +660,9 @@ def make_og(meta):
         d.text((80, y), ln, font=bold, fill="#e8eef6")
         y += 70
     d.text((80, 540), "By Chad Cooper, airline captain  ·  flightcrew.fit/blog", font=reg, fill="#8899b4")
-    img.save(os.path.join(OUT, "og", meta["slug"] + ".png"), optimize=True)
+    info = PngImagePlugin.PngInfo()
+    info.add_text("fcf_key", key)
+    img.save(path, optimize=True, pnginfo=info)
 
 
 TOOLS = [("faa-near-vision-test.html", "2026-11-14"), ("faa-medical-expiration-calculator.html", "2026-11-14"), ("faa-medication-checker.html", "2026-11-14")]
@@ -566,7 +695,7 @@ def render_tools_index():
     }
     desc = "Free FAA medical tools for pilots: a medical expiration calculator and a medication checker. No signup, no app. Built by a working airline captain."
     out = [HEAD.format(seo_title="Free FAA Medical Tools for Pilots | Flight Crew Fitness", description=esc(desc), url=url,
-                       og_type="website", og_title="Free pilot tools", og_image=SITE + "/og-image.png", jsonld=json.dumps(graph))]
+                       og_type="website", og_title="Free pilot tools", og_image=SITE + "/og-image.png", jsonld=json.dumps(graph), extra_meta="")]
     out.append('<main class="wrap wide">')
     out.append('<div class="crumbs"><a href="/">Home</a> / Free pilot tools</div>')
     out.append('<h1>Free pilot tools</h1>')
@@ -626,6 +755,7 @@ def write_sitemap(arts):
 
 def main():
     arts = read_articles()
+    lint(arts)
     open(os.path.join(OUT, "blog.css"), "w").write(CSS.strip() + "\n")
     for a in arts:
         open(os.path.join(OUT, a["slug"] + ".html"), "w", encoding="utf-8").write(render_article(a, arts))

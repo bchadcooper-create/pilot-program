@@ -4,7 +4,9 @@ seo_title: Muscle Soreness After a Workout, Explained for Crew
 slug: muscle-soreness-after-workout-pilots
 description: Why the first hotel gym of a trip leaves you sore for two days, why sore does not mean a better workout, and how to train on day three without making it worse.
 category: recovery
+related: [split-squat-vs-squat-hotel-gym-crew, hotel-gym-workout-for-pilots, workout-after-short-night-sleep-pilots]
 date: 2026-12-10
+updated: 2026-12-22
 video:
   youtube: zYVMaVb0gFs
   poster: https://pub-68bd26d8584e4e51b7ef32b90c6169ae.r2.dev/2026-12-10/cac003a5-d435-4e8e-883d-459e3da8e1fa.jpg
@@ -89,7 +91,7 @@ On a trip, that has two practical uses.
 
 First, a light first session protects you. If a new hotel gym tempts you into a movement you have not done in months, do a couple of easy sets of it and stop. You get most of the protection with a fraction of the soreness, and the second session is the hard one.
 
-Second, consistency beats variety on the road. Pick a small set of movements you can do in almost any hotel gym: a squat or split squat, a hinge, a push, a row. Do them every trip. The soreness fades because your muscles are no longer meeting something new. Then you add weight or reps.
+Second, consistency beats variety on the road. Pick a small set of movements you can do in almost any hotel gym: a squat or split squat, a hinge, a push, a [row](/blog/single-arm-dumbbell-row-hotel-gym-crew.html). Do them every trip. The soreness fades because your muscles are no longer meeting something new. Then you add weight or reps.
 
 Captain's note: If your plan for a four-day is two sessions, make the first one the shorter one. Twenty minutes on day one with the same lifts you always do sets up a real session on day three instead of a lost one.
 

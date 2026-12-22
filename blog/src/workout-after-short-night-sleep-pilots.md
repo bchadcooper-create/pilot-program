@@ -4,7 +4,22 @@ seo_title: Working Out After a Bad Night of Sleep, Crew Guide
 slug: workout-after-short-night-sleep-pilots
 description: A 5 a.m. show cost you two hours of sleep. Here is what sleep loss does to a workout, which training holds up, and how to run a short-night session.
 category: sleep
+related: [oura-whoop-for-pilots-moving-sleep, short-layover-workout-or-sleep-crew, tired-on-day-four-of-a-trip-crew]
+charts:
+  - id: loss
+    title: Strength holds up best after a short night
+    subtitle: Average drop in performance after sleep loss, percent
+    unit: "%"
+    max: 25
+    bars:
+      - {label: "Strength", v: 2.9}
+      - {label: "Endurance", v: 5.6}
+      - {label: "High intensity intervals", v: 6.2}
+      - {label: "Sprints and jumps", v: 6.3}
+      - {label: "Skill tasks", v: 20.9}
+    source: Craven et al., Sports Medicine, 2022. 77 studies pooled; skill comes from far fewer measurements than the rest.
 date: 2026-12-11
+updated: 2026-12-22
 video:
   youtube: 0ARkYwKLGUQ
   poster: https://pub-68bd26d8584e4e51b7ef32b90c6169ae.r2.dev/2026-12-11/43237261-d3c7-4570-beb4-b0b315790213.jpg
@@ -56,13 +71,9 @@ The best summary comes from a 2022 meta-analysis by Craven and colleagues in Spo
 
 Across everything they measured, performance after sleep loss dropped by 7.56% on average.
 
-That is not nothing, but it is not a reason to write off the day either. The interesting part is how unevenly the loss was spread:
+You will notice a drop like that, and you can still train through it. The loss was spread very unevenly.
 
-- Strength: down about 2.9%
-- Endurance: down about 5.6%
-- High intensity intervals: down about 6.2%
-- Anaerobic power, like sprints and jumps: down about 6.3%
-- Skill tasks: down about 20.9%
+{{CHART:loss}}
 
 Strength held up best. The skill figure comes from far fewer measurements than the others, so treat it as a direction rather than a precise number. The direction still matters. Anything that needs coordination and fine control suffered the most.
 
@@ -82,8 +93,6 @@ So on an early show day, the clock works against you as the day goes on. A sessi
 
 ## It feels harder than it is
 
-Here is the part that matters most for how you train.
-
 In October 2026, PsyPost covered a study by Zhu and colleagues in the International Journal of Psychophysiology. Thirty-five young men who strength train held a biceps contraction at 30% of their max until they could not. They did it once after more than seven hours of sleep and once after staying up until 3 a.m. and waking at 7.
 
 After the short night, they quit sooner. But the muscle readings showed no significant difference in peripheral fatigue. The researchers traced the early stop to changes in brain network activity, not to the muscle running out.
@@ -92,7 +101,7 @@ It is one small study, all young men, one night of severe sleep loss, one kind o
 
 That gives you a practical rule. On a short night, trust the logbook more than the feeling. If the weight you lifted last trip is moving with good form, it is fine to lift it. What you cut is the number of sets, not the load.
 
-Captain's note: The danger on a short night is not the weight. It is the sloppy rep at the end of a long set when your attention drifts. Stop each set two or three reps before failure and you take most of that risk away.
+Captain's note: The risky moment on a short night is the sloppy rep at the end of a long set, when your attention drifts. Stop each set two or three reps before failure and you take most of that risk away.
 
 ## Sleep first, then the session
 
@@ -127,7 +136,7 @@ On those days, a walk is the workout. Do it outside if there is daylight. Then s
 
 ## Make it automatic
 
-The hard part of a short night is not knowing what to do. It is deciding at 2 p.m. while tired. Decide now, before the trip.
+The hard part of a short night is deciding at 2 p.m. while you are tired. Decide now, before the trip.
 
 Write two versions of your next layover session: the full one, and the short-night one above. When you check into the hotel, look at how you slept and pick one. No debate.
 

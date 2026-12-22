@@ -64,6 +64,24 @@ article blockquote{margin:0 0 22px;padding:14px 18px;border-left:3px solid var(-
 .ctabox .txt span{font-size:.9rem;color:var(--muted)}
 .btn{display:inline-block;background:var(--gold-grad);color:#080d17;text-decoration:none;font-weight:800;letter-spacing:.05em;text-transform:uppercase;font-size:.8125rem;padding:13px 20px;border-radius:10px;box-shadow:0 2px 16px rgba(201,168,76,.3);white-space:nowrap}
 .btn:hover{color:#080d17;filter:brightness(1.08)}
+.tblwrap{overflow-x:auto;margin:0 0 22px;-webkit-overflow-scrolling:touch}
+.tblwrap table{margin:0}
+.tblwrap.wide5 table{min-width:560px}
+.chart{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:18px 20px;margin:0 0 24px}
+.chart .ct{color:#fff;font-weight:700;font-size:1rem;line-height:1.35;margin:0 0 4px}
+.chart .cs{color:var(--muted);font-size:.8125rem;margin:0 0 14px}
+.chart .lg{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0 0 12px;font-size:.8125rem;color:var(--text)}
+.chart .lg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:7px;vertical-align:-1px}
+.chart .s0{background:#b8922e}
+.chart .s1{background:#4f86e8}
+.chart .row{margin:0 0 12px}
+.chart .rl{font-size:.875rem;color:var(--text);margin:0 0 4px;line-height:1.35}
+.chart .br{display:flex;align-items:center;gap:8px;margin:0 0 2px}
+.chart .tr{flex:1 1 auto;border-left:1px solid #3a4b68;height:14px;position:relative}
+.chart .tr b{position:absolute;top:0;height:14px;border-radius:0 4px 4px 0;min-width:2px}
+.chart .tr b.rng{border-radius:4px}
+.chart .vl{flex:0 0 92px;font-size:.8125rem;color:var(--text);font-weight:600;font-variant-numeric:tabular-nums}
+.chart .src{color:var(--muted);font-size:.75rem;line-height:1.5;margin:12px 0 0}
 .faq h2{margin-top:44px}
 .faq details{border-top:1px solid var(--border);padding:14px 0}
 .faq details:last-of-type{border-bottom:1px solid var(--border)}
@@ -105,4 +123,4 @@ footer.bottom a{color:var(--muted);text-decoration:none;margin-right:16px}
 footer.bottom a:hover{color:var(--gold)}
 .intro{font-size:1.125rem;color:var(--text)}
 
-@media (max-width:600px){.video.v{max-width:300px}.logo{font-size:.8125rem;letter-spacing:.08em}h1{font-size:1.75rem}body{font-size:1rem}nav.topnav a:not(.cta){display:none}.card.feat h3{font-size:1.375rem}}
+@media (max-width:600px){.tblwrap table{font-size:.8125rem}.tblwrap th,.tblwrap td{padding:7px 8px}.chart .vl{flex-basis:78px;font-size:.75rem}.video.v{max-width:300px}.logo{font-size:.8125rem;letter-spacing:.08em}h1{font-size:1.75rem}body{font-size:1rem}nav.topnav a:not(.cta){display:none}.card.feat h3{font-size:1.375rem}}

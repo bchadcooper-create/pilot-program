@@ -75,7 +75,7 @@ add_action( 'rest_api_init', function () {
 		'callback'            => function ( $request ) {
 			$from = $request->get_header( 'origin' ) ? $request->get_header( 'origin' ) : $request->get_header( 'referer' );
 			$step = (string) $request->get_param( 'e' );
-			// The last three are only ever counted by the server itself.
+			// These three are only ever counted by the server itself.
 			if ( $from && wp_parse_url( $from, PHP_URL_HOST ) === wp_parse_url( home_url(), PHP_URL_HOST ) && ! in_array( $step, array( 'sent', 'refused', 'trap' ), true ) ) {
 				dfw_tally_add( $step );
 			}
@@ -96,11 +96,12 @@ function dfw_tally_script() {
 	<script>
 	(function () {
 		if (navigator.webdriver || !navigator.sendBeacon) { return; }
-		var form = document.querySelector('form.dfw-apply'), done = <?php echo $again ? '{ view: 1, seen: 1, start: 1 }' : '{}'; ?>;
+		var form = document.querySelector('form.dfw-apply'), done = <?php echo $again ? '{ view: 1, seen: 1, start: 1, send: 1 }' : '{}'; ?>;
 		/* Each step counts once per page view. */
 		window.dfwTally = function (step) {
 			if (done[step]) { return; }
 			done[step] = 1;
+			if (step === 'send') { form.elements.dfw_counted.value = '1'; }
 			try { navigator.sendBeacon(<?php echo wp_json_encode( rest_url( 'dfw/v1/tally' ) ); ?>, new URLSearchParams({ e: step })); } catch (e) {}
 		};
 		function view() { if (document.visibilityState === 'visible') { window.dfwTally('view'); } }

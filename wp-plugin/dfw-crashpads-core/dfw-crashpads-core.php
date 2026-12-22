@@ -261,6 +261,7 @@ function dfw_core_form_shortcode() {
 					<label class="field full" for="dfw-notes">Anything we should know?<textarea id="dfw-notes" name="dfw[notes]" rows="3"><?php echo esc_textarea( isset( $old['notes'] ) ? $old['notes'] : '' ); ?></textarea></label>
 				</div>
 			</details>
+			<input type="hidden" name="dfw_counted" value="<?php echo $errors ? '1' : ''; ?>">
 			<div class="hp-field" aria-hidden="true"><label>Leave this empty<input type="text" name="dfw_website" tabindex="-1" autocomplete="off"></label></div>
 			<?php // When the form comes back with an error, keep the first time stamp. A fresh one made a quick second press look like a bot. ?>
 			<input type="hidden" name="dfw_t" value="<?php echo esc_attr( $errors && ! empty( $_POST['dfw_t'] ) ? (int) $_POST['dfw_t'] : time() ); ?>">
@@ -380,6 +381,7 @@ function dfw_core_form_shortcode() {
 
 					form.addEventListener('submit', function (e) {
 						if (!ready) {
+							count('send');
 							e.preventDefault();
 							queued = true;
 							if (failed) {      // try once more, from the start
@@ -438,10 +440,10 @@ function dfw_core_form_shortcode() {
 					return false;
 				}
 				form.addEventListener('submit', function (e) {
-					count('send');
 					var bad = rules.filter(function (r) { return !check(r); });
 					bad.forEach(function (r) { count(steps[r[0]]); });
 					if (bad.length) {
+						count('send');
 						e.preventDefault(); e.stopImmediatePropagation();
 						document.getElementById(bad[0][0]).focus();
 					}
@@ -542,6 +544,11 @@ add_shortcode( 'dfw_email', function ( $atts ) { $atts = shortcode_atts( array( 
 function dfw_core_handle_submission() {
 	if ( empty( $_POST['dfw_apply_nonce'] ) || ! isset( $_POST['dfw'] ) ) {
 		return;
+	}
+	// A press the browser could still report has been counted there. The rest are counted here,
+	// because some browsers drop a count made as they leave the page.
+	if ( empty( $_POST['dfw_counted'] ) ) {
+		dfw_tally_add( 'send' );
 	}
 	// A page left open overnight carries an expired token. That is a real person
 	// far more often than an attack, and there is nothing here to attack: the form

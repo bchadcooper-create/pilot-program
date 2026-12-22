@@ -47,7 +47,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log('PASS ' + n); } else
     }));
     check('the session is only the walk, no warm-up or stretches', JSON.stringify(st.phases) === '[0,0,1,0]', st.phases);
     check('it is the Walking exercise with time and distance', st.name === 'Walking' && st.input === 'timed_distance', st);
-    check('the stopwatch is already running on it', st.sw && st.swEx === st.id, st);
+    check('it opens ready, the clock does NOT start on its own', !st.sw, st);
     check('it saves as a Walk session', st.mg === 'Walk', st.mg);
     await clearPopups(page);
     await page.screenshot({ path: path.join(__dirname, 'quick-walk-running.png') }).catch(() => {});
@@ -67,9 +67,28 @@ const check = (n, c, got) => { if (c) { pass++; console.log('PASS ' + n); } else
     await page.evaluate(() => startQuickCardio('Run'));
     await page.waitForTimeout(600);
     const run = await page.evaluate(() => ({ name: ST.workout.enroute[0].name, n: ['taxi','takeoff','enroute','landing'].reduce((a,k)=>a+(ST.workout[k]||[]).length,0), mg: ST.muscleGroup, sw: ST.stopwatch.active }));
-    check('Quick Run is only the outdoor run, timing', run.name === 'Outdoor Run' && run.n === 1 && run.mg === 'Run' && run.sw, run);
+    check('Quick Run is only the outdoor run, ready to start', run.name === 'Outdoor Run' && run.n === 1 && run.mg === 'Run' && !run.sw, run);
     await page.evaluate(() => openQuickActions());
     check('with a session going, + offers Return to Workout, not another quick start', !/Quick Walk/i.test(await page.evaluate(() => document.getElementById('modalRoot').innerText)));
+    await page.evaluate(() => closeModal());
+    // Chad's path, Dec 22: start the clock, remove the only exercise, finish.
+    await page.evaluate(() => { const id = ST.workout.enroute[0].id; startStopwatch(id, null, null); removeCatalogExercise(id); closeModal(); });
+    await page.waitForTimeout(500);
+    const empty = await page.evaluate(() => document.getElementById('mainPage').innerText);
+    check('an emptied session offers Discard on the page', /Discard this workout/i.test(empty), empty.slice(0, 300));
+    await page.evaluate(() => confirmSetChocks());
+    await page.waitForTimeout(300);
+    const sheet2 = await page.evaluate(() => document.getElementById('modalRoot').innerText);
+    check('Finish on an emptied session offers Discard, not a stuck save', /Nothing logged yet/i.test(sheet2) && /Discard Workout/i.test(sheet2), sheet2);
+    const page2 = await page.evaluate(() => document.getElementById('mainPage').innerText);
+    check('the finish button is never left on SAVING', !/SAVING/i.test(page2));
+    await page.evaluate(() => { closeModal(); setTheChocks(); });
+    await page.waitForTimeout(500);
+    check('even a refused save paints the button back', !/SAVING/i.test(await page.evaluate(() => document.getElementById('mainPage').innerText)));
+    await page.click('text=Discard this workout');
+    await page.waitForTimeout(500);
+    const gone = await page.evaluate(() => ({ w: !!ST.workout, sw: ST.stopwatch.active, tab: ST.tab }));
+    check('Discard ends the session and its stopwatch', !gone.w && !gone.sw && gone.tab === 'today', gone);
     check('no script errors', errors.length === 0, errors);
   } catch (e) { fail++; console.log('FAIL run crashed: ' + e.message); }
   await browser.close(); server.kill();

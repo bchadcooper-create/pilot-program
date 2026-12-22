@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.112.0 / 20261222_01
+ * Version/build: fcf-v5.112.1 / 20261222_02
  */
 
-const FCF_VERSION = 'fcf-v5.112.0';
-const FCF_BUILD   = '20261222_01';
+const FCF_VERSION = 'fcf-v5.112.1';
+const FCF_BUILD   = '20261222_02';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -17377,6 +17377,9 @@ function renderFlight(p) {
     parts.push('<div style="font-size:0.6875rem;color:var(--muted);text-align:center;margin-bottom:6px;padding:0 10px">' +
       'This sends the whole session and your note to ' + who + "'s app. You confirm first, and it is the only step." + '</div>');
   }
+  if (!ST.trainingFor && !['taxi','takeoff','enroute','landing'].some(k => (ST.workout[k] || []).length)) {
+    parts.push('<button class="btn btn-outline mb8" onclick="discardWorkout()">Discard this workout</button>');
+  }
   parts.push('<button class="btn btn-green" '+(ST.chocksSaving?'disabled':'')+' onclick="confirmSetChocks()">'+(ST.chocksSaving?'⏳ SAVING…':MARSHALL_STOP_ICON+(ST.trainingFor?('SET THE CHOCKS · SEND TO '+crewEsc(trainerShortName(ST.trainingFor)).toUpperCase()):'SET THE CHOCKS · FINISH WORKOUT'))+'</button>');
 
   p.innerHTML = parts.join('');
@@ -19157,7 +19160,11 @@ function confirmSetChocks() {
   if (!wk) return;
   const allEx = [...wk.taxi,...wk.takeoff,...wk.enroute,...wk.landing];
   const done = allEx.filter(exItem => ST.sets[exItem.id]?.some(s => s.reps||s.weight||s.seconds||s.height||s.distance||s.seconds_left||s.seconds_right)).length;
-  if (done >= allEx.length) { setTheChocks(); return; }
+  // BUG FIX (Chad, Dec 22 2026: removed the only exercise, tapped Finish,
+  // and the button sat on SAVING with no way out). With every exercise
+  // removed, 0 done >= 0 total sent him straight to the save, which refuses
+  // an empty session. Nothing logged always gets the discard sheet now.
+  if (done > 0 && done >= allEx.length) { setTheChocks(); return; }
   const root = document.getElementById('modalRoot');
   if (done === 0) {
     root.innerHTML =
@@ -19192,6 +19199,15 @@ function confirmSetChocks() {
 // and lands back on Today rather than the debrief screen, since there's no
 // session to debrief.
 function discardWorkout() {
+  // A stopwatch (and a walk's GPS route) still running must end with the
+  // workout, or it keeps timing and recording with nothing to save to.
+  if (ST.stopwatch && ST.stopwatch.active) {
+    if (ST.stopwatch.interval) clearInterval(ST.stopwatch.interval);
+    ST.stopwatch.active = false;
+    try { cancelTimerAlert('stopwatch'); } catch (e) {}
+    try { persistTimerState(); } catch (e) {}
+  }
+  try { routeRecorderSend('stop', '', true); } catch (e) {}
   ST.workout = null;
   ST.sets = {};
   ST.workoutStartedAt = null;
@@ -19384,6 +19400,9 @@ async function setTheChocks() {
     // Always released, including on an early return or a thrown save, so a
     // genuine retry is never blocked by a previous failure.
     ST.chocksSaving = false;
+    // The button was painted SAVING before the awaits. If the session is
+    // still open (an early return or a failed save), paint it back.
+    if (ST.workout && ST.tab === 'flight') renderPage();
   }
 }
 
@@ -26894,7 +26913,7 @@ function openQuickActions() {
 // walking, Start, recording): "Sometimes I just want to go for a walk and
 // record that but I don't necessarily wanna do all the stretching and
 // everything associated with it." Quick Walk and Quick Run start a session
-// of just the walk or run and start its stopwatch, which starts the GPS
+// of just the walk or run, open and ready; tapping Start begins the GPS
 // route in the app. Two taps from anywhere: + then Quick Walk. Finishing
 // it goes through the normal debrief, so it counts for streaks, the crew
 // feed and the leaderboard like any walk or run.
@@ -26904,7 +26923,7 @@ function quickCardioWorkout(kind) {
   if (!main) return null;
   const item = Object.assign({}, main, {
     target: 'Any length',
-    note: kind === 'Run' ? 'Quick run: the stopwatch and route are running. Tap Stop & Fill when you are done, then finish the workout.' : 'Quick walk: the stopwatch and route are running. Tap Stop & Fill when you are done, then finish the workout.',
+    note: kind === 'Run' ? 'Quick run: tap Start when you head out. The time and route record until you tap Stop & Fill.' : 'Quick walk: tap Start when you head out. The time and route record until you tap Stop & Fill.',
   });
   return { taxi: [], takeoff: [], enroute: [item], landing: [] };
 }
@@ -26918,8 +26937,9 @@ function startQuickCardio(kind) {
   engageWorkout(wk);
   const id = wk.enroute[0].id;
   ST.expanded = ST.expanded || {}; ST.expanded[id] = true;
-  // Started inside the same tap, so iOS lets the chime and GPS start.
-  startStopwatch(id, null, null);
+  // Chad, Dec 22 2026: starting the clock on its own was not good. It opens
+  // ready with the walk expanded; his tap on Start begins the time and route.
+  renderPage();
 }
 
 // Closes the sheet, navigates to Nutrition, and only opens the meal builder

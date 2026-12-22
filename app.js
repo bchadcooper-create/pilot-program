@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.112.1 / 20261222_02
+ * Version/build: fcf-v5.113.0 / 20261222_03
  */
 
-const FCF_VERSION = 'fcf-v5.112.1';
-const FCF_BUILD   = '20261222_02';
+const FCF_VERSION = 'fcf-v5.113.0';
+const FCF_BUILD   = '20261222_03';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -8852,6 +8852,8 @@ function restoreTimerState() {
     if (saved.stopwatch?.active) {
       ST.stopwatch = { active: true, seconds: Math.round((Date.now()-saved.stopwatch.startTs)/1000), exId: saved.stopwatch.exId, side: saved.stopwatch.side||null, interval: null, startTs: saved.stopwatch.startTs, targetSec: saved.stopwatch.targetSec||null, chimed: !!saved.stopwatch.chimed };
       ST.stopwatch.interval = setInterval(() => tickStopwatch(saved.stopwatch.exId, saved.stopwatch.side||null), 1000);
+      // A walk still recording after the page reloaded keeps its live map.
+      try { const rr = routeRecRead(); if (rr && rr.exId === saved.stopwatch.exId && !saved.stopwatch.side) { routeLiveHookVisibility(); routeLiveArm(); } } catch (e) {}
     }
     if (saved.nsdrTimer?.active) {
       ST.nsdrTimer = { active: true, seconds: Math.round((Date.now()-saved.nsdrTimer.startTs)/1000), interval: null, chimed: saved.nsdrTimer.chimed, exId: saved.nsdrTimer.exId, startTs: saved.nsdrTimer.startTs };
@@ -10055,16 +10057,137 @@ function healthRouteUpdate(current, p) {
 window.addEventListener('fcf:healthRoute', (e) => {
   const p = e.detail || {};
   if (p.code === 'location_denied' && p.source === 'FCF') {
+    // Once per recording: the live map asks every few seconds.
+    const rr = routeRecRead();
+    if (rr && _routeDeniedRec === rr.id) return;
+    _routeDeniedRec = rr ? rr.id : null;
     showToast('Location is off for Flight Crew Fitness, so no route was drawn. Turn it on in Settings, Flight Crew Fitness, Location.');
   }
   if (!p.exId || !findWorkoutEx(p.exId)) return;
-  const d = healthRouteUpdate(routeDraft(p.exId), p);
+  // Live map (Dec 22 2026): while a walk is timed, the page asks the iPhone
+  // for the route every few seconds (routeLivePeek), and each answer is one
+  // more stretch of the same walk. Pieces of one recording are joined.
+  const rec = routeRecRead();
+  const live = p.source === 'FCF' && rec && rec.exId === p.exId;
+  const d = live ? routeLiveMerge(routeDraft(p.exId), p, rec.id) : healthRouteUpdate(routeDraft(p.exId), p);
   if (!d) return;
   routeDraftSet(p.exId, d);
+  // While the walk is still going the map draws, and the distance box waits
+  // for Stop: filling it mid-walk marked the exercise done (and set off
+  // badges) before the walk was over.
+  if (routeLiveOn(p.exId)) { routeLiveDraw(p.exId); return; }
   // The route is in hand, so measure it rather than waiting on Health.
   if (d.src === 'FCF') fillDistanceFromRoute(p.exId, d.pts);
   if (ST.tab === 'flight') renderFlight(document.getElementById('mainPage'));
 });
+// ── Live route while the walk or run is timed (Dec 22 2026) ─────────────
+// Chad: "Are you sure you can't draw a map now? We already have location
+// data." Right: the iPhone app already records the route, it just hands it
+// over at Stop. Stop followed at once by Start, sent in the same tick, is a
+// handover that keeps recording, so the page can draw the line as he walks
+// with no new iOS build. Only while the page is on screen: with the phone
+// locked no timers run, the recorder simply keeps going, and the next look
+// at the screen catches up in one piece.
+const ROUTE_REC_KEY = 'fcf_route_rec';
+const ROUTE_LIVE_MS = 8000;
+function routeRecBegin(exId) {
+  try { localStorage.setItem(ROUTE_REC_KEY, JSON.stringify({ exId, id: String(Date.now()) })); } catch (e) {}
+  routeLiveHookVisibility();
+  routeLiveArm();
+}
+function routeRecRead() {
+  try { const r = JSON.parse(localStorage.getItem(ROUTE_REC_KEY) || 'null'); return r && r.exId ? r : null; } catch (e) { return null; }
+}
+// Pure. One stretch joined onto the walk it belongs to. A stretch from a
+// new recording starts a new line. A stretch with no points changes nothing.
+function routeLiveMerge(current, p, recId) {
+  const payload = p || {};
+  const pts = routeClean(payload.points);
+  if (!payload.success || !pts.length) return null;
+  const cur = current && current.recId === recId && current.src === 'FCF' && Array.isArray(current.pts) ? current : null;
+  const joined = routeClean((cur ? cur.pts : []).concat(pts));
+  if (joined.length < 2) return null;
+  return { pts: joined, share: !!(current && current.share), src: 'FCF', recId };
+}
+function routeLiveOn(exId) {
+  return !!(ST.stopwatch && ST.stopwatch.active && !ST.stopwatch.side && ST.stopwatch.exId === exId &&
+    (findWorkoutEx(exId) || {}).exItem?.inputType === 'timed_distance');
+}
+function routeLivePeek() {
+  if (typeof document !== 'undefined' && document.hidden) return false;
+  const exId = ST.stopwatch && ST.stopwatch.exId;
+  if (!exId || !routeLiveOn(exId) || !routeRecorderAvailable()) return false;
+  const rec = routeRecRead();
+  if (!rec || rec.exId !== exId || _routeDeniedRec === rec.id) return false;
+  routeRecorderSend('stop', exId, false);
+  routeRecorderSend('start', exId);
+  return true;
+}
+// The timer runs only while a recording is live, and stops itself after.
+let _routeLiveTimer = null;
+function routeLiveTick() {
+  const exId = ST.stopwatch && ST.stopwatch.exId;
+  if (!exId || !routeLiveOn(exId)) { clearInterval(_routeLiveTimer); _routeLiveTimer = null; return; }
+  routeLivePeek();
+}
+function routeLiveArm() {
+  if (_routeLiveTimer) return;
+  _routeLiveTimer = setInterval(routeLiveTick, ROUTE_LIVE_MS);
+}
+let _routeLiveVisHooked = false;
+function routeLiveHookVisibility() {
+  if (_routeLiveVisHooked || typeof document === 'undefined' || !document.addEventListener) return;
+  _routeLiveVisHooked = true;
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(routeLivePeek, 400); });
+}
+function routeLiveStats(pts, seconds) {
+  const miles = routeDistanceMiles(pts || []) || 0;
+  const km = typeof unitDist === 'function' && unitDist() === 'km';
+  const dist = km ? miles * 1.609344 : miles;
+  const per = dist >= 0.05 && seconds > 0 ? seconds / dist : 0;
+  const pace = per ? Math.floor(per / 60) + ':' + String(Math.round(per % 60)).padStart(2, '0') : '-:--';
+  return { dist: dist.toFixed(2), unit: km ? 'km' : 'mi', pace: pace + ' /' + (km ? 'km' : 'mi') };
+}
+// The block under the stopwatch while it runs. The map itself is made once
+// and only its line moves, so the street tiles do not flash on each update.
+function routeLiveHtml(exId) {
+  if (!routeRecorderAvailable()) return '';
+  return '<div style="margin-bottom:12px"><div class="fb" style="align-items:center"><div style="font-family:var(--mono);font-size:0.625rem;color:var(--muted);letter-spacing:0.08em">LIVE ROUTE</div>' +
+    '<div id="routeLiveStats_' + exId + '" style="font-family:var(--mono);font-size:0.6875rem;color:var(--text)"></div></div>' +
+    '<div id="routeLive_' + exId + '" style="position:relative;height:220px;border-radius:12px;overflow:hidden;background:var(--bg3);border:1px solid var(--border);margin:8px 0">' +
+    '<div data-wait style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:16px;font-size:0.75rem;color:var(--muted)">Finding GPS. Your line appears after your first few steps.</div></div></div>';
+}
+let _routeLive = null;
+let _routeDeniedRec = null;
+async function routeLiveDraw(exId) {
+  const el = document.getElementById('routeLive_' + exId);
+  if (!el) return;
+  const d = routeDraft(exId);
+  const rec = routeRecRead();
+  const pts = d && rec && d.recId === rec.id ? d.pts : [];
+  const st = document.getElementById('routeLiveStats_' + exId);
+  if (st && pts.length >= 2) { const x = routeLiveStats(pts, ST.stopwatch.seconds || 0); st.textContent = x.dist + ' ' + x.unit + ' · ' + x.pace; }
+  if (pts.length < 2 || !(await routeLoadLeaflet()) || !el.isConnected) return;
+  try {
+    if (!_routeLive || _routeLive.el !== el) {
+      const wait = el.querySelector('[data-wait]'); if (wait) wait.remove();
+      const holder = document.createElement('div');
+      holder.style.cssText = 'position:absolute;inset:0;z-index:1';
+      el.appendChild(holder);
+      const map = L.map(holder, { zoomControl: false, attributionControl: true, dragging: true, scrollWheelZoom: false, doubleClickZoom: true, touchZoom: true, boxZoom: false, keyboard: false, tap: false });
+      map.attributionControl.setPrefix(false);
+      L.tileLayer(ROUTE_TILE_URL, { maxZoom: 19, attribution: ROUTE_TILE_CREDIT }).addTo(map);
+      const line = L.polyline(pts, { color: '#2f6fed', weight: 5, opacity: 0.95 }).addTo(map);
+      L.circleMarker(pts[0], { radius: 6, color: '#fff', weight: 2, fillColor: '#3aa655', fillOpacity: 1 }).addTo(map);
+      const here = L.circleMarker(pts[pts.length - 1], { radius: 8, color: '#fff', weight: 3, fillColor: '#2f6fed', fillOpacity: 1 }).addTo(map);
+      _routeLive = { el, map, line, here };
+    } else {
+      _routeLive.line.setLatLngs(pts);
+      _routeLive.here.setLatLng(pts[pts.length - 1]);
+    }
+    _routeLive.map.fitBounds(_routeLive.line.getBounds(), { padding: [24, 24], maxZoom: 17, animate: false });
+  } catch (e) { console.warn('live route could not be drawn', e); }
+}
 // The block under a run or walk in the workout: the map and its switch.
 function routeDraftHtml(exId) {
   const d = routeDraft(exId);
@@ -17623,6 +17746,8 @@ function buildExCard(exItem, phaseKey) {
       // never actually feed the running leaderboard from a live workout.
       const valMin = sets[0]?.seconds ? Math.round((parseFloat(sets[0].seconds)/60)*10)/10 : '';
       const valMi = distInputVal(sets[0]?.miles);
+      // While the walk is timed, its live map comes first, where Oura has it.
+      if (routeLiveOn(exItem.id)) { parts.push(routeLiveHtml(exItem.id)); setTimeout(() => routeLiveDraw(exItem.id), 0); }
       parts.push('<div class="timed-box '+(valMin?'ok':'')+'" id="tb_'+exItem.id+'">');
       parts.push('<div style="display:flex;gap:8px">');
       parts.push('<div style="flex:1"><div style="font-family:var(--mono);font-size:0.625rem;color:var(--muted);letter-spacing:0.08em;margin-bottom:8px">TIME</div>');
@@ -17639,7 +17764,7 @@ function buildExCard(exItem, phaseKey) {
         parts.push('<button class="btn btn-outline mt8" onclick="haptic(\'light\');requestRecentHealthWorkout(\''+exItem.id+'\');requestHealthRoute(\''+exItem.id+'\')">Fill from Apple Health</button>');
         parts.push('<div style="font-size:0.6875rem;color:var(--muted);margin-top:6px;text-align:center">Uses your latest run or walk recorded in the last 24 hours. Timing it with the stopwatch here fills the distance on its own.</div>');
       }
-      parts.push(routeDraftHtml(exItem.id));
+      if (!routeLiveOn(exItem.id)) parts.push(routeDraftHtml(exItem.id));
     } else if (exItem.timed && isMinuteScale(exItem)) {
       // Reported bug: Walking, Treadmill, and similar 20-45 min activities
       // forced entry in raw seconds (e.g. typing "1200" for 20 minutes) —
@@ -18518,7 +18643,7 @@ function startStopwatch(exId, side, targetSec) {
   // and a run or walk's stopwatch starts one.
   routeRecorderSend('stop', '', true);
   const swFound = findWorkoutEx(exId);
-  if (swFound && swFound.exItem.inputType === 'timed_distance' && !side) routeRecorderSend('start', exId);
+  if (swFound && swFound.exItem.inputType === 'timed_distance' && !side && routeRecorderSend('start', exId)) routeRecBegin(exId);
   ST.stopwatch = { active: true, seconds: 0, exId, side: side||null, interval: null, startTs: Date.now(), targetSec: targetSec||null, chimed: false };
   persistTimerState();
   renderFlight(document.getElementById('mainPage'));

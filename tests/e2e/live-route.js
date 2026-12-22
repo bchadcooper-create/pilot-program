@@ -1,0 +1,112 @@
+// Live route run (Dec 22 2026). The iPhone app's route recorder is stood in
+// for by a fake that behaves like the Swift one: Start clears its points,
+// Stop hands them to the page as fcf:healthRoute (source FCF). The page
+// should draw the walk as it goes by asking for the route every few seconds
+// (Stop then Start), join the pieces, and still hand back one whole route
+// when the walk is stopped.
+//   node tests/e2e/live-route.js
+const { webkit, devices } = require('playwright');
+const { spawn } = require('child_process');
+const path = require('path');
+const { fakeBackend } = require('./fake-backend');
+const fixtures = JSON.parse(JSON.stringify(require('./fixtures/weak-signal')));
+
+const ROOT = path.resolve(__dirname, '..', '..');
+const PORT = 4334;
+let fail = 0, pass = 0;
+const check = (n, c, got) => { if (c) { pass++; console.log('PASS ' + n); } else { fail++; console.log('FAIL ' + n + (got !== undefined ? '  got ' + JSON.stringify(got).slice(0, 300) : '')); } };
+
+function nativeStub() {
+  const rec = { exId: null, pts: [], log: [] };
+  window.__rec = rec;
+  // Each call is one more GPS fix, about 11 m north of the last.
+  let lat = 33.25, lon = -111.64;
+  window.__step = n => { for (let i = 0; i < (n || 1); i++) { lat += 0.0001; if (rec.exId) rec.pts.push([lat, lon, Date.now()]); } };
+  const noop = { postMessage() {} };
+  window.webkit = { messageHandlers: { storeKit: noop, haptics: noop, share: noop, healthkit: noop, liveActivity: noop,
+    location: { postMessage(m) {
+      rec.log.push(m.action);
+      if (m.action === 'start') { rec.exId = m.exId; rec.pts = []; return; }
+      if (m.action === 'stop') {
+        const id = rec.exId, pts = rec.pts; rec.exId = null; rec.pts = [];
+        if (m.discard || !id) return;
+        const detail = pts.length >= 2 ? { exId: id, source: 'FCF', success: true, points: pts } : { exId: id, source: 'FCF', success: false, code: 'no_points' };
+        setTimeout(() => window.dispatchEvent(new CustomEvent('fcf:healthRoute', { detail })), 0);
+      }
+    } } } };
+  window.FCFBridge = new Proxy({ isNative: true, capabilities: { routeRecorder: true } }, { get: (t, k) => (k in t ? t[k] : () => {}) });
+}
+
+(async () => {
+  const server = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1'], { cwd: ROOT, stdio: 'ignore' });
+  const url = 'http://127.0.0.1:' + PORT;
+  for (let i = 0; i < 50; i++) { try { if ((await fetch(url + '/index.html')).ok) break; } catch (e) {} await new Promise(r => setTimeout(r, 100)); }
+  const browser = await webkit.launch();
+  const fb = fakeBackend(fixtures);
+  const ctx = await browser.newContext({ ...devices['iPhone 14'], timezoneId: 'America/Phoenix', serviceWorkers: 'block' });
+  await fb.install(ctx, url);
+  await ctx.addInitScript(nativeStub);
+  const page = await ctx.newPage();
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  try {
+    await page.goto(url + '/robots.txt');
+    const s = fb.storedSession(3600);
+    await page.evaluate(([k, v]) => { localStorage.setItem(k, v); localStorage.setItem('fcf_disclaimer_accepted', '1'); }, [s.key, s.value]);
+    await page.goto(url + '/?e2e=' + Date.now());
+    await page.waitForFunction(() => { try { return _bootRenderDone && ST.authed; } catch (e) { return false; } }, null, { timeout: 30000 });
+    await page.evaluate(() => startQuickCardio('Walk'));
+    await page.waitForTimeout(500);
+    const id = await page.evaluate(() => ST.workout.enroute[0].id);
+    check('before Start there is no live map', !(await page.evaluate(i => !!document.getElementById('routeLive_' + i), id)));
+    await page.evaluate(i => startStopwatch(i, null, null), id);
+    await page.waitForTimeout(300);
+    check('Start begins the iPhone recorder', await page.evaluate(() => window.__rec.log.join(',') === 'stop,start'), await page.evaluate(() => window.__rec.log));
+    check('the live map block shows, waiting for GPS', /Finding GPS/.test(await page.evaluate(i => (document.getElementById('routeLive_' + i) || {}).innerText || '', id)));
+
+    // Three handovers, each with more steps. Driven directly rather than
+    // waiting 8 s each.
+    for (let k = 0; k < 3; k++) {
+      await page.evaluate(() => window.__step(6));
+      check('handover ' + (k + 1) + ' is sent while the page is on screen', await page.evaluate(() => routeLivePeek()));
+      await page.waitForTimeout(250);
+    }
+    const draft = await page.evaluate(i => routeDraft(i), id);
+    check('the pieces join into one line (18 fixes)', draft && draft.pts.length === 18, draft && draft.pts.length);
+    check('the recorder was never left off between handovers', await page.evaluate(() => window.__rec.exId !== null));
+    await page.waitForFunction(i => !!document.querySelector('#routeLive_' + i + ' .leaflet-overlay-pane path'), id, { timeout: 8000 }).catch(() => {});
+    check('the street map is drawn with the line on it', await page.evaluate(i => !!document.querySelector('#routeLive_' + i + ' .leaflet-overlay-pane path'), id));
+    const stats = await page.evaluate(i => (document.getElementById('routeLiveStats_' + i) || {}).textContent || '', id);
+    check('live distance shows (about 0.12 mi)', /^0\.1[0-3] mi/.test(stats), stats);
+    check('the distance box waits for Stop (no early done or badges)', !(await page.evaluate(i => (ST.sets[i][0] || {}).miles, id)));
+    check('the live map sits above the time and distance boxes', await page.evaluate(i => { const m = document.getElementById('routeLive_' + i), b = document.getElementById('tb_' + i); return !!(m && b && (m.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)); }, id));
+    const mapEl = await page.evaluate(i => { window.__firstMap = _routeLive && _routeLive.map; return !!window.__firstMap; }, id);
+    await page.evaluate(() => window.__step(4));
+    await page.evaluate(() => routeLivePeek());
+    await page.waitForTimeout(250);
+    check('the same map updates rather than being rebuilt', mapEl && await page.evaluate(() => _routeLive.map === window.__firstMap));
+    await page.screenshot({ path: path.join(__dirname, 'live-route.png') }).catch(() => {});
+
+    // Phone locked: no handovers; the recorder keeps the steps.
+    await page.evaluate(() => window.__step(5));
+    // Stop: the last piece comes back and joins the rest.
+    await page.evaluate(i => stopStopwatch(i, null), id);
+    await page.waitForTimeout(400);
+    const fin = await page.evaluate(i => ({ d: routeDraft(i), mi: ST.sets[i][0].miles, live: !!document.getElementById('routeLive_' + i), rec: window.__rec.exId }), id);
+    check('Stop hands back one whole route, every piece included (27 fixes)', fin.d && fin.d.pts.length === 27, fin.d && fin.d.pts.length);
+    check('the distance fills from the whole route', parseFloat(fin.mi) > 0.15, fin.mi);
+    check('after Stop the live block gives way to the saved route', !fin.live);
+    check('the recorder is off after Stop', fin.rec === null);
+    check('no handovers once stopped', !(await page.evaluate(() => routeLivePeek())));
+
+    // A second walk on the same exercise starts a new line.
+    await page.evaluate(i => startStopwatch(i, null, null), id);
+    await page.evaluate(() => window.__step(3));
+    await page.evaluate(i => stopStopwatch(i, null), id);
+    await page.waitForTimeout(400);
+    check('a new recording starts a new line, not joined to the last', (await page.evaluate(i => routeDraft(i).pts.length, id)) === 3);
+    check('no script errors', errors.length === 0, errors);
+  } catch (e) { fail++; console.log('FAIL run crashed: ' + e.message); }
+  await browser.close(); server.kill();
+  console.log(pass + ' passed, ' + fail + ' failed');
+  process.exit(fail ? 1 : 0);
+})();

@@ -22,7 +22,8 @@
     "e2e:medical": "node tests/e2e/medical.js",
     "e2e:weak": "node tests/e2e/weak-signal.js",
     "e2e:crew": "node tests/e2e/crew-room.js",
-    "e2e:walk": "node tests/e2e/quick-walk.js"
+    "e2e:walk": "node tests/e2e/quick-walk.js",
+    "e2e:route": "node tests/e2e/live-route.js"
   },
   "dependencies": {
     "@capacitor/app": "^7.0.0",

@@ -118,3 +118,21 @@
     bar.classList.toggle('is-away', e[0].isIntersecting);
   }).observe(form);
 })();
+
+/* With a phone keyboard up, fixed bars drift into the middle of the page.
+   Put the bar away while someone is typing. */
+(function () {
+  var bar = document.querySelector('.sticky-bar');
+  function typing(el) { return el && el.matches && el.matches('input:not([type=radio]):not([type=range]):not([type=checkbox]), textarea, select'); }
+  document.addEventListener('focusin', function (e) { if (bar && typing(e.target)) bar.classList.add('is-typing'); });
+  document.addEventListener('focusout', function () {
+    setTimeout(function () { if (bar && !typing(document.activeElement)) bar.classList.remove('is-typing'); }, 150);
+  });
+  /* The number pad has no Done key, so scrolling away from the calculator closes it. */
+  var from = 0;
+  document.addEventListener('touchstart', function (e) { from = e.touches[0].clientY; }, { passive: true });
+  document.addEventListener('touchmove', function (e) {
+    var el = document.activeElement;
+    if (el && el.hasAttribute('data-hotel') && Math.abs(e.touches[0].clientY - from) > 24) el.blur();
+  }, { passive: true });
+})();

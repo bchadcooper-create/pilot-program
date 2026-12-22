@@ -9,7 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'DFW_THEME_VERSION', '2.0.1' );
+define( 'DFW_THEME_VERSION', '2.0.2' );
 
 /*
  * How wide each photo actually appears, so the browser can pick the smaller

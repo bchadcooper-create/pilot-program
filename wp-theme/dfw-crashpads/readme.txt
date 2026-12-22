@@ -1,5 +1,5 @@
 === DFW Crashpads ===
-Version 2.0.1
+Version 2.0.2
 
 Edit from WordPress: Appearance > Customize > DFW Crashpads
   Contact info, headline, Google rating and reviews, prices, availability, room photos.

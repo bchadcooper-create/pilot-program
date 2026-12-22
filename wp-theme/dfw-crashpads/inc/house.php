@@ -240,7 +240,7 @@ function dfw_calculator() {
 				<span class="calc-range"><input id="calc-nights" data-nights type="range" min="1" max="20" value="<?php echo (int) $nights; ?>"><output for="calc-nights" data-nights-out><?php echo (int) $nights; ?></output></span>
 			</label>
 			<label for="calc-hotel"><?php esc_html_e( 'What you pay for a hotel, per night with tax', 'dfw-crashpads' ); ?>
-				<span class="calc-money"><input id="calc-hotel" data-hotel type="number" inputmode="numeric" min="0" max="900" value="<?php echo (int) $hotel; ?>"></span>
+				<span class="calc-money"><input id="calc-hotel" data-hotel type="number" inputmode="numeric" enterkeyhint="done" min="0" max="900" value="<?php echo (int) $hotel; ?>"></span>
 			</label>
 		</div>
 		<div class="calc-out" aria-live="polite">

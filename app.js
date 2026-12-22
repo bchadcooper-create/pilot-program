@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.114.1 / 20261222_10
+ * Version/build: fcf-v5.114.2 / 20261222_11
  */
 
-const FCF_VERSION = 'fcf-v5.114.1';
-const FCF_BUILD   = '20261222_10';
+const FCF_VERSION = 'fcf-v5.114.2';
+const FCF_BUILD   = '20261222_11';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -10703,9 +10703,29 @@ function prefillSetupFromHealth(b) {
 // ── Live Activity (rest timer and workout in progress)
 let _laLastExtra = null;   // last start/update payload, for re-arming
 let _laReArming = false;   // one re-arm at a time, never a loop
+// Pure apart from the timers. True when the Lock Screen card has nothing to
+// show: every exercise is finished, or a quick walk or run is not being timed.
+function laNothingRunning(wk) {
+  if ((ST.stopwatch && ST.stopwatch.active) || (ST.restTimer && ST.restTimer.active) || (ST.nsdrTimer && ST.nsdrTimer.active)) return false;
+  if (wk.quick) return true;
+  const all = [...wk.taxi, ...wk.takeoff, ...wk.enroute, ...wk.landing];
+  return all.length > 0 && all.every(x => { const n = (ST.sets[x.id] || []).filter(setHasData).length; return n > 0 && n >= Math.max(x.sets || 1, 1); });
+}
 function liveActivity(action, extra) {
   if (!nativeCap('liveActivity')) return;
   const wk = ST.workout; if (!wk && action !== 'end') return;
+  // Chad, Dec 22 2026: "After stopping the walk, it was still running in the
+  // island and locked screen." The card counts for as long as a workout is
+  // open, and a stopped walk is open until it is saved. Nothing left to do
+  // and no timer running means no card. Doing more brings it back.
+  if (action !== 'end' && laNothingRunning(wk)) {
+    if (_laLastSentSig !== 'idle') { nativePost('liveActivity', { action: 'end' }); _laLastSentSig = 'idle'; }
+    return;
+  }
+  if (action === 'update' && _laLastSentSig === 'idle') { // back to work
+    liveActivity('start');
+    if (!extra || extra.mode !== 'rest') return;
+  }
   if (action === 'end') _laLastExtra = null; else if (extra) _laLastExtra = extra;
   const all = wk ? [...wk.taxi, ...wk.takeoff, ...wk.enroute, ...wk.landing] : [];
   const exId = extra && extra.exId;
@@ -10741,7 +10761,7 @@ function liveActivity(action, extra) {
     mode: extra && extra.mode || 'workout',
     restEndsAtMs: extra && extra.restEndsAtMs || null,
     exercise: ex ? ex.name : 'Workout',
-    setLine: last ? ('Last set: ' + (last.weight ? last.weight + ' ' + unitWt() + ' × ' : '') + (last.reps || '') + (last.reps ? ' reps' : '')) : (ex && ex.sets ? ex.sets + (ex.sets === 1 ? ' set planned' : ' sets planned') : ''),
+    setLine: last ? ('Last set: ' + (last.weight ? last.weight + ' ' + unitWt() + ' × ' : '') + (last.reps || '') + (last.reps ? ' reps' : '')) : (ex && ex.inputType === 'timed_distance' ? 'Open the app to see your route' : ex && ex.sets ? ex.sets + (ex.sets === 1 ? ' set planned' : ' sets planned') : ''),
     setsDone: done,
     setsTotal: ex ? Math.max(ex.sets || 0, sets.length) : 0,
   };
@@ -17929,6 +17949,11 @@ function buildExCard(exItem, phaseKey) {
       parts.push('<input class="timed-inp" id="wkMi_'+exItem.id+'"'+(liveDist ? liveAttr : '')+' type="text" inputmode="decimal" placeholder="0" value="'+valMi+'" oninput="ensureSetEntry(\''+exItem.id+'\',0);ST.sets[\''+exItem.id+'\'][0].miles=distFromInput(this.value);persistWorkoutState();updateExDoneIndicator(\''+exItem.id+'\')">');
       parts.push('<div style="font-size:0.6875rem;color:var(--muted);margin-top:6px">'+unitDist()+'</div></div>');
       parts.push('</div></div>');
+      // A quick walk is one thing: once stopped, saving it is the next tap,
+      // not a scroll to the bottom of the page.
+      if (ST.workout && ST.workout.quick && !liveNow && setHasData(sets[0] || {})) {
+        parts.push('<button class="btn btn-green mt8" ' + (ST.chocksSaving ? 'disabled' : '') + ' onclick="haptic(\'light\');setTheChocks()">' + (ST.chocksSaving ? '⏳ SAVING…' : 'SAVE THIS ' + (/run/i.test(exItem.name) ? 'RUN' : 'WALK')) + '</button>');
+      }
       // Runs and walks had no stopwatch (every other timed card does). Timing
       // one here also gives Apple Health an exact window to measure.
       parts.push(buildStopwatchWidget(exItem.id, null, exItem.target));
@@ -18820,6 +18845,11 @@ function startStopwatch(exId, side, targetSec) {
   persistTimerState();
   renderFlight(document.getElementById('mainPage'));
   ST.stopwatch.interval = setInterval(() => tickStopwatch(exId, side||null), 1000);
+  if (ST.workout && ST.workout.quick) { // the card's clock is the walk's clock
+    ST.workoutStartedAt = ST.stopwatch.startTs;
+    persistWorkoutState();
+    liveActivity('start');
+  }
   if (targetSec) scheduleTimerAlert('stopwatch', targetSec, 'Target time reached', 'Stop when ready.');
 }
 function tickStopwatch(exId, side) {
@@ -19649,8 +19679,7 @@ async function setTheChocks() {
     } catch (e) {}
     maybeAskForRating().catch(() => {});
     crewPostSession(session, savedKey).then(row => { if (row && savedRoute && savedRoute.share) return crewShareRoute(savedKey, savedRoute.pts); }).catch(() => {});
-    cancelWorkoutReminderNative(); // suppress 3-day reminder — user just trained
-    liveActivity('end');
+    cancelWorkoutReminderNative(); // suppress 3-day reminder: user just trained
     scheduleWidgetPush();
   } catch(e) {
     showToast('⚠️ Saved locally. Will sync when online.');
@@ -19673,6 +19702,11 @@ async function setTheChocks() {
   ST.sets = {};
   ST.workoutStartedAt = null;
   ST.workoutFirstLoggedAt = null;
+  // Here, and not inside the save above: a workout finished with no signal
+  // never reached that line, and one that did still had ST.workout set, so a
+  // late update could start the card again behind it.
+  if (_laSetTimer) { clearTimeout(_laSetTimer); _laSetTimer = null; }
+  liveActivity('end');
   ST.calendarSessions = {}; // invalidate calendar cache so today's workout shows immediately
   // BUG FIX (reported): Today's "No session logged today" check reads
   // from ST.sessionCache, a COMPLETELY SEPARATE cache from the one just
@@ -27350,7 +27384,7 @@ function quickCardioWorkout(kind) {
     target: 'Any length',
     note: kind === 'Run' ? 'Quick run: tap Start when you head out. The time and route record until you tap Stop & Fill.' : 'Quick walk: tap Start when you head out. The time and route record until you tap Stop & Fill.',
   });
-  return { taxi: [], takeoff: [], enroute: [item], landing: [] };
+  return { taxi: [], takeoff: [], enroute: [item], landing: [], quick: true };
 }
 function startQuickCardio(kind) {
   closeModal();

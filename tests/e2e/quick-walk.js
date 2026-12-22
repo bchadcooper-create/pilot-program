@@ -23,6 +23,18 @@ const check = (n, c, got) => { if (c) { pass++; console.log('PASS ' + n); } else
   const fb = fakeBackend(fixtures);
   const ctx = await browser.newContext({ ...devices['iPhone 14'], timezoneId: 'America/Phoenix', serviceWorkers: 'block' });
   await fb.install(ctx, url);
+  // Stands in for the iPhone's Lock Screen card.
+  await ctx.addInitScript(() => {
+    window.__card = { on: false, log: [], startedAt: 0 };
+    const noop = { postMessage() {} };
+    window.webkit = { messageHandlers: { storeKit: noop, haptics: noop, share: noop, healthkit: noop, location: noop, liveActivity: { postMessage(m) {
+      const c = window.__card; c.log.push(m.action);
+      if (m.action === 'start') { c.on = true; c.startedAt = m.startedAtMs; }
+      if (m.action === 'end') c.on = false;
+      if (m.action === 'update' && !c.on) setTimeout(() => window.dispatchEvent(new CustomEvent('fcf:liveActivity', { detail: { success: false, code: 'not_started' } })), 0);
+    } } } };
+    window.FCFBridge = new Proxy({ isNative: true, capabilities: { liveActivity: true } }, { get: (t, k) => (k in t ? t[k] : () => {}) });
+  });
   const page = await ctx.newPage();
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   try {
@@ -89,6 +101,31 @@ const check = (n, c, got) => { if (c) { pass++; console.log('PASS ' + n); } else
     await page.waitForTimeout(500);
     const gone = await page.evaluate(() => ({ w: !!ST.workout, sw: ST.stopwatch.active, tab: ST.tab }));
     check('Discard ends the session and its stopwatch', !gone.w && !gone.sw && gone.tab === 'today', gone);
+    // The Lock Screen card (Chad, Dec 22: still running after he stopped).
+    const card = () => page.evaluate(() => window.__card.on);
+    await page.evaluate(() => { window.__card.log = []; startQuickCardio('Walk'); }); await page.waitForTimeout(1200);
+    check('no card on the Lock Screen before Start', !(await card()));
+    await page.evaluate(() => { ST.workoutStartedAt -= 600000; const id = ST.workout.enroute[0].id; startStopwatch(id, null, null); }); await page.waitForTimeout(1200);
+    check('Start puts it there, counting from Start', (await card()) && await page.evaluate(() => Math.abs(Date.now() - window.__card.startedAt) < 5000));
+    await page.evaluate(() => { ST.stopwatch.seconds = 65; stopStopwatch(ST.workout.enroute[0].id, null); }); await page.waitForTimeout(1400);
+    check('Stop takes it away', !(await card()), await page.evaluate(() => window.__card.log));
+    await clearPopups(page);
+    check('and saving is the next tap', await page.evaluate(() => [...document.querySelectorAll('button')].some(b => /SAVE THIS WALK/i.test(b.innerText))));
+    await page.screenshot({ path: path.join(__dirname, 'quick-walk-stopped.png') }).catch(() => {});
+    await page.evaluate(() => liveActivityNudge(ST.workout.enroute[0].id));   // a late update during the save
+    fb.mode.down = true;                                                       // and no signal
+    await page.evaluate(() => setTheChocks()); await page.waitForTimeout(2500);
+    check('saving with no signal leaves no card behind', !(await card()) && await page.evaluate(() => !ST.workout));
+    fb.mode.down = false;
+    // A lifting session: done with everything, then one more set.
+    await page.evaluate(() => { closeModal(); ST.stopwatch.active = false; engageWorkout(JSON.parse(JSON.stringify(firstFlightWorkout('room')))); }); await page.waitForTimeout(300);
+    check('a lifting session has its card from the start', await card());
+    await page.evaluate(() => { Object.keys(ST.sets).forEach(k => { ST.sets[k] = ST.sets[k].map(s => { const o = {}; Object.keys(s).forEach(f => { o[f] = '10'; }); return o; }); }); liveActivityNudge(ST.workout.landing[0].id); }); await page.waitForTimeout(1200);
+    check('it goes when everything is logged', !(await card()));
+    await page.evaluate(() => { const id = ST.workout.enroute[0].id; ST.sets[id][0].reps = ''; liveActivityNudge(id); }); await page.waitForTimeout(1200);
+    check('and comes back when there is more to do', await card());
+    await page.evaluate(() => discardWorkout()); await page.waitForTimeout(1200);
+    check('Discard takes it away', !(await card()));
     check('no script errors', errors.length === 0, errors);
   } catch (e) { fail++; console.log('FAIL run crashed: ' + e.message); }
   await browser.close(); server.kill();

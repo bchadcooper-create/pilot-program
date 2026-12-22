@@ -2,7 +2,7 @@
 /**
  * Plugin Name: DFW Crashpads Core
  * Description: Application form, lead storage, e-signed agreements, email and Google Sheet notifications, availability API for the phone app, and photo privacy (strips hidden location data from uploads). Companion to the DFW Crashpads theme.
- * Version: 1.9.1
+ * Version: 1.9.2
  * Author: DFW Crashpads, LLC
  * Requires at least: 6.0
  * Requires PHP: 7.4
@@ -45,6 +45,7 @@ add_action( 'init', 'dfw_core_register_lead_type' );
 require_once __DIR__ . '/includes/agreements.php';
 require_once __DIR__ . '/includes/speed.php';
 require_once __DIR__ . '/includes/content.php';
+require_once __DIR__ . '/includes/analytics.php';
 
 /* =========================================================
  * Every email the site sends comes from DFW Crashpads,
@@ -402,7 +403,7 @@ function dfw_core_form_shortcode() {
 				});
 			})();
 			</script>
-			<p class="form-note full">We text you within a day to set up a short call. Your details are only used to arrange your stay.</p>
+			<p class="form-note full">We text you within a day to set up a short call. Your details are only used to arrange your stay. <a href="<?php echo esc_url( home_url( '/privacy/' ) ); ?>">Privacy</a></p>
 		</div>
 	</form>
 	<?php

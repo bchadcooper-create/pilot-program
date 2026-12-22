@@ -19,12 +19,12 @@
 		</button>
 		<nav id="site-nav" class="site-nav" aria-label="<?php esc_attr_e( 'Main', 'dfw-crashpads' ); ?>">
 			<a href="<?php echo esc_url( $home . '#rooms' ); ?>"><?php esc_html_e( 'Beds and prices', 'dfw-crashpads' ); ?></a>
-			<a href="<?php echo esc_url( $home . '#included' ); ?>"><?php esc_html_e( "What's included", 'dfw-crashpads' ); ?></a>
 			<a href="<?php echo esc_url( $home . '#photos' ); ?>"><?php esc_html_e( 'Photos', 'dfw-crashpads' ); ?></a>
+			<a href="<?php echo esc_url( $home . '#included' ); ?>"><?php esc_html_e( "What's included", 'dfw-crashpads' ); ?></a>
 			<a href="<?php echo esc_url( home_url( '/faq/' ) ); ?>"><?php esc_html_e( 'FAQ', 'dfw-crashpads' ); ?></a>
 			<a href="<?php echo esc_url( home_url( '/blog/' ) ); ?>"><?php esc_html_e( 'Blog', 'dfw-crashpads' ); ?></a>
 			<?php echo dfw_contact_link( 'tel', '', 'nav-phone' ); ?>
-			<a class="btn btn-go" href="<?php echo esc_url( $home . '#apply' ); ?>"><?php esc_html_e( 'Apply for a bed', 'dfw-crashpads' ); ?></a>
+			<a class="btn btn-go" href="<?php echo esc_url( dfw_apply_href() ); ?>"><?php echo esc_html( dfw_apply_label() ); ?></a>
 		</nav>
 	</div>
 </header>

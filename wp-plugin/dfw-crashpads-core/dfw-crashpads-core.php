@@ -2,7 +2,7 @@
 /**
  * Plugin Name: DFW Crashpads Core
  * Description: Application form, lead storage, e-signed agreements, email and Google Sheet notifications, availability API for the phone app, and photo privacy (strips hidden location data from uploads). Companion to the DFW Crashpads theme.
- * Version: 1.9.2
+ * Version: 1.10.0
  * Author: DFW Crashpads, LLC
  * Requires at least: 6.0
  * Requires PHP: 7.4
@@ -46,6 +46,7 @@ require_once __DIR__ . '/includes/agreements.php';
 require_once __DIR__ . '/includes/speed.php';
 require_once __DIR__ . '/includes/content.php';
 require_once __DIR__ . '/includes/analytics.php';
+require_once __DIR__ . '/includes/tally.php';
 
 /* =========================================================
  * Every email the site sends comes from DFW Crashpads,
@@ -158,6 +159,8 @@ function dfw_core_settings_page() {
 	?>
 	<div class="wrap">
 		<h1>DFW Crashpads</h1>
+		<?php do_action( 'dfw_core_settings_top' ); ?>
+		<h2>Settings</h2>
 		<form method="post" action="options.php">
 			<?php settings_fields( 'dfw_core' ); ?>
 			<table class="form-table">
@@ -214,8 +217,18 @@ function dfw_core_form_shortcode() {
 			<div class="form-error" role="alert"><?php echo esc_html( implode( ' ', $errors ) ); ?></div>
 		<?php endif; ?>
 		<div class="form-grid">
-			<label class="field" for="dfw-name">Your name<input id="dfw-name" name="dfw[name]" type="text" autocomplete="name" required value="<?php echo $v( 'name' ); ?>"></label>
-			<label class="field" for="dfw-phone">Mobile phone<input id="dfw-phone" name="dfw[phone]" type="tel" inputmode="tel" autocomplete="tel" required value="<?php echo $v( 'phone' ); ?>"></label>
+			<fieldset class="field full choice pick">
+				<legend>Which bed?</legend>
+				<?php // Not sent with the form. Analytics reads the chosen bed from here. ?>
+				<input type="hidden" id="dfw-bed" value="<?php echo $v( 'bed' ) ? $v( 'bed' ) : 'Any available'; ?>">
+				<div class="pick-row">
+					<?php foreach ( dfw_core_bed_choices() as $c ) : ?>
+						<label<?php echo $c['wait'] ? ' data-wait' : ''; ?>><input type="radio" name="dfw[bed]" value="<?php echo esc_attr( $c['value'] ); ?>" <?php checked( $v( 'bed' ) ? $v( 'bed' ) : 'Any available', $c['value'] ); ?>> <span><?php echo esc_html( $c['name'] ); ?></span><?php if ( $c['info'] ) : ?> <small><?php echo esc_html( $c['info'] ); ?></small><?php endif; ?></label>
+					<?php endforeach; ?>
+				</div>
+			</fieldset>
+			<label class="field" for="dfw-name">Your name<input id="dfw-name" name="dfw[name]" type="text" autocomplete="name" autocapitalize="words" enterkeyhint="next" required value="<?php echo $v( 'name' ); ?>"></label>
+			<div class="field"><label for="dfw-phone">Mobile phone</label><input id="dfw-phone" name="dfw[phone]" type="tel" inputmode="tel" autocomplete="tel" required aria-describedby="dfw-phone-note" value="<?php echo $v( 'phone' ); ?>"><span class="hint" id="dfw-phone-note">We text you here. It is only used to arrange your stay.</span></div>
 			<fieldset class="field full choice">
 				<legend>I am a</legend>
 				<div class="choice-row">
@@ -224,13 +237,6 @@ function dfw_core_form_shortcode() {
 					<?php endforeach; ?>
 				</div>
 			</fieldset>
-			<label class="field full" for="dfw-bed">Which bed?
-				<select id="dfw-bed" name="dfw[bed]">
-					<?php foreach ( array( 'Any available', 'Top bunk', 'Bottom bunk', 'Semi-private', 'Private' ) as $opt ) : ?>
-						<option <?php selected( $v( 'bed' ), $opt ); ?>><?php echo esc_html( $opt ); ?></option>
-					<?php endforeach; ?>
-				</select>
-			</label>
 			<details class="full more-details" <?php echo ( $v( 'email' ) || $v( 'airline' ) || $v( 'start' ) || $v( 'sex' ) ) ? 'open' : ''; ?>>
 				<summary>Add your airline and dates (optional, makes the call shorter)</summary>
 				<div class="form-grid">
@@ -255,10 +261,12 @@ function dfw_core_form_shortcode() {
 					<label class="field full" for="dfw-notes">Anything we should know?<textarea id="dfw-notes" name="dfw[notes]" rows="3"><?php echo esc_textarea( isset( $old['notes'] ) ? $old['notes'] : '' ); ?></textarea></label>
 				</div>
 			</details>
+			<input type="hidden" name="dfw_counted" value="<?php echo $errors ? '1' : ''; ?>">
 			<div class="hp-field" aria-hidden="true"><label>Leave this empty<input type="text" name="dfw_website" tabindex="-1" autocomplete="off"></label></div>
-			<input type="hidden" name="dfw_t" value="<?php echo esc_attr( time() ); ?>">
+			<?php // When the form comes back with an error, keep the first time stamp. A fresh one made a quick second press look like a bot. ?>
+			<input type="hidden" name="dfw_t" value="<?php echo esc_attr( $errors && ! empty( $_POST['dfw_t'] ) ? (int) $_POST['dfw_t'] : time() ); ?>">
 			<?php wp_nonce_field( 'dfw_apply', 'dfw_apply_nonce' ); ?>
-			<?php if ( get_option( 'dfw_core_turnstile_site' ) ) : ?>
+			<?php if ( get_option( 'dfw_core_turnstile_site' ) && get_option( 'dfw_core_turnstile_secret' ) ) : ?>
 				<div class="full cf-turnstile" id="dfw-turnstile"
 					data-sitekey="<?php echo esc_attr( get_option( 'dfw_core_turnstile_site' ) ); ?>"
 					data-theme="light"
@@ -269,7 +277,7 @@ function dfw_core_form_shortcode() {
 					data-before-interactive-callback="dfwTurnstileAsk"
 					data-error-callback="dfwTurnstileError"></div>
 				<p class="field-error full" id="dfw-turnstile-tick" role="status" style="display:none;margin:0;">Tick the box above and your application sends by itself.</p>
-				<p class="form-note full" id="dfw-turnstile-msg" style="display:none;">The bot check could not load. Refresh the page, or <?php echo dfw_core_phone_shortcode( array( 'label' => 'text us instead', 'type' => 'sms' ) ); ?>.</p>
+				<div class="form-error full" id="dfw-turnstile-msg" role="alert" style="display:none;margin:0;">The bot check is blocked on this connection, so the form cannot send. Turn off your ad blocker or VPN and press send again, or <?php echo dfw_core_phone_shortcode( array( 'label' => 'text us these details', 'type' => 'sms' ) ); ?>.</div>
 				<button class="btn btn-go btn-block full" type="submit" id="dfw-submit">Send my application</button>
 				<script>
 				/*
@@ -293,6 +301,9 @@ function dfw_core_form_shortcode() {
 					var timer  = null;
 					var ask    = false;   // Cloudflare is showing its tick box
 					var tick   = document.getElementById('dfw-turnstile-tick');
+					var failed = false;   // it could not load, or gave up
+					function count(step) { if (window.dfwTally) { window.dfwTally(step); } }
+					function label() { return window.dfwSendLabel ? window.dfwSendLabel() : 'Send my application'; }
 
 					function load() {
 						if (asked) { return; }
@@ -312,11 +323,13 @@ function dfw_core_form_shortcode() {
 
 					window.dfwTurnstileAsk = function () {
 						ask = true;
-						if (queued) { tick.style.display = 'block'; btn.textContent = 'Send my application'; }
+						count('bot_tick');
+						if (queued) { tick.style.display = 'block'; btn.textContent = label(); }
 					};
 					window.dfwTurnstileReady = function () {
 						ready = true;
 						ask = false;
+						failed = false;
 						tick.style.display = 'none';
 						if (timer) { clearTimeout(timer); timer = null; }
 						msg.style.display = 'none';
@@ -331,12 +344,26 @@ function dfw_core_form_shortcode() {
 						if (window.turnstile) { window.turnstile.reset('#dfw-turnstile'); }
 					};
 					window.dfwTurnstileError = function () {
-						// Let it through: the form still has a honeypot and a timing check.
-						ready = true;
+						// Without a token the server turns the form down, so sending it anyway
+						// went round in circles. Say so, and hand over a text already written.
+						// If the check recovers by itself, a waiting form still sends.
+						if (ready) { return; }
+						failed = true;
+						count('bot_blocked');
 						if (timer) { clearTimeout(timer); timer = null; }
-						msg.style.display = 'block';
-						if (queued) { queued = false; btn.textContent = 'Sending...'; form.submit(); }
+						btn.disabled = false;
+						btn.textContent = label();
+						if (queued) { show(); }
 					};
+
+					function show() {
+						var a = msg.querySelector('a'), bed = form.querySelector('[name="dfw[bed]"]:checked'), job = form.querySelector('[name="dfw[position]"]:checked');
+						var to = a ? a.getAttribute('href').split('?')[0] : '';
+						if (/^sms:/.test(to)) {
+							a.setAttribute('href', to + '?&body=' + encodeURIComponent('Crashpad application. ' + document.getElementById('dfw-name').value.trim() + ', ' + job.value.toLowerCase() + '. Bed: ' + bed.value.toLowerCase() + '.'));
+						}
+						msg.style.display = 'block';
+					}
 
 					// Load it at the first hint that this form is going to be used.
 					['focusin', 'input', 'pointerdown', 'touchstart'].forEach(function (ev) {
@@ -354,8 +381,14 @@ function dfw_core_form_shortcode() {
 
 					form.addEventListener('submit', function (e) {
 						if (!ready) {
+							count('send');
 							e.preventDefault();
 							queued = true;
+							if (failed) {      // try once more, from the start
+								failed = false;
+								msg.style.display = 'none';
+								if (window.turnstile) { window.turnstile.reset('#dfw-turnstile'); } else { asked = false; }
+							}
 							load();
 							if (ask) { tick.style.display = 'block'; return; }
 							btn.disabled = true;
@@ -376,6 +409,20 @@ function dfw_core_form_shortcode() {
 			/* Say what is missing right under the box, without a trip to the server. */
 			(function () {
 				var form = document.querySelector('form.dfw-apply');
+				/* The button says what it does: a full bed is a waitlist. */
+				window.dfwSendLabel = function () {
+					var bed = form.querySelector('[name="dfw[bed]"]:checked');
+					return bed && bed.parentNode.hasAttribute('data-wait') ? 'Join the waitlist' : 'Send my application';
+				};
+				function relabel() {
+					var bed = form.querySelector('[name="dfw[bed]"]:checked');
+					document.getElementById('dfw-bed').value = bed ? bed.value : 'Any available';
+					form.querySelector('button[type=submit]').textContent = window.dfwSendLabel();
+				}
+				form.addEventListener('change', function (e) { if (e.target.name === 'dfw[bed]') { relabel(); } });
+				relabel();
+				var steps = { 'dfw-name': 'no_name', 'dfw-phone': 'no_phone', 'dfw-email': 'no_email' };
+				function count(step) { if (window.dfwTally) { window.dfwTally(step); } }
 				var rules = [
 					['dfw-name', function (v) { return v.trim().length > 1; }, 'Enter your name.'],
 					['dfw-phone', function (v) { return v.replace(/\D/g, '').length > 9; }, 'Enter a 10-digit mobile number so we can text you.'],
@@ -384,16 +431,19 @@ function dfw_core_form_shortcode() {
 				function check(r) {
 					var el = document.getElementById(r[0]), id = r[0] + '-err', note = document.getElementById(id), ok = r[1](el.value);
 					el.setAttribute('aria-invalid', ok ? 'false' : 'true');
-					if (ok) { if (note) { note.remove(); el.removeAttribute('aria-describedby'); } return true; }
+					var hint = document.getElementById(r[0] + '-note') ? r[0] + '-note' : '';
+					if (ok) { if (note) { note.remove(); if (hint) { el.setAttribute('aria-describedby', hint); } else { el.removeAttribute('aria-describedby'); } } return true; }
 					if (!note) {
 						note = document.createElement('span'); note.id = id; note.className = 'field-error'; note.textContent = r[2];
-						el.parentNode.appendChild(note); el.setAttribute('aria-describedby', id);
+						el.insertAdjacentElement('afterend', note); el.setAttribute('aria-describedby', (id + ' ' + hint).trim());
 					}
 					return false;
 				}
 				form.addEventListener('submit', function (e) {
 					var bad = rules.filter(function (r) { return !check(r); });
+					bad.forEach(function (r) { count(steps[r[0]]); });
 					if (bad.length) {
+						count('send');
 						e.preventDefault(); e.stopImmediatePropagation();
 						document.getElementById(bad[0][0]).focus();
 					}
@@ -403,13 +453,44 @@ function dfw_core_form_shortcode() {
 				});
 			})();
 			</script>
-			<p class="form-note full">We text you within a day to set up a short call. Your details are only used to arrange your stay. <a href="<?php echo esc_url( home_url( '/privacy/' ) ); ?>">Privacy</a></p>
+			<p class="form-note full">We text you within a day to set up a short call. <?php echo dfw_core_from_number(); ?> <a href="<?php echo esc_url( home_url( '/privacy/' ) ); ?>">Privacy</a></p>
 		</div>
 	</form>
 	<?php
-	return ob_get_clean();
+	return ob_get_clean() . dfw_tally_script();
 }
 add_shortcode( 'dfw_application_form', 'dfw_core_form_shortcode' );
+
+/** The beds on the form, with today's price and availability when the theme has them. */
+function dfw_core_bed_choices() {
+	$out = array();
+	if ( function_exists( 'dfw_beds' ) ) {
+		foreach ( dfw_beds() as $b ) {
+			$wait  = 'waitlist' === $b['status'];
+			$out[] = array(
+				'value' => $b['name'],
+				'name'  => $b['name'],
+				'info'  => $wait ? 'Waitlist' . ( $b['price'] ? ', $' . (int) $b['price'] : '' ) : ( $b['price'] ? 'from $' . (int) $b['price'] : '' ) . ( 'soon' === $b['status'] ? ', ' . lcfirst( dfw_status_label( $b ) ) : '' ),
+				'wait'  => $wait,
+			);
+		}
+	} else {
+		foreach ( array( 'Top bunk', 'Bottom bunk', 'Semi-private', 'Private' ) as $n ) {
+			$out[] = array( 'value' => $n, 'name' => $n, 'info' => '', 'wait' => false );
+		}
+	}
+	$open  = array_filter( $out, function ( $c ) { return ! $c['wait']; } );
+	$out[] = array( 'value' => 'Any available', 'name' => $open ? 'Any open bed' : 'Whichever opens first', 'info' => '', 'wait' => ! $open );
+	return $out;
+}
+
+/** "Look for a text from (number)", with the number hidden from scrapers. */
+function dfw_core_from_number() {
+	if ( ! function_exists( 'dfw_phone_display' ) ) {
+		return '';
+	}
+	return 'Look for a text from ' . dfw_core_phone_shortcode( array( 'label' => dfw_phone_display(), 'type' => 'sms' ) ) . '.';
+}
 
 /*
  * Turnstile is no longer enqueued here. The form loads it itself, the first
@@ -464,6 +545,11 @@ function dfw_core_handle_submission() {
 	if ( empty( $_POST['dfw_apply_nonce'] ) || ! isset( $_POST['dfw'] ) ) {
 		return;
 	}
+	// A press the browser could still report has been counted there. The rest are counted here,
+	// because some browsers drop a count made as they leave the page.
+	if ( empty( $_POST['dfw_counted'] ) ) {
+		dfw_tally_add( 'send' );
+	}
 	// A page left open overnight carries an expired token. That is a real person
 	// far more often than an attack, and there is nothing here to attack: the form
 	// only creates an application. Turnstile, when it is on, decides instead.
@@ -474,6 +560,7 @@ function dfw_core_handle_submission() {
 	}
 	// Bots fill hidden fields and submit instantly.
 	if ( ! empty( $_POST['dfw_website'] ) || ( isset( $_POST['dfw_t'] ) && time() - (int) $_POST['dfw_t'] < 3 ) ) {
+		dfw_tally_add( 'trap' );
 		wp_safe_redirect( add_query_arg( 'applied', '1', home_url( '/' ) ) . '#apply' );
 		exit;
 	}
@@ -504,6 +591,7 @@ function dfw_core_handle_submission() {
 	}
 	if ( $errors ) {
 		$GLOBALS['dfw_core_errors'] = $errors;
+		dfw_tally_add( 'refused' );
 		return;
 	}
 
@@ -521,6 +609,7 @@ function dfw_core_handle_submission() {
 
 	dfw_core_notify( $data, $post_id );
 	dfw_core_webhook( $data, $post_id );
+	dfw_tally_add( 'sent' );
 
 	$thanks = (int) get_option( 'dfw_core_thankyou_page' );
 	if ( $thanks && get_post_status( $thanks ) === 'publish' ) {

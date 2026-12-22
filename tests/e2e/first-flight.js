@@ -33,7 +33,7 @@ async function open(browser, fixtures, extra) {
   const fresh = JSON.parse(JSON.stringify(base)); Object.keys(fresh.tables).forEach(k => { fresh.tables[k] = []; });
   try {
     for (const [where, label, n] of [['room', 'In a hotel room or at home', 5], ['gym', 'At a gym', 6], ['walk', 'Heading out for a walk', 1]]) {
-      const { ctx, page } = await open(browser, fresh);
+      const { ctx, page, fb } = await open(browser, fresh);
       const first = await page.evaluate(() => ({ tab: ST.tab, card: !!document.getElementById('firstFlightCard'), golds: [...document.querySelectorAll('#mainPage .btn-gold')].filter(b => b.offsetParent).length, top: (document.getElementById('firstFlightCard') || document.body).getBoundingClientRect().bottom, vh: innerHeight }));
       if (where === 'room') {
         check('a new member lands on Today with the question, not a form', first.tab === 'today' && first.card, first);
@@ -52,8 +52,17 @@ async function open(browser, fixtures, extra) {
         check('finishing it lands on the debrief with one next step', d.tab === 'debrief' && d.card && d.n === 1 && d.mg === 'Starter Strength', d);
         await page.screenshot({ path: path.join(__dirname, 'first-flight-debrief.png') }).catch(() => {});
         await page.click('text=Build my next workout'); await page.waitForTimeout(500);
-        check('which opens the guided setup', await page.evaluate(() => ST.tab === 'profile' && ST.firstRun === true));
-        await page.evaluate(() => { ST.firstRun = false; switchTab('today'); }); await page.waitForTimeout(500);
+        await page.screenshot({ path: path.join(__dirname, 'plan-goal.png') }).catch(() => {});
+        const abandoned = await page.evaluate(() => { planPickGoal('muscle'); closeModal(); return { picked: !!ST.goalPicked, goal: ST.goal }; });
+        check('leaving half way saves nothing', !abandoned.picked && abandoned.goal !== 'muscle', abandoned);
+        await page.click('text=Build my next workout'); await page.click('text=Muscle Gain'); await page.click('text=Beginner'); await page.waitForTimeout(400);
+        const plan = await page.evaluate(() => ({ goal: ST.goal, level: ST.level, picked: ST.goalPicked, sheet: (document.getElementById('planPicker') || {}).innerText }));
+        const sent = fb.writes.filter(w => w.table === 'user_profiles').map(w => (Array.isArray(w.body) ? w.body[0] : w.body).profile_data).pop() || {};
+        check('two taps set the goal and level, and it is saved', plan.goal === 'muscle' && plan.level === 'beginner' && plan.picked && sent.goal === 'muscle' && sent.level === 'beginner' && sent.goalPicked === true, { plan, sent });
+        check('and it says what comes next', /Next up/.test(plan.sheet || '') && /Lower Body/.test(plan.sheet || ''), plan.sheet);
+        await page.screenshot({ path: path.join(__dirname, 'plan-ready.png') }).catch(() => {});
+        await page.click('text=Done for today'); await page.waitForTimeout(500);
+        check('then Today, not a settings page', await page.evaluate(() => ST.tab === 'today'));
         check('and the question is gone for good', !(await page.evaluate(() => !!document.getElementById('firstFlightCard'))));
       }
       check(where + ': no script errors', page.errs.length === 0, page.errs);

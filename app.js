@@ -15540,6 +15540,7 @@ function selectGoal(gid) {
   ST.goal = gid;
   if (gid === 'walking' && !ST.stepGoal) ST.stepGoal = STEP_GOAL_DEFAULT;
   if (gid === 'runner' && !ST.runPlan) ST.runPlan = cleanRunPlan(null);
+  ST.goalPicked = true; // before asking what is next: without a goal that is the beginner session
   ST.muscleGroup = getRecommendedNext();
   saveGoalLevel();
   renderPage();
@@ -26348,6 +26349,48 @@ function setupIncomplete() { return setupRemaining() > 0; }
 // The guided setup pass: no back link, a Done button at the end.
 function openGuidedSetup() { ST.firstRun = true; switchTab('profile'); }
 
+// ── GOAL AND LEVEL, TWO TAPS ───────────────────────────────────────────────
+// Dec 22 2026: "Build my next workout. It takes about a minute" opened the
+// whole profile page, 3,700 pixels of picture, units, birthday, medication and
+// tracking switches, with the goal half way down and Done at the very end. A
+// plan needs two answers. This asks those two and shows what comes next. The
+// rest stays on the profile page and the checklist.
+const PLAN_GOAL_ORDER = ['longevity', 'fatloss', 'muscle', 'strength', 'walking', 'runner', 'chest', 'glute', 'jump'];
+const PLAN_LEVELS = [['beginner', '🌱', 'New to it, or coming back'], ['intermediate', '⚡', 'Training most weeks already'], ['advanced', '🔥', 'Years of steady training']];
+let _planGoal = null;
+function planPickerRow(icon, title, sub, fn) {
+  return '<button class="btn btn-outline mb8" style="display:flex;align-items:center;gap:14px;text-align:left;text-transform:none;letter-spacing:0;padding:12px 16px;min-height:56px" onclick="' + fn + '"><span style="font-size:1.25rem;line-height:1">' + icon + '</span>' +
+    '<span style="flex:1;min-width:0"><span style="display:block;font-size:0.9375rem;font-weight:600">' + title + '</span><span style="display:block;font-size:0.75rem;font-weight:400;color:var(--muted);margin-top:2px;line-height:1.4">' + sub + '</span></span></button>';
+}
+function planPickerSheet(title, sub, body) {
+  const root = document.getElementById('modalRoot'); if (!root) return;
+  root.innerHTML = '<div class="modal-bg" onclick="if(event.target===this)closeModal()"><div class="modal-sheet" id="planPicker" role="dialog" aria-label="' + title + '"><div class="modal-handle"></div>' +
+    '<div class="modal-title">' + title + '</div><div style="font-size:0.8125rem;color:var(--muted);line-height:1.55;margin-bottom:14px">' + sub + '</div>' + body + '</div></div>';
+}
+function openPlanPicker() {
+  _planGoal = null;
+  const keys = PLAN_GOAL_ORDER.filter(k => GOALS[k]).concat(Object.keys(GOALS).filter(k => !PLAN_GOAL_ORDER.includes(k)));
+  planPickerSheet('What do you want from training?', 'Step 1 of 2. You can change it any time.',
+    keys.map(k => planPickerRow(GOALS[k].icon, GOALS[k].label, GOALS[k].desc, "planPickGoal('" + k + "')")).join('') +
+    '<button class="btn-ghost" style="display:block;width:100%;text-align:center;font-size:0.8125rem;padding:10px 0" onclick="closeModal()">Not now</button>');
+}
+function planPickGoal(k) {
+  haptic('selection'); _planGoal = k;
+  planPickerSheet('How much have you trained lately?', 'Step 2 of 2. This sets how many exercises you get.',
+    PLAN_LEVELS.map(([l, icon, sub]) => planPickerRow(icon, l[0].toUpperCase() + l.slice(1), sub, "planPickLevel('" + l + "')")).join('') +
+    '<button class="btn-ghost" style="display:block;width:100%;text-align:center;font-size:0.8125rem;padding:10px 0" onclick="openPlanPicker()">← Back</button>');
+}
+function planPickLevel(l) {
+  if (!GOALS[_planGoal]) { openPlanPicker(); return; }
+  haptic('success');
+  ST.level = l;
+  selectGoal(_planGoal);   // saves goal and level together, and picks what is next
+  const trained = memberSessions().some(x => isSessionOnLocalDay(x, new Date()));
+  const days = _planGoal === 'walking' ? 'A walk most days and two short strength sessions a week.' : _planGoal === 'runner' ? 'Runs on most training days and one strength day a week.' : FREQUENCY_GUIDE[l].days + ' days a week is the aim. Any day you can manage counts.';
+  planPickerSheet('Your plan is ready', days, '<div class="card" style="margin-bottom:14px"><div style="font-size:0.75rem;color:var(--muted)">Next up</div><div style="font-size:1.0625rem;font-weight:700;margin-top:2px">' + ST.muscleGroup + '</div></div>' +
+    '<button class="btn btn-gold" onclick="closeModal();' + (trained ? "ST.lastDebrief=null;switchTab('today')" : "switchTab('preflight')") + '">' + (trained ? 'Done for today' : 'See the workout') + '</button>');
+}
+
 // ── FIRST FLIGHT ─────────────────────────────────────────────────────────
 // Dec 22 2026, from the numbers: 78 people had signed up and 12 had ever
 // logged a workout. A new member landed on a settings form six screens long,
@@ -26465,7 +26508,7 @@ function firstFlightHtml() {
     row('room', '🏨', FIRST_FLIGHT_ROOM, 'About 10 minutes, no equipment') +
     row('gym', '🏋️', FIRST_FLIGHT_GYM, 'About 15 minutes, a bench and one dumbbell') +
     row('walk', '🚶', FIRST_FLIGHT_WALK, routeRecorderAvailable() ? 'Any length, with your route on a map' : 'Any length, timed as you go') +
-    '<div class="fb" style="gap:12px;margin-top:4px"><button class="btn-ghost" style="font-size:0.8125rem;padding:10px 0" onclick="haptic(\'light\');openGuidedSetup()">Set up my full plan</button>' +
+    '<div class="fb" style="gap:12px;margin-top:4px"><button class="btn-ghost" style="font-size:0.8125rem;padding:10px 0" onclick="haptic(\'light\');openPlanPicker()">Set up my full plan</button>' +
     '<button class="btn-ghost" style="font-size:0.8125rem;color:var(--muted);padding:10px 0" onclick="hideFirstFlight()">Look around first</button></div></div>';
 }
 // ── THE NEXT ONE ───────────────────────────────────────────────────────────
@@ -26502,15 +26545,15 @@ function nextFlightHtml() {
     firstFlightRow('room', '🏨', FIRST_FLIGHT_ROOM, sub('room')) +
     firstFlightRow('gym', '🏋️', FIRST_FLIGHT_GYM, sub('gym')) +
     firstFlightRow('walk', '🚶', FIRST_FLIGHT_WALK, routeRecorderAvailable() ? 'Any length, with your route on a map' : 'Any length, timed as you go') +
-    '<button class="btn-ghost" style="font-size:0.8125rem;padding:10px 0;margin-top:4px" onclick="haptic(\'light\');openGuidedSetup()">Pick a goal and get a full plan</button></div>';
+    '<button class="btn-ghost" style="font-size:0.8125rem;padding:10px 0;margin-top:4px" onclick="haptic(\'light\');openPlanPicker()">Pick a goal and get a full plan</button></div>';
 }
 // After the first workout, and only then: the one bit of setup that makes
 // the next workout theirs.
 function firstDebriefHtml() {
   if (ST.trainingFor || ST.goalPicked || (ST.sessionCache || []).length !== 1) return '';
   return '<div class="card mt16" id="firstDebriefCard" style="border-color:var(--gold)"><div style="font-size:1rem;font-weight:600;margin-bottom:4px">First one in the logbook.</div>' +
-    '<div style="font-size:0.8125rem;color:var(--muted);line-height:1.6;margin-bottom:12px">Pick a goal and your level and the next workout is built for you. It takes about a minute.</div>' +
-    '<button class="btn btn-gold" onclick="haptic(\'light\');ST.lastDebrief=null;openGuidedSetup()">Build my next workout</button></div>';
+    '<div style="font-size:0.8125rem;color:var(--muted);line-height:1.6;margin-bottom:12px">Two taps, your goal and your level, and the next workout is built for you.</div>' +
+    '<button class="btn btn-gold" onclick="haptic(\'light\');openPlanPicker()">Build my next workout</button></div>';
 }
 
 function getSetupChecklist() {
@@ -26519,7 +26562,7 @@ function getSetupChecklist() {
   const hasWearable = !!(ST.ouraConnected || ST.healthkit?.granted);
   return [
     { icon: '🎯', label: 'Pick your mission and level', done: !!(ST.goalPicked || (ST.sessionCache || []).length > 1),
-      hint: 'Builds the right program for you', go: "openGuidedSetup()" },
+      hint: 'Builds the right program for you', go: "openPlanPicker()" },
     { icon: '⚖️', label: 'Add sex and bodyweight', done: !!(ST.sex && ST.lastWeight),
       hint: 'Powers strength scoring and fuel targets', go: "switchTab('profile')" },
     { icon: '📅', label: isNative ? 'Connect your calendar' : 'Upload your schedule', done: hasSchedule,

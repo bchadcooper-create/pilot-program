@@ -1,0 +1,26 @@
+// One tap logs a move with no weight as written (Dec 22 2026). Lifts app.js.
+import { lift, liftConst } from './lift-from-app.mjs';
+let pass = 0, fail = 0;
+const t = (n, c, got) => { c ? (pass++, console.log('  ok   ' + n)) : (fail++, console.log('  FAIL ' + n + (got !== undefined ? '  got ' + JSON.stringify(got) : ''))); };
+const ST = { sets: {}, workout: null, expanded: {} };
+const fns = ['plannedSet', 'setMissing', 'fillPlanned', 'didItLabel', 'parseTargetSeconds', 'parseTargetReps', 'setHasData', 'blankSetsFor', 'timedSetCount', 'isMinuteScale', 'getCurrentExerciseId'];
+const api = new Function('ST', 'repValueUnit', fns.map(lift).join('\n') + '\nreturn {' + fns.join(',') + '};')(ST, e => (/watts/i.test(e.name || '') ? { unit: 'W' } : null));
+const e = (target, inputType, extra) => Object.assign({ id: 'x', name: 'Move', target, sets: 2, inputType, timed: /^timed/.test(inputType || '') }, extra);
+const label = x => api.didItLabel(x, api.blankSetsFor(x));
+t('squats 2x10', JSON.stringify(api.plannedSet(e('2×10', 'reps_only'))) === '{"reps":"10"}' && label(e('2×10', 'reps_only')) === 'Did it: 2 sets of 10 reps', label(e('2×10', 'reps_only')));
+t('per leg says so', label(e('2×6/leg', 'reps_only')) === 'Did it: 2 sets of 6 per leg', label(e('2×6/leg', 'reps_only')));
+t('a range logs its low end, never more than was asked', api.plannedSet(e('3×8-12', 'reps_only')).reps === '8');
+t('2 min march', label(e('2 min', 'timed')) === 'Did it: 2 min', label(e('2 min', 'timed')));
+t('30s each way is both ways', api.plannedSet(e('30s each way', 'timed')).seconds === '60');
+t('both sides of a stretch', JSON.stringify(api.plannedSet(e('60s/side', 'timed_bilateral'))) === '{"seconds_left":"60","seconds_right":"60"}');
+t('a lift with weight is never assumed', api.plannedSet(e('3×10', 'reps_weight')) === null && api.plannedSet(e('3×10')) === null);
+t('nor a walk, a jump height, watts or max reps', [e('30 min', 'timed_distance', { timed: true }), e('3×5', 'reps_height'), e('3×10', 'reps_only', { name: 'Bike watts' }), e('3×max', 'reps_only')].every(x => api.plannedSet(x) === null));
+ST.sets.x = [{ reps: '7' }, { reps: '' }]; api.fillPlanned(e('2×10', 'reps_only'));
+t('typed sets are kept', ST.sets.x[0].reps === '7' && ST.sets.x[1].reps === '10', ST.sets.x);
+t('the button counts what is left', api.didItLabel(e('2×10', 'reps_only'), [{ reps: '7' }, { reps: '' }]) === 'Did it: 1 more set of 10 reps' && api.didItLabel(e('2×10', 'reps_only'), [{ reps: '7' }, { reps: '9' }]) === '');
+ST.sets.x = [{ seconds_left: '41', seconds_right: '' }]; api.fillPlanned(e('60s/side', 'timed_bilateral'));
+t('one side timed, the other filled', ST.sets.x[0].seconds_left === '41' && ST.sets.x[0].seconds_right === '60', ST.sets.x);
+ST.workout = { taxi: [e('60s/side', 'timed', { id: 'a' })], takeoff: [e('2×10', 'reps_only', { id: 'b' })], enroute: [], landing: [] };
+ST.sets = { a: [{ seconds_left: '60', seconds_right: '60' }], b: [{ reps: '' }, { reps: '' }] };
+t('a timed move with two sides counts as done, so the next one opens', api.getCurrentExerciseId() === 'b', api.getCurrentExerciseId());
+console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

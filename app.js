@@ -15807,7 +15807,7 @@ function getCurrentExerciseId() {
   if (!ST.workout) return null;
   const allEx = [...ST.workout.taxi, ...ST.workout.takeoff, ...ST.workout.enroute, ...ST.workout.landing];
   const isSetFilled = (exItem, s) => {
-    if (exItem.inputType === 'timed_bilateral') return !!(s.seconds_left || s.seconds_right);
+    if (exItem.inputType === 'timed_bilateral' || (exItem.timed && String(exItem.target || '').includes('/side'))) return !!(s.seconds_left || s.seconds_right);
     if (exItem.timed || exItem.inputType === 'nsdr') return !!s.seconds;
     if (exItem.inputType === 'reps_only') return !!s.reps;
     if (exItem.inputType === 'reps_height') return !!(s.reps || s.height);
@@ -17818,7 +17818,7 @@ function renderFlight(p) {
   if (!ST.trainingFor && !['taxi','takeoff','enroute','landing'].some(k => (ST.workout[k] || []).length)) {
     parts.push('<button class="btn btn-outline mb8" onclick="discardWorkout()">Discard this workout</button>');
   }
-  parts.push('<button class="btn btn-green" '+(ST.chocksSaving?'disabled':'')+' onclick="confirmSetChocks()">'+(ST.chocksSaving?'⏳ SAVING…':MARSHALL_STOP_ICON+(ST.trainingFor?('SET THE CHOCKS · SEND TO '+crewEsc(trainerShortName(ST.trainingFor)).toUpperCase()):'SET THE CHOCKS · FINISH WORKOUT'))+'</button>');
+  parts.push('<button class="btn btn-green" id="finishWorkoutBtn" '+(ST.chocksSaving?'disabled':'')+' onclick="confirmSetChocks()">'+(ST.chocksSaving?'⏳ SAVING…':MARSHALL_STOP_ICON+(ST.trainingFor?('SET THE CHOCKS · SEND TO '+crewEsc(trainerShortName(ST.trainingFor)).toUpperCase()):'SET THE CHOCKS · FINISH WORKOUT'))+'</button>');
 
   p.innerHTML = parts.join('');
 }
@@ -17962,6 +17962,75 @@ function blankSetsFor(exItem) {
   return Array.from({ length: n }, () => ({ reps: '', weight: '' }));
 }
 
+// ── DID IT AS WRITTEN ──────────────────────────────────────────────────────
+// Dec 22 2026: logging ten squats twice meant opening the keyboard twice to
+// type a number that was already on the card, and a finished workout with
+// nothing typed could only be thrown away. For moves with no weight, one tap
+// says "I did what it says", fills the sets still empty and opens the next
+// exercise. Anything different is still typed, and typed sets are kept.
+function plannedSet(exItem) {
+  const t = exItem.inputType || (exItem.timed ? 'timed' : 'reps_weight'), target = String(exItem.target || '');
+  if (['nsdr', 'timed_distance', 'reps_height', 'reps_distance'].includes(t) || repValueUnit(exItem)) return null;
+  if (t === 'timed_bilateral' || exItem.timed) {
+    const sec = parseTargetSeconds(target);
+    if (!sec) return null;
+    if (t === 'timed_bilateral' || target.includes('/side')) return { seconds_left: String(sec), seconds_right: String(sec) };
+    return { seconds: String(/each way/i.test(target) ? sec * 2 : sec) };
+  }
+  if (t !== 'reps_only') return null;   // a weight is never assumed
+  const reps = parseTargetReps(target);
+  return reps ? { reps: String(reps) } : null;
+}
+// What is typed or timed stays; only the empty boxes take the written number
+// (a stretch timed on the left side alone still gets its right side).
+function setMissing(x, p) { return Object.keys(p).some(k => !(x && x[k])); }
+function fillPlanned(exItem) {
+  const p = plannedSet(exItem); if (!p) return;
+  const cur = ST.sets[exItem.id] && ST.sets[exItem.id].length ? ST.sets[exItem.id] : blankSetsFor(exItem);
+  ST.sets[exItem.id] = cur.map(x => { const o = Object.assign({}, x); Object.keys(p).forEach(k => { if (!o[k]) o[k] = p[k]; }); return o; });
+}
+function didItLabel(exItem, sets) {
+  const p = plannedSet(exItem), left = p ? (sets || []).filter(x => setMissing(x, p)).length : 0;
+  if (!p || !left) return '';
+  const sec = p.seconds || p.seconds_left, each = /\/\s*(leg|side|direction|arm)/i.exec(exItem.target || '');
+  const what = p.reps ? p.reps + (each ? ' per ' + each[1].toLowerCase() : ' reps') : (sec % 60 ? sec + ' seconds' : sec / 60 + ' min') + (p.seconds_left ? ' per side' : each ? ' per ' + each[1].toLowerCase() : '');
+  return 'Did it: ' + (sets.length > 1 ? (left < sets.length ? left + ' more ' + (left === 1 ? 'set' : 'sets') : sets.length + ' sets') + ' of ' : '') + what;
+}
+function didItAsWritten(exId) {
+  const item = ['taxi', 'takeoff', 'enroute', 'landing'].flatMap(k => (ST.workout && ST.workout[k]) || []).find(e => e.id === exId);
+  const p = item && plannedSet(item);
+  if (!p) return;
+  haptic('success');
+  // A running stopwatch has the real time: use it, then fill the rest.
+  if (ST.stopwatch.active && ST.stopwatch.exId === exId) stopStopwatch(exId, ST.stopwatch.side || null);
+  fillPlanned(item);
+  ST.expanded[exId] = false;
+  persistWorkoutState();
+  const next = getCurrentExerciseId();
+  if (next) ST.expanded[next] = true;
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  renderFlight(document.getElementById('mainPage'));
+  liveActivityNudge(next || exId);
+  requestAnimationFrame(() => { const el = document.getElementById(next ? 'excard_' + next : 'finishWorkoutBtn'); if (el) el.scrollIntoView({ block: next ? 'start' : 'center' }); });
+}
+function didAllAsWritten() {
+  if (!ST.workout) return;
+  ['taxi', 'takeoff', 'enroute', 'landing'].flatMap(k => ST.workout[k] || []).forEach(e => { if (!(ST.sets[e.id] || []).some(setHasData)) fillPlanned(e); });
+  persistWorkoutState();
+  setTheChocks();
+}
+// The same idea for lifts: set 1 is typed, the rest were the same.
+function copyFirstSet(exId) {
+  const sets = ST.sets[exId] || [];
+  if (!setHasData(sets[0] || {})) { showToast('Fill in set 1 first.'); return; }
+  haptic('light');
+  ST.sets[exId] = sets.map((x, i) => i && !setHasData(x) ? Object.assign({}, x, sets[0]) : x);
+  persistWorkoutState();
+  // An iPhone keeps the keyboard on the box after a button tap, and a redraw waits for it.
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  renderFlight(document.getElementById('mainPage'));
+  liveActivityNudge(exId);
+}
 function buildExCard(exItem, phaseKey) {
   const isOpen = !!ST.expanded[exItem.id];
   // Self-healing: an exercise with no set list (a swap that went wrong, a
@@ -18160,7 +18229,7 @@ function buildExCard(exItem, phaseKey) {
         parts.push('<input class="set-inp" type="number" inputmode="decimal" placeholder="'+unitWt()+'" value="'+wtInputVal(s.weight)+'" oninput="ensureSetEntry(\''+exItem.id+'\','+i+');ST.sets[\''+exItem.id+'\']['+i+'].weight=wtFromInput(this.value);document.getElementById(\'st_'+exItem.id+'_'+i+'\').className=\'set-tile\'+(ST.sets[\''+exItem.id+'\']['+i+'].reps||this.value?\' ok\':\'\');persistWorkoutState();updateExDoneIndicator(\''+exItem.id+'\');queueSetFeedback(\''+exItem.id+'\','+i+',false)" onchange="queueSetFeedback(\''+exItem.id+'\','+i+',true)">');
         parts.push('<div class="set-hint">reps / '+unitWt()+'</div></div>');
       });
-      parts.push('</div></div>'+(sets.length>2?'<div class="swipe-hint">← swipe for all sets</div>':'')+'<div class="fb" style="margin-top:6px;justify-content:space-between"><button class="btn-ghost" style="font-size:0.6875rem" onclick="removeLiveSet(\''+exItem.id+'\')">− Remove Set</button><button class="btn-ghost" style="font-size:0.6875rem" onclick="addLiveSet(\''+exItem.id+'\')">+ Add Set</button></div>');
+      parts.push('</div></div>'+(sets.length>2?'<div class="swipe-hint">← swipe for all sets</div>':'')+'<div class="fb" style="margin-top:6px;justify-content:space-between"><button class="btn-ghost" style="font-size:0.6875rem" onclick="removeLiveSet(\''+exItem.id+'\')">− Remove Set</button>'+(sets.length > 1 && sets.slice(1).some(x => !setHasData(x)) ? '<button class="btn-ghost" style="font-size:0.6875rem;color:var(--gold)" onclick="copyFirstSet(\''+exItem.id+'\')">Copy set 1 to the rest</button>' : '')+'<button class="btn-ghost" style="font-size:0.6875rem" onclick="addLiveSet(\''+exItem.id+'\')">+ Add Set</button></div>');
       // Always present, even when empty, so refreshSetFeedback() has a
       // slot to write into without re-rendering the card.
       parts.push('<div id="ar_'+exItem.id+'">'+autoregBoxHtml(setFeedbackFor(exItem, phaseKey, sets), exItem.id)+'</div>');
@@ -18169,6 +18238,8 @@ function buildExCard(exItem, phaseKey) {
       }
     }
 
+    const didIt = didItLabel(exItem, sets);
+    if (didIt) parts.push('<button class="btn btn-green mt12" onclick="didItAsWritten(\'' + exItem.id + '\')">✓ ' + didIt + '</button>');
     if (!exItem.custom) {
       parts.push('<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">');
       parts.push('<button class="btn-info" style="border-color:rgba(167,170,255,0.4);color:var(--violet)" onclick="showAlternates(\''+exItem.id+'\',\''+jsArg(exItem.name)+'\',\''+phaseKey+'\')">⇄ Alternate</button>');
@@ -19626,13 +19697,18 @@ function confirmSetChocks() {
   // an empty session. Nothing logged always gets the discard sheet now.
   if (done > 0 && done >= allEx.length) { setTheChocks(); return; }
   const root = document.getElementById('modalRoot');
+  // Someone who did the whole thing and typed nothing used to be offered only
+  // "Discard". When what is left has no weights to ask about, they can say so.
+  const open = allEx.filter(e => !(ST.sets[e.id] || []).some(setHasData));
+  const allDid = !ST.trainingFor && open.length && open.every(plannedSet)
+    ? '<button class="btn btn-green mb8" onclick="closeModal();didAllAsWritten()">' + (done ? 'I did the rest as written' : 'I did it all as written') + '</button>' : '';
   if (done === 0) {
     root.innerHTML =
       '<div class="modal-bg" onclick="if(event.target===this)closeModal()">' +
       '<div class="modal-sheet">' +
       '<div class="modal-handle"></div>' +
       '<div class="modal-title">Nothing logged yet</div>' +
-      '<div class="modal-body" style="margin-bottom:14px">There\'s nothing to save: no exercise has any reps, weight, or time logged. You can discard this workout and head back, or keep going if you\'re not done.</div>' +
+      '<div class="modal-body" style="margin-bottom:14px">There\'s nothing to save: no exercise has any reps, weight, or time logged. You can discard this workout and head back, or keep going if you\'re not done.</div>' + allDid +
       '<button class="btn btn-outline" onclick="closeModal();discardWorkout()">Discard Workout</button>' +
       '<button class="btn btn-green mt8" onclick="closeModal()">Keep Training</button>' +
       '</div></div>';
@@ -19644,8 +19720,8 @@ function confirmSetChocks() {
     '<div class="modal-sheet">' +
     '<div class="modal-handle"></div>' +
     '<div class="modal-title">Finish this workout now?</div>' +
-    '<div class="modal-body" style="margin-bottom:14px">You still have '+remaining+' exercise'+(remaining===1?'':'s')+' left ('+done+'/'+allEx.length+' done). Setting the chocks finishes and saves the workout as-is. Anything not logged won\'t be recorded.</div>' +
-    '<button class="btn btn-green" '+(ST.chocksSaving?'disabled':'')+' onclick="closeModal();setTheChocks()">'+(ST.chocksSaving?'⏳ Saving…':MARSHALL_STOP_ICON+'Finish Anyway')+'</button>' +
+    '<div class="modal-body" style="margin-bottom:14px">You still have '+remaining+' exercise'+(remaining===1?'':'s')+' left ('+done+'/'+allEx.length+' done). Setting the chocks finishes and saves the workout as-is. Anything not logged won\'t be recorded.</div>' + allDid +
+    '<button class="btn '+(allDid?'btn-outline':'btn-green')+'" '+(ST.chocksSaving?'disabled':'')+' onclick="closeModal();setTheChocks()">'+(ST.chocksSaving?'⏳ Saving…':MARSHALL_STOP_ICON+'Finish Anyway')+'</button>' +
     '<button class="btn btn-outline mt8" onclick="closeModal()">Keep Training</button>' +
     '</div></div>';
 }

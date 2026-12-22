@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.115.0 / 20261222_12
+ * Version/build: fcf-v5.115.1 / 20261222_13
  */
 
-const FCF_VERSION = 'fcf-v5.115.0';
-const FCF_BUILD   = '20261222_12';
+const FCF_VERSION = 'fcf-v5.115.1';
+const FCF_BUILD   = '20261222_13';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -3273,6 +3273,7 @@ function switchTab(tab) {
   const prevTab = ST.tab;
   if (tab === 'preflight' && prevTab !== 'preflight') collapsePreflight();
   if (ST.tab === 'fuelplan' && tab !== 'fuelplan') { ST.fuelPlanDraftSynced = false; ST.manualTargetsOpen = false; ST.manualTargetsWarning = null; }
+  if (tab !== ST.tab) { _trendsLogOpen = _trendsGoToLog = false; _trendsVisit++; }
   // Leaving the fuel log drops you back to today. Walking back three days,
   // going elsewhere and returning an hour later to a page still headed
   // FRI NOV 28 reads as stale data rather than as where you left off.
@@ -20240,11 +20241,54 @@ function runningCardHtml(stats) {
 const TRENDS_SECTIONS = ['cal', 'run', 'log', 'perf', 'body', 'oura', 'photos'];
 const TRENDS_OPEN_DEFAULT = { cal: true };
 const TRENDS_OPEN_KEY = 'fcf_trends_open';
-function trendsOpenState() {
+// Chad, Dec 22 2026: + then "Log Weight / BP / Glucose" "just takes me to the
+// top of the trends page. It doesn't actually open the card for log today's
+// numbers." The button was written when the form was always open, before
+// Trends was folded into sections. It now opens that section and goes to it.
+// Opened this way it is open for this visit only, so the choice the member
+// made on Trends itself is kept.
+const BIO_INPUTS = ['inp_wt', 'inp_waist', 'inp_sys', 'inp_dia', 'inp_gluc'];
+let _trendsLogOpen = false, _trendsGoToLog = false, _trendsVisit = 0;
+function openLogNumbers() {
+  switchTab('trends');
+  _trendsLogOpen = _trendsGoToLog = true;   // after switchTab, which clears them
+  showTrendsSection('log', true);           // Trends may already be on screen
+  trendsArriveAtLog();
+}
+// Called again when Trends is drawn, since on a slow signal that is later.
+// The coach card and calendar above can grow after that, so the form is held
+// in place for a few seconds, or until the screen is touched.
+function trendsArriveAtLog() {
+  const page = document.getElementById('mainPage');
+  if (!_trendsGoToLog || !page || !document.getElementById('trendsHead_log')) return;
+  _trendsGoToLog = false;
+  const visit = _trendsVisit; let held = true;
+  const free = () => { held = false; };
+  ['touchstart', 'wheel', 'focusin'].forEach(e => page.addEventListener(e, free, { once: true, passive: true }));
+  const go = () => {
+    const head = document.getElementById('trendsHead_log');
+    if (held && head && visit === _trendsVisit) page.scrollTop += head.getBoundingClientRect().top - page.getBoundingClientRect().top - 12;
+  };
+  go(); [60, 300, 900, 2000, 3500].forEach(ms => setTimeout(go, ms));
+  setTimeout(free, 3600);
+}
+// A late answer from the network redraws Trends. Numbers being typed must not
+// vanish: the redraw waits until the box is left, and what was typed is kept.
+function trendsTypingNumbers() {
+  const el = document.activeElement;
+  if (!el || !BIO_INPUTS.includes(el.id)) return false;
+  if (!el._redrawAfter) {
+    el._redrawAfter = true;
+    el.addEventListener('blur', () => setTimeout(() => { el._redrawAfter = false; if (ST.tab === 'trends') renderPage(); }, 400), { once: true });
+  }
+  return true;
+}
+function trendsOpenState(saveable) {
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(TRENDS_OPEN_KEY) || 'null'); } catch (e) { saved = null; }
   const out = {};
   TRENDS_SECTIONS.forEach(k => { out[k] = saved && typeof saved[k] === 'boolean' ? saved[k] : !!TRENDS_OPEN_DEFAULT[k]; });
+  if (_trendsLogOpen && !saveable) out.log = true;
   return out;
 }
 function trendsHeaderHtml(key, title, sub, open) {
@@ -20260,15 +20304,20 @@ function trendsSectionHtml(key, title, sub, body, state) {
 }
 function toggleTrendsSection(key) {
   if (!TRENDS_SECTIONS.includes(key)) return;
-  const state = trendsOpenState(); state[key] = !state[key];
+  const opened = !trendsOpenState()[key];
+  if (key === 'log') _trendsLogOpen = false;
+  const state = trendsOpenState(true); state[key] = opened;
   try { localStorage.setItem(TRENDS_OPEN_KEY, JSON.stringify(state)); } catch (e) { /* private mode */ }
   haptic('light');
+  showTrendsSection(key, state[key]);
+}
+function showTrendsSection(key, open) {
   const head = document.getElementById('trendsHead_' + key), body = document.getElementById('trendsBody_' + key);
   if (!head || !body) return;
-  body.style.display = state[key] ? 'block' : 'none';
-  const t = document.createElement('div'); t.innerHTML = trendsHeaderHtml(key, head.dataset.title, head.dataset.sub, state[key]);
+  body.style.display = open ? 'block' : 'none';
+  const t = document.createElement('div'); t.innerHTML = trendsHeaderHtml(key, head.dataset.title, head.dataset.sub, open);
   head.replaceWith(t.firstChild);
-  if (!state[key]) return;
+  if (!open) return;
   // Things that are sized or positioned when drawn need a nudge once visible.
   if (key === 'cal') { scrollCalendarToToday(); scrollMedStripToToday(); }
   if (key === 'body' || key === 'oura') setTimeout(() => loadAndDrawCharts(), 30);
@@ -20449,9 +20498,13 @@ async function renderTrends(p) {
   const html = parts.join('');
   // Same content already on screen: leave it alone (no blank, no redrawn
   // charts, no coach card flashing back to its loading state).
-  if (html === _lastTrendsHtml && p.querySelector('#trendsShown')) return;
+  if (html === _lastTrendsHtml && p.querySelector('#trendsShown')) { trendsArriveAtLog(); return; }
+  if (trendsTypingNumbers()) return;
+  const typed = BIO_INPUTS.map(id => (document.getElementById(id) || {}).value || '');
   _lastTrendsHtml = html;
   p.innerHTML = html.replace('@@FCF_PHOTOS@@', () => buildPhotoTimelineHTML());
+  BIO_INPUTS.forEach((id, i) => { const el = document.getElementById(id); if (el && typed[i]) el.value = typed[i]; });
+  trendsArriveAtLog();
   try { prefillBioFromHealth(); requestHealthBody(false); } catch (e) {}
   scrollCalendarToToday();
   scrollMedStripToToday();
@@ -23320,7 +23373,7 @@ function medBioLatest(data) {
 }
 function medBioDraw(box, row, note) {
   const flags = medicalBioFlags(row, ST.heightIn);
-  box.innerHTML = (flags.length ? flags.map(medFlagHtml).join('') : '<div style="font-size:0.8125rem;color:var(--muted)">No blood pressure, glucose or weight logged yet. Log them under Trends and they show here against the FAA lines.</div>') + (note || '');
+  box.innerHTML = (flags.length ? flags.map(medFlagHtml).join('') : '<div style="font-size:0.8125rem;color:var(--muted)">No blood pressure, glucose or weight logged yet. Log them and they show here against the FAA lines.</div><button class="btn btn-outline mt8" onclick="openLogNumbers()">Log today\'s numbers</button>') + (note || '');
 }
 async function medLoadLatestBio() {
   const box = document.getElementById('medBioBox'); if (!box || !ST.user) return;
@@ -27871,7 +27924,7 @@ function openQuickActions() {
       '<button class="btn btn-outline" style="flex:1" onclick="startQuickCardio(\'Walk\')">🚶 Quick Walk</button>' +
       '<button class="btn btn-outline" style="flex:1" onclick="startQuickCardio(\'Run\')">🏃 Quick Run</button></div>') +
     '<button class="btn btn-outline mb8" onclick="quickLogMeal()">🍽️ Log a Meal</button>' +
-    '<button class="btn btn-outline mb8" onclick="closeModal();switchTab(\'trends\')">⚖️ Log Weight / BP / Glucose</button>' +
+    '<button class="btn btn-outline mb8" onclick="closeModal();openLogNumbers()">⚖️ Log Weight / BP / Glucose</button>' +
     '<button class="btn btn-outline mb8" onclick="haptic(\'light\');openQuickWaterLog()">💧 Log Water</button>' +
     '<button class="btn-ghost" onclick="closeModal()">Cancel</button>' +
     '</div></div>';

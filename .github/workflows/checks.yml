@@ -36,7 +36,7 @@ jobs:
       - name: First flight run (WebKit)
         run: node tests/e2e/first-flight.js
       - name: Second visit and offline workout runs (WebKit)
-        run: node tests/e2e/next-flight.js && node tests/e2e/offline-workout.js
+        run: node tests/e2e/next-flight.js && node tests/e2e/log-numbers.js && node tests/e2e/offline-workout.js
       - name: Live route run (WebKit)
         run: node tests/e2e/live-route.js && node tests/e2e/live-route.js Run
       - name: Keep the screenshot of a failure

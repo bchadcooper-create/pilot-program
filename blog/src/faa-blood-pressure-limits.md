@@ -1,121 +1,160 @@
 ---
-title: FAA Blood Pressure Limits, and What Actually Moves the Number
+title: "FAA Blood Pressure Limit: 155/95, and What Happens If You Are Over"
 seo_title: FAA Blood Pressure Limit for Pilots (155/95) Explained
 slug: faa-blood-pressure-limits
-description: The FAA blood pressure limit is 155/95 seated, for every class. What the CACI hypertension worksheet means, how to take a reading, and what moves the number.
+description: The FAA blood pressure limit is 155/95 for every class. What happens after a high reading, the medication rules in plain English, and what lowers the number.
 category: medical
 date: 2026-10-13
+updated: 2026-12-22
+video:
+  youtube: ygrEIPoRCqk
+  poster: https://pub-68bd26d8584e4e51b7ef32b90c6169ae.r2.dev/2026-12-22/f29d4268-c881-437a-8990-f571972c52a1.jpg
+  title: "Pop quiz. Blood pressure meds: what happens to your FAA medical?"
+  description: A 33 second quiz. Most common blood pressure medications are acceptable to the FAA. A pilot starting a new one waits seven days first, and the AME makes the call.
+  duration: 33
+  upload_date: 2026-12-21
+  vertical: true
+  caption: A 33 second quiz on blood pressure medication and the medical.
+related: [faa-weight-bmi-sleep-apnea, healthy-snacks-crew-bag-four-day-trip, how-airline-pilots-stay-fit]
+charts:
+  - id: exercise
+    title: Every kind of exercise lowered blood pressure, and holds did best
+    subtitle: Average drop in systolic pressure compared with no exercise, mm Hg
+    max: 10
+    bars:
+      - {label: "Isometric holds, such as wall sits and planks", v: 8.2}
+      - {label: "Cardio and weights together", v: 6.0}
+      - {label: "Weights", v: 4.6}
+      - {label: "Cardio", v: 4.5}
+      - {label: "High intensity intervals", v: 4.1}
+    source: Edwards et al., Br J Sports Med, 2023. 270 trials, 15,827 people.
 takeaways:
-  - The FAA blood pressure requirement is a seated reading at or under 155 systolic and 95 diastolic, for all classes of medical certificate. There is no separate first class number.
-  - Being on blood pressure medication is not disqualifying. Under the CACI hypertension worksheet your AME can issue in the office if you are stable for at least seven days on up to three medications from the listed classes.
-  - Weight is the biggest lever you control. The Mayo Clinic puts the effect at roughly 1 mmHg of blood pressure per kilogram lost, and sodium, alcohol and sleep move the number in the weeks before the exam.
+  - The limit is an average seated reading of 155 over 95 for first, second and third class. There is no stricter number for first class.
+  - One high reading does not fail you. FAA guidance says an applicant should not be denied or deferred unless later readings lying down are also over the limit.
+  - Most common blood pressure medications are fine. Your AME can issue in the office if you are on three or fewer from the approved list and have been stable for at least seven days.
 faq:
   - q: What is the FAA blood pressure limit for pilots?
-    a: The FAA Guide for Aviation Medical Examiners, Item 55, sets the limit at a seated blood pressure that does not exceed 155 systolic over 95 diastolic. The same number applies to first, second and third class medical certificates. A reading above that does not end the exam, but it does mean the AME cannot simply issue and move on.
+    a: An average seated reading of no more than 155 systolic and 95 diastolic, for all three classes of medical. It is in Item 55 of the FAA Guide for Aviation Medical Examiners, last updated in June 2026. That is a certification limit and it is looser than normal medical advice. A reading of 150 over 92 passes the FAA and still deserves a visit to your doctor.
+  - q: What happens if my blood pressure is high at my FAA medical?
+    a: The AME checks it again. FAA guidance says you should not be denied or deferred unless later readings taken lying down also exceed 155 over 95. Sit still, let the coffee and the drive wear off, and bring a log of home readings. If it stays high, you and your doctor work on treatment, and treated blood pressure is routinely certified.
   - q: Can a pilot take blood pressure medication and keep a first class medical?
-    a: Yes. The FAA CACI hypertension worksheet lets the AME issue the certificate in the office when the in-office blood pressure is at or under 155/95, the pilot is on no more than three medications from the listed classes, and the regimen has been stable for at least seven days. Centrally acting agents such as clonidine are not on the list and route the case to the FAA instead.
-  - q: How do I lower my blood pressure before an FAA medical?
-    a: The slow lever is weight. The Mayo Clinic estimates about 1 mmHg of blood pressure per kilogram lost. The faster levers are the ones the FAA already lists for fatigue, no alcohol or caffeine in the three to four hours before bed and eight hours of sleep, plus cutting the sodium that lives in terminal food. None of this replaces a conversation with your doctor if the number is high.
-  - q: How often does a pilot over 40 have a blood pressure check for the medical?
-    a: A first class medical certificate is valid for 12 calendar months for pilots under 40 and 6 calendar months for pilots 40 and over, so from 40 onward the AME takes a seated blood pressure twice a year. That is two readings a year on the record, which makes a slow upward drift much easier to see across a career.
+    a: Yes. The FAA worksheet lets an AME issue in the office when your pressure is at or under 155 over 95, you take no more than three drugs from the approved groups, and you have been stable for at least seven days with no side effects. Clonidine and similar centrally acting drugs are not on the list, and those cases are deferred to the FAA.
+  - q: How can I lower my blood pressure before a medical?
+    a: Start months ahead. Losing weight, regular exercise, less salt and less alcohol all help, and each kilogram lost is worth about 1 point according to the Mayo Clinic. In the last week, cut salt and alcohol, sleep, and skip coffee that morning. If your home readings are above 155 over 95, call your doctor now and do not wait for the exam.
 references:
-  - title: FAA Guide for Aviation Medical Examiners, Item 55, Blood Pressure
+  - title: FAA Guide for Aviation Medical Examiners, Item 55, Blood Pressure (updated June 16, 2026)
     url: https://www.faa.gov/ame_guide/app_process/exam_tech/item55/et
-    note: Seated blood pressure must not exceed 155 systolic over 95 diastolic for all classes of medical certificate.
-  - title: FAA, CACI Conditions Worksheet, Hypertension (PDF)
+    note: Average seated pressure should not exceed 155 over 95, all classes; no denial or deferral unless later recumbent readings also exceed the limit.
+  - title: FAA, CACI Hypertension Worksheet (updated April 13, 2022)
     url: https://www.faa.gov/ame_guide/media/CACI_Hypertension.pdf
-    note: In-office BP at or under 155/95, up to three antihypertensives from the listed classes, centrally acting agents such as clonidine excluded, stable on the regimen for at least seven days.
+    note: Stable at least 7 days, no symptoms or side effects, up to 3 drugs from the listed groups, centrally acting drugs excluded.
+  - title: "Edwards JJ, et al. Exercise training and resting blood pressure. Br J Sports Med, 2023"
+    url: https://pure.canterbury.ac.uk/en/publications/exercise-training-and-resting-blood-pressure-a-large-scale-pairwi-2/
+    note: 270 trials. Isometric exercise lowered systolic pressure by 8.24 mm Hg, combined training 6.04, weights 4.55, cardio 4.49.
   - title: Mayo Clinic, 10 ways to control high blood pressure without medication
     url: https://www.mayoclinic.org/diseases-conditions/high-blood-pressure/in-depth/high-blood-pressure/art-20046974
-    note: Roughly 1 mmHg of blood pressure per kilogram (about 2.2 lb) of weight lost.
-  - title: 14 CFR 61.23, Medical certificates, requirement and duration (eCFR)
+    note: About 1 mm Hg for each kilogram (2.2 lb) lost.
+  - title: 14 CFR 61.23, Medical certificates, requirement and duration
     url: https://www.ecfr.gov/current/title-14/chapter-I/subchapter-D/part-61/subpart-A/section-61.23
-    note: First class privileges run to the end of the 12th month after the exam under age 40, and the 6th month at 40 and over.
+    note: First class privileges last 12 calendar months under age 40 and 6 at 40 and over.
   - title: Cedars-Sinai, Checking your own blood pressure
     url: https://www.cedars-sinai.org/health-topics/checking-your-own-blood-pressure
-    note: Home measurement protocol, seated, rested, arm supported at heart level, repeated readings.
-  - title: FAA, Fatigue in Aviation (pilot safety brochure)
-    url: https://www.faa.gov/pilots/safety/pilotsafetybrochures/media/fatigue_aviation.pdf
-    note: Eight hours of uninterrupted sleep, no caffeine or alcohol three to four hours before bed, no hard exercise two to three hours before bed.
+    note: Seated, rested, arm supported at heart level, repeated readings.
+  - title: FDA, Sodium in your diet
+    url: https://www.fda.gov/food/nutrition-education-resources-materials/sodium-your-diet
+    note: Limit of 2,300 mg a day; Americans average about 3,400; over 70 percent comes from packaged and prepared food.
 ---
-There is one number on the FAA medical that pilots talk about more than any other, and most of them have it slightly wrong. It is not 140/90. It is not whatever your family doctor said last year. The FAA limit for a seated blood pressure is 155 over 95, for every class of certificate, and it is written down in Item 55 of the Guide for Aviation Medical Examiners.
+The FAA blood pressure limit is 155 over 95, seated, for every class of medical. It is in Item 55 of the guide AMEs work from.
 
-That number is closer than a lot of pilots think, because the reading that counts is the one taken in the AME's office after you drove across town, drank a coffee in the waiting room and started thinking about what happens if the cuff reads high.
+If you are under it, you pass that item. If you are over it, there is a process, and it has more room in it than crew room stories suggest. This article covers the limit, what happens after a high reading, the medication rules, and what lowers the number between exams.
 
-This article covers what the rule says, what the medication rules mean in plain English, and the handful of things that move the number. I fly the Embraer 175 out of Phoenix and I am at the AME twice a year like everyone else over 40. None of this is medical advice. It is a pilot reading the FAA's own documents so you do not have to do it in the waiting room.
+It is general information. Your AME and your doctor decide what applies to you.
 
 {{CTA}}
 
-## What Item 55 actually says
+## What the rule says
 
-Item 55 of the AME Guide covers blood pressure. The standard is simple: the seated blood pressure must not exceed 155 systolic or 95 diastolic. That applies to first, second and third class. There is no tougher number for first class and no easier number for third.
+Item 55 says the average seated blood pressure should not exceed 155 systolic and 95 diastolic for all classes. First class has no stricter number.
 
-A reading above 155/95 is not an automatic denial. It means the AME cannot simply issue and move on. What happens next depends on your history and your AME, which is why the end of this article points you back to that person.
+The FAA limit is there to certify you to fly, and it sits well above what doctors call healthy. The FAA's own worksheet tells AMEs to refer you to your doctor when your pressure is above normal clinical standards, even when it passes.
 
-For planning, 155/95 is a ceiling, not a target. A pilot who routinely reads 150/92 at home is one bad morning away from a problem. A pilot who reads 125/80 has a margin that absorbs a bad morning without anyone noticing.
+| Reading in the office | What it means for the medical |
+|---|---|
+| At or under 155 over 95 | Meets the standard |
+| Under 155 over 95 but above what your doctor wants | Passes, and you should see your doctor |
+| Over 155 or over 95 | The AME rechecks it |
 
-## The CACI hypertension worksheet, in plain English
+## If your first reading is high
 
-CACI stands for Conditions AMEs Can Issue. It is a set of worksheets that let the AME issue your certificate in the office for certain conditions, instead of deferring you to Oklahoma City and waiting weeks for an answer. Hypertension is one of those conditions.
+The guidance is on your side here. It says an applicant should not be denied or deferred unless later readings taken lying down are also over the limit.
 
-The hypertension worksheet comes down to a few checks:
+So if the first number is bad:
 
-**Your in-office blood pressure is at or under 155/95.** Same number as Item 55. Medication does not change the ceiling, it is the tool for staying under it.
+1. Say so calmly and ask to sit for ten minutes.
+2. Put your feet flat and your arm on the desk, and stop talking.
+3. Tell the AME if you had coffee, ran from the parking lot or took a cold medicine. Decongestants can raise blood pressure.
+4. Show your home log if you have one.
 
-**You are on no more than three medications,** and they come from the listed classes: ACE inhibitors, ARBs, calcium channel blockers, diuretics, beta blockers, alpha blockers, direct renin inhibitors and direct vasodilators. Most common blood pressure prescriptions fall in that list.
+If it is still over after that, the AME cannot issue on the spot and will tell you what the FAA needs. That usually means a visit to your doctor and a period on treatment.
 
-**Centrally acting agents are excluded.** Clonidine is the example the worksheet names. If you are on one of those, the CACI path is closed and the case goes to the FAA.
+## The medication rules in plain English
 
-**You have been stable on the regimen for at least seven days.** A new prescription or a dose change the day before your exam does not count. Give it a week.
+Blood pressure treatment is on the FAA's CACI list, short for Conditions AMEs Can Issue. Your AME can hand you the certificate the same day if you meet the worksheet:
 
-If all of that is true, the AME can issue. The point worth repeating, because pilots routinely get it wrong: being treated for high blood pressure is not disqualifying. Hiding a prescription from your AME because you think it will cost you the medical is the thing that costs you the medical. The FAA built a worksheet so that treated hypertension is routine. Use it.
+- Your pressure in the office is at or under 155 over 95.
+- You take three drugs or fewer, all from these groups: ACE inhibitors, ARBs, beta blockers, calcium channel blockers, diuretics, alpha blockers, direct renin inhibitors or direct vasodilators.
+- You have been stable on them for at least seven days, and no changes are planned.
+- You have no symptoms and no side effects.
 
-## The six-month clock
+**What closes this path:** centrally acting drugs, with clonidine as the FAA's example. Those cases are deferred to the FAA.
 
-A first class medical is valid for 12 calendar months if you are under 40 and 6 calendar months at 40 and over. That schedule is set by 14 CFR 61.23, and it changes how you should think about blood pressure.
+**What to bring:** a progress note from your doctor, from a visit within 90 days of the exam. The AME can skip it if they can confirm on their own that you are stable. First and second class pilots go through this every year.
 
-Under 40, the AME takes one seated reading a year. A number creeping up a couple of points a year can hide inside normal variation for most of a decade.
+**When you start or change a drug,** do not fly until you have been stable on it for at least seven days and your AME agrees. You can look up a specific drug with the free [FAA medication checker](/tools/faa-medication-checker.html).
 
-At 40 and over, it is two readings a year, on the record, for the rest of your career. The trend becomes visible. That is a good thing if you are paying attention and a bad thing if you are not. Twenty years of six-month exams is forty readings. If each one is a point higher than the last, you arrive at the ceiling well before mandatory retirement.
+Report your medication. Treated blood pressure is routine for the FAA. An undisclosed prescription is a much bigger problem than the diagnosis.
 
-Captain's note: I keep my own blood pressure log on the road, not just at home. A reading in a hotel room at 6 a.m. after a short layover tells me something the one on my couch on a day off does not. The couch number is my best case. The hotel number is the one the AME is more likely to see, because the medical appointment usually lands on a day that looks more like a trip than a vacation. Flight Crew Fitness logs blood pressure with the clinical measurement protocol built in for exactly this reason, but a notebook does the job.
+## What lowers the number
 
-## What moves the number
+**Weight.** The Mayo Clinic puts it at about 1 point for each kilogram lost, or 2.2 pounds. Twenty pounds is worth roughly 9 points.
 
-The levers that matter are not exotic. They are the same ones that show up in every piece of FAA guidance about fatigue and in every clinic's handout about blood pressure. The difference for a pilot is that the job pushes all of them the wrong way at once.
+**Exercise.** A 2023 analysis pooled 270 trials and compared types of training.
 
-**Weight.** This is the slow lever and the big one. The Mayo Clinic estimates about 1 mmHg of blood pressure per kilogram, roughly 2.2 pounds, lost. Ten kilograms, around 22 pounds, is in the neighborhood of 10 mmHg. For a pilot who reads 150 systolic in the office, that is the difference between a margin and a problem. Nothing else on this list comes close, and nothing else takes as long. The training that gets you there is covered in the article on [how airline pilots stay fit](/blog/how-airline-pilots-stay-fit.html) and the [minimum training that works](/blog/minimum-training-that-works-for-pilots.html). Weight also feeds the sleep apnea screening, which is its own article: [FAA weight, BMI and sleep apnea](/blog/faa-weight-bmi-sleep-apnea.html).
+{{CHART:exercise}}
 
-**Sodium.** The terminal sells food that keeps, and food that keeps is salted. A four-day trip eaten entirely out of airport kiosks and hotel bars is a sodium load most people never see at home. The lunch bag approach in the fitness article exists for protein, but it does as much for sodium.
+The surprise is isometric exercise, which means holding still under tension. Wall sits were the best single exercise for the top number. They need a wall, so they work in any hotel room. Start with holds of 20 to 30 seconds, build up over a few weeks, and keep breathing during the hold. If your blood pressure is already high, ask your doctor first, because pressure climbs while you are holding.
 
-**Alcohol.** The crew dinner drink is a small thing on its own. Three or four nights of it, every trip, is a pattern. The FAA's fatigue brochure tells you to stop alcohol three to four hours before bed for sleep reasons. The blood pressure reason runs alongside it.
+**Salt.** The FDA limit is 2,300 mg a day and Americans average about 3,400. Most of it comes from packaged and restaurant food, which is most of what crew eat on a trip. The [four-day snack list](/blog/healthy-snacks-crew-bag-four-day-trip.html) has lower-sodium picks.
 
-**Sleep.** The FAA brochure says healthy adults do best on eight hours of uninterrupted sleep. A 5 a.m. show after a late arrival gives you five or six. Blood pressure taken on short sleep runs higher than blood pressure taken on a full night, and the medical appointment does not care which kind of night you had. The [sleep rules article](/blog/sleep-rules-for-pilots.html) covers how to protect the eight hours on a trip.
+**Alcohol and sleep.** Both push it the wrong way for a lot of people, and both are worst on trips. The [sleep rules](/blog/sleep-rules-for-pilots.html) cover them together. If you snore and your pressure will not come down, ask about [sleep apnea](/blog/faa-weight-bmi-sleep-apnea.html). The FAA lists hard-to-control blood pressure as one of its risk factors.
 
-**Caffeine.** The coffee you drink in the waiting room is in your system when the cuff goes on. Caffeine timing in general is in the [caffeine cutoff article](/blog/caffeine-cutoff-for-pilots.html).
+## How to take a reading at home
 
-## How to take a reading that means something
+1. Use an upper arm cuff, on bare skin.
+2. No coffee, exercise or nicotine for 30 minutes before.
+3. Empty your bladder.
+4. Sit with your back supported and feet flat for five minutes.
+5. Rest your arm on a table at heart level.
+6. Take two readings a minute apart and write down both.
 
-Most pilots who check their own blood pressure do it badly, then worry about a number that was never real or relax about one that was flattering. The clinical protocol, the same one Flight Crew Fitness walks you through when you log a reading, is not complicated. It is just specific.
+Do it at the same time each day for two weeks and you have a baseline. Bring your cuff to a doctor's visit once and compare it with theirs.
 
-Sit in a chair with your back supported and your feet flat on the floor. Rest for five minutes before the first reading. Do not talk. No caffeine, exercise or nicotine in the period right before. Bladder empty. Arm supported at heart level, on a table or an armrest, not hanging at your side. Cuff on bare skin, not over a sleeve.
+Captain's note: Take a few readings in hotel rooms as well as at home. If the trip numbers are much higher than the days-off numbers, you have learned what to work on, and your doctor will want to see both.
 
-Use the same arm every time. Take two or three readings a minute apart and record all of them, not just the lowest. The first reading is usually the highest. If your cuff is an upper arm model from a pharmacy, bring it to your doctor once and check it against theirs.
+## The week before the exam
 
-Do that at the same time of day for a couple of weeks and you have a baseline. A baseline is the only thing that makes a single high reading interpretable. Without one, a 152 in the AME's office is a mystery. With one, it is either a bad morning you can explain or a trend you already knew about.
+- Cook or pack your food to keep the salt down.
+- Skip alcohol.
+- Get two or three decent nights of sleep.
+- Keep moving, with nothing new or very hard in the last day or two.
+- On the day, skip the coffee, take your prescriptions as normal, and arrive 15 minutes early.
 
-## If you run high the week before
+If your readings at home are over 155 over 95, call your doctor today. If there is more than a week before the exam, there may be time to start treatment and be stable. If there is not, moving the appointment is better than failing it. The free [medical expiration calculator](/tools/faa-medical-expiration-calculator.html) shows how much time you have.
 
-Say the medical is in seven days, you have been logging properly, and the numbers are sitting at 150 over 92. That is under the ceiling, but not by much, and you do not want to find out what the waiting room adds.
+## How often it gets checked
 
-The honest answer is that a week is not enough time to move weight, and the levers that do work in a week are the ones you already know. Cut the sodium hard, which on a trip means eating from the bag and not the kiosk. Skip alcohol entirely for the week. Protect sleep the way the FAA brochure describes it: no caffeine or alcohol three to four hours before bed, no hard training two to three hours before bed, and aim for the full eight. Keep your normal training but do not schedule a heavy session the day before the exam.
+A first class medical lasts 12 calendar months if you are under 40 and 6 if you are 40 or over. Every exam adds a blood pressure to your record. Your own log between exams tells you which way it is moving before the AME does.
 
-On the day: no coffee before the appointment. Arrive early enough to sit for ten minutes before you are called. Do not run from the parking lot. If you have a logbook of readings from the last two weeks, bring it. An AME who sees a stack of 128/82 readings next to one office reading of 148/90 has context. An AME who sees only the 148 has a number.
+A reading of 180 over 120 or higher with chest pain, shortness of breath, weakness or trouble speaking is an emergency. Call 911.
 
-And if your home numbers are above 155/95 and staying there, the week before the medical is not the time to try to fix it on your own. That is the time to call your doctor, because a prescription started now will not meet the seven day stability requirement anyway, and starting treatment on a plan is what the CACI worksheet was built for.
-
-## Talk to your AME
-
-Everything above is a pilot reading FAA documents and clinic guidance. It is not an evaluation of you, and it does not tell you whether to start, stop or change a medication. Blood pressure has causes that have nothing to do with sodium or sleep, and sorting those out is a doctor's job.
-
-If your readings are drifting up, bring the log to your doctor first and your AME second. Both would rather see a pilot with data and a question than one with a surprise. The FAA wrote the CACI worksheet so that a treated, stable pilot walks out with a certificate. The system is on your side. Use it early, while the number is still a trend and not a problem.
+The [Flight Crew Fitness app](/) keeps a blood pressure log and walks you through the reading. A notebook does the same job.

@@ -31,6 +31,8 @@ jobs:
         run: node tests/e2e/weak-signal.js
       - name: Crew room run (WebKit)
         run: node tests/e2e/crew-room.js
+      - name: Quick walk run (WebKit)
+        run: node tests/e2e/quick-walk.js
       - name: Keep the screenshot of a failure
         if: failure()
         uses: actions/upload-artifact@v4

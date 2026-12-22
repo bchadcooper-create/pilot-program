@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.111.3 / 20261220_01
+ * Version/build: fcf-v5.112.0 / 20261222_01
  */
 
-const FCF_VERSION = 'fcf-v5.111.3';
-const FCF_BUILD   = '20261220_01';
+const FCF_VERSION = 'fcf-v5.112.0';
+const FCF_BUILD   = '20261222_01';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -14661,6 +14661,9 @@ async function deleteCustomProfileConfirmed(id) {
 
 // ─── PREFLIGHT TAB ────────────────────────────────────────────────────────────
 async function renderPreflight(p) {
+  // A quick walk or run borrowed the workout choice to save as Walk or Run;
+  // give the pilot's own choice back once it is over.
+  if (!ST.workout && ST._quickPrevMg) { ST.muscleGroup = ST._quickPrevMg; ST._quickPrevMg = null; }
   const installPromptHtml = renderInstallPrompt();
   // Auto-sync Oura in background if connected and data is stale (>30 min)
   if (ST.ouraConnected && ST.ouraAccessToken && (Date.now() - (ST.ouraLastSync||0)) > 1800000) {
@@ -15489,7 +15492,7 @@ function getCurrentExerciseId() {
   return firstUnstarted; // nothing in progress — next one to start, or null if all done
 }
 
-function engageWorkout() {
+function engageWorkout(wkOverride) {
   // A workout already in progress must never be silently discarded —
   // tabbing away to check Today and coming back was resetting the entire
   // session, wiping every set already logged. Returning to an existing
@@ -15497,7 +15500,7 @@ function engageWorkout() {
   // explicit action (Change Plan), not something this button does for you.
   if (ST.workout) { switchTab('flight'); return; }
 
-  const wk = getActiveWorkout();
+  const wk = wkOverride || getActiveWorkout();
   if (!wk) { showToast('No workout available for this selection.'); return; }
 
   // Two slots must never share an id (a goal or injury swap can bring in a
@@ -26876,11 +26879,47 @@ function openQuickActions() {
     '<div class="modal-handle"></div>' +
     '<div class="modal-title">Quick Actions</div>' +
     '<button class="btn btn-gold mb8" onclick="'+workoutAction+'">'+workoutLabel+'</button>' +
+    (hasActiveWorkout ? '' :
+      '<div style="display:flex;gap:8px" class="mb8">' +
+      '<button class="btn btn-outline" style="flex:1" onclick="startQuickCardio(\'Walk\')">🚶 Quick Walk</button>' +
+      '<button class="btn btn-outline" style="flex:1" onclick="startQuickCardio(\'Run\')">🏃 Quick Run</button></div>') +
     '<button class="btn btn-outline mb8" onclick="quickLogMeal()">🍽️ Log a Meal</button>' +
     '<button class="btn btn-outline mb8" onclick="closeModal();switchTab(\'trends\')">⚖️ Log Weight / BP / Glucose</button>' +
     '<button class="btn btn-outline mb8" onclick="haptic(\'light\');openQuickWaterLog()">💧 Log Water</button>' +
     '<button class="btn-ghost" onclick="closeModal()">Cancel</button>' +
     '</div></div>';
+}
+
+// Chad, Dec 22 2026, with a screen recording of Oura's flow (+, Outdoor
+// walking, Start, recording): "Sometimes I just want to go for a walk and
+// record that but I don't necessarily wanna do all the stretching and
+// everything associated with it." Quick Walk and Quick Run start a session
+// of just the walk or run and start its stopwatch, which starts the GPS
+// route in the app. Two taps from anywhere: + then Quick Walk. Finishing
+// it goes through the normal debrief, so it counts for streaks, the crew
+// feed and the leaderboard like any walk or run.
+function quickCardioWorkout(kind) {
+  const src = WORKOUTS.comm[kind === 'Run' ? 'Run' : 'Walk'];
+  const main = src && (src.enroute || [])[0];
+  if (!main) return null;
+  const item = Object.assign({}, main, {
+    target: 'Any length',
+    note: kind === 'Run' ? 'Quick run: the stopwatch and route are running. Tap Stop & Fill when you are done, then finish the workout.' : 'Quick walk: the stopwatch and route are running. Tap Stop & Fill when you are done, then finish the workout.',
+  });
+  return { taxi: [], takeoff: [], enroute: [item], landing: [] };
+}
+function startQuickCardio(kind) {
+  closeModal();
+  if (ST.workout) { engageWorkout(); return; }
+  const wk = quickCardioWorkout(kind);
+  if (!wk) { showToast('Could not start that. Try Start a Workout.'); return; }
+  if (!ST._quickPrevMg) ST._quickPrevMg = ST.muscleGroup;
+  ST.muscleGroup = kind === 'Run' ? 'Run' : 'Walk';
+  engageWorkout(wk);
+  const id = wk.enroute[0].id;
+  ST.expanded = ST.expanded || {}; ST.expanded[id] = true;
+  // Started inside the same tap, so iOS lets the chime and GPS start.
+  startStopwatch(id, null, null);
 }
 
 // Closes the sheet, navigates to Nutrition, and only opens the meal builder

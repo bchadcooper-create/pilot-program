@@ -112,6 +112,7 @@ function dfw_included() {
 		array( __( 'Bed', 'dfw-crashpads' ), __( 'Yours alone for the whole month. 8-inch memory foam mattress, with a privacy curtain on every bunk.', 'dfw-crashpads' ) ),
 		array( __( 'Linens', 'dfw-crashpads' ), __( 'Pillow, sheets, blanket and towel, made up before you arrive.', 'dfw-crashpads' ) ),
 		array( __( 'Front door', 'dfw-crashpads' ), __( 'Unlocks with your phone at any hour. No keys or lockbox.', 'dfw-crashpads' ) ),
+		array( __( 'Bathrooms', 'dfw-crashpads' ), __( 'Two. On a typical night that is about two people to a bathroom.', 'dfw-crashpads' ) ),
 		array( __( 'Cleaning', 'dfw-crashpads' ), __( 'Professional cleaners every week for the kitchen, bathrooms and living areas.', 'dfw-crashpads' ) ),
 		array( __( 'Parking', 'dfw-crashpads' ), __( 'Room for 7 cars at the house and more on the street.', 'dfw-crashpads' ) ),
 		array( __( 'Kitchen', 'dfw-crashpads' ), __( 'Full kitchen with your own pantry and fridge space. Groceries are within walking distance.', 'dfw-crashpads' ) ),
@@ -149,6 +150,8 @@ function dfw_faq_short() {
 		array( 'How do I get to the terminal?', 'With an employee parking pass, drive to the South Employee lot. With a rideshare, use the Rental Car Center, which is usually cheaper because it avoids the airport tolls. Free shuttles run to the terminals from both.' ),
 		array( 'I am on reserve. Does a bunk work?', 'Yes. Your bed is yours every night of the month, and your phone opens the front door at any hour. If you want more privacy, ask about the semi-private and private rooms.' ),
 		array( 'Is it quiet?', 'Quiet time is 9 PM to 9 AM, and people keep it down the rest of the day because someone is usually sleeping before an early report.' ),
+		array( 'How many bathrooms are there?', 'Two. On a typical night about four people are at the house, so about two to a bathroom.' ),
+		array( 'Who runs it?', 'Chad, an airline captain. He owns the crashpad, runs it himself, and is the one who texts you back.' ),
 		array( 'Who can stay?', 'Male airline pilots and crew who commute into DFW and keep a permanent home elsewhere.' ),
 		array( 'Is there a long commitment?', 'No. One month to start, then month to month. Give notice by the 15th of your last month. If your airline changes your base after the 15th, tell us within 48 hours of finding out and your notice still counts.' ),
 		array( sprintf( 'What is the $%d reservation fee?', (int) dfw_mod( 'dfw_fee' ) ), 'It holds your bed. You get it back when you move out, as long as you stayed at least one paid month and gave notice by the 15th of your last month.' ),
@@ -316,8 +319,8 @@ function dfw_apply_block() {
 	<div class="apply-next">
 		<h3><?php esc_html_e( 'What happens next', 'dfw-crashpads' ); ?></h3>
 		<ol class="steps">
-			<li><strong><?php esc_html_e( 'We text you within a day.', 'dfw-crashpads' ); ?></strong> <?php esc_html_e( 'You pick a time for a short call.', 'dfw-crashpads' ); ?></li>
-			<li><strong><?php esc_html_e( 'We talk.', 'dfw-crashpads' ); ?></strong> <?php esc_html_e( 'Your schedule, and which bed fits it.', 'dfw-crashpads' ); ?></li>
+			<li><strong><?php esc_html_e( 'We text you as soon as we can.', 'dfw-crashpads' ); ?></strong> <?php esc_html_e( 'Within a day at the latest. You pick a time for a short call.', 'dfw-crashpads' ); ?></li>
+			<li><strong><?php esc_html_e( 'We talk.', 'dfw-crashpads' ); ?></strong> <?php esc_html_e( 'A short call with Chad, the owner, about your schedule and which bed fits it.', 'dfw-crashpads' ); ?></li>
 			<li><strong><?php esc_html_e( 'You sign online.', 'dfw-crashpads' ); ?></strong> <?php printf( esc_html__( 'The $%d reservation fee holds your bed.', 'dfw-crashpads' ), (int) dfw_mod( 'dfw_fee' ) ); ?></li>
 			<li><strong><?php esc_html_e( 'You move in.', 'dfw-crashpads' ); ?></strong> <?php esc_html_e( 'Your phone opens the door and your bed is made.', 'dfw-crashpads' ); ?></li>
 		</ol>
@@ -338,7 +341,7 @@ function dfw_closing() {
 	<aside class="closing">
 		<h2><?php echo dfw_open_beds() ? esc_html__( 'Beds open now', 'dfw-crashpads' ) : esc_html__( 'Get on the waitlist', 'dfw-crashpads' ); ?></h2>
 		<?php echo dfw_sign_array(); ?>
-		<p><?php esc_html_e( 'Your name and number are enough. We text you back within a day.', 'dfw-crashpads' ); ?></p>
+		<p><?php esc_html_e( 'Your name and number are enough. We text you back as soon as we can, within a day at the latest.', 'dfw-crashpads' ); ?></p>
 		<div class="actions">
 			<a class="btn btn-go" href="<?php echo esc_url( dfw_apply_href() ); ?>"><?php echo esc_html( dfw_apply_label() ); ?></a>
 			<?php echo dfw_text_us( __( 'Text us', 'dfw-crashpads' ), 'btn btn-line' ); ?>

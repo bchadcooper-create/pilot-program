@@ -27,6 +27,7 @@ $line   = dfw_open_line();
 			</div>
 			<p class="ease"><?php esc_html_e( 'Takes your name and number. Or', 'dfw-crashpads' ); ?> <?php echo dfw_text_us( __( 'text us', 'dfw-crashpads' ) ); ?>.</p>
 			<?php echo dfw_rating_line(); ?>
+			<p class="owner"><?php esc_html_e( 'Owned and run by an airline captain.', 'dfw-crashpads' ); ?></p>
 		</div>
 		<div class="hero-scene">
 			<?php echo dfw_img( 'dfw_hero_image', 'living-kitchen.jpg', __( 'Kitchen and living room at the crashpad', 'dfw-crashpads' ), array( 'priority' => true, 'width' => 1000, 'height' => 750, 'sizes' => DFW_HERO_SIZES ) ); ?>

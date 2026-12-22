@@ -87,6 +87,35 @@ function dfw_content_2_1() {
 }
 add_action( 'admin_init', 'dfw_content_2_1', 21 );
 
+/** 2.2: two new questions on the FAQ page, added in place so edits made in WordPress stay. */
+function dfw_content_2_2() {
+	$rev = (string) get_option( 'dfw_content_rev', '0' );
+	if ( version_compare( $rev, '2.1', '<' ) || version_compare( $rev, '2.2', '>=' ) ) {
+		return;
+	}
+	update_option( 'dfw_content_rev', '2.2' );
+	$faq = get_page_by_path( 'faq' );
+	if ( ! $faq ) {
+		return;
+	}
+	$html = $faq->post_content;
+	$full = dfw_content_faq();
+	foreach ( array( 'Who runs it?' => 'Who can stay?', 'How many bathrooms are there?' => 'Who cleans?' ) as $new => $before ) {
+		$start = "<!-- wp:details -->\n<details class=\"wp-block-details\"><summary>";
+		$at    = strpos( $html, $start . $before );
+		$from  = strpos( $full, $start . $new );
+		if ( false !== strpos( $html, $new ) || false === $at || false === $from ) {
+			continue;
+		}
+		$end   = strpos( $full, '<!-- /wp:details -->', $from ) + strlen( '<!-- /wp:details -->' );
+		$html  = substr( $html, 0, $at ) . substr( $full, $from, $end - $from ) . "\n\n" . substr( $html, $at );
+	}
+	if ( $html !== $faq->post_content ) {
+		wp_update_post( wp_slash( array( 'ID' => $faq->ID, 'post_content' => $html ) ) );
+	}
+}
+add_action( 'admin_init', 'dfw_content_2_2', 22 );
+
 /** The full FAQ, grouped, as Details blocks that can be edited in WordPress. */
 function dfw_content_faq() {
 	$groups = array(
@@ -94,6 +123,7 @@ function dfw_content_faq() {
 			array( 'What is a crashpad?', 'Pilots can live anywhere as long as they get to their base before the first flight of a trip. That often means coming in the night before or staying a night after, and the airline usually does not pay for those nights. A crashpad is a house near the airport, shared by crew, where you keep a bed for exactly that.' ),
 			array( 'What is a cold bed?', 'A bed that belongs to you for as long as you stay. Nobody else sleeps in it. Every bed here is a cold bed.' ),
 			array( 'What is a hot bed?', 'A shared bed, usually first come, first served, so you may get a different one each time. We do not do hot beds.' ),
+			array( 'Who runs it?', 'Chad, an airline captain. He owns the crashpad, runs it himself, and is the one who texts you back.' ),
 			array( 'Who can stay?', 'Male airline pilots and crew who commute into DFW and keep a permanent home elsewhere. The crashpad is a second place to sleep, not a primary residence.' ),
 			array( 'I am on reserve. Does that work?', 'Yes. Your bed is yours every night of the month. If you expect to be here most nights, ask about the semi-private and private rooms.' ),
 		),
@@ -115,6 +145,7 @@ function dfw_content_faq() {
 			array( 'Do I bring bedding?', 'No. Your bed comes with a pillow, sheets, a blanket and a towel, made up before you arrive. You wash them during your stay.' ),
 			array( 'Is there a kitchen?', 'A full one. You get your own pantry space and room in the fridge, and groceries are within walking distance.' ),
 			array( 'How does laundry work?', 'The washer and dryer are free and first come, first served. Bring your own detergent. An iron and ironing board are there too.' ),
+			array( 'How many bathrooms are there?', 'Two. On a typical night about four people are at the house, so about two to a bathroom.' ),
 			array( 'Who cleans?', 'A professional crew cleans the kitchen, bathrooms and living areas every week. In between, everyone cleans up after themselves.' ),
 			array( 'Is it quiet?', 'Quiet time is 9 PM to 9 AM, and people keep it down the rest of the day because someone is usually sleeping before an early report.' ),
 			array( 'Can I have visitors?', 'In the shared areas, until quiet time. Nobody without an agreement can stay overnight, and bedrooms are off limits to visitors.' ),

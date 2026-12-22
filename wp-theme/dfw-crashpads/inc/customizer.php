@@ -78,7 +78,7 @@ function dfw_customize_register( $wp_customize ) {
 	/* ---------- Apply section ---------- */
 	$wp_customize->add_section( 'dfw_apply', array( 'title' => __( 'Application section', 'dfw-crashpads' ), 'panel' => $panel ) );
 	dfw_textarea( $wp_customize, 'dfw_who_for', __( 'Who this pad is for', 'dfw-crashpads' ), 'Male airline pilots and crew who commute into DFW and keep a permanent home elsewhere.', 'dfw_apply' );
-	dfw_textarea( $wp_customize, 'dfw_apply_intro', __( 'Text above the form', 'dfw-crashpads' ), 'We will text you within a day to set up a short call. Prefer to talk first? Call or text us.', 'dfw_apply' );
+	dfw_textarea( $wp_customize, 'dfw_apply_intro', __( 'Text above the form', 'dfw-crashpads' ), 'We will text you as soon as we can to set up a short call. Prefer to talk first? Call or text us.', 'dfw_apply' );
 
 }
 add_action( 'customize_register', 'dfw_customize_register' );

@@ -3,7 +3,7 @@ Theme Name: DFW Crashpads
 Theme URI: https://dfwcrashpads.com
 Author: DFW Crashpads, LLC
 Description: The DFW Crashpads website. Edit the headline, prices, availability, photos, reviews and contact details under Appearance > Customize > DFW Crashpads.
-Version: 2.1.0
+Version: 2.1.1
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
@@ -105,6 +105,7 @@ a.sign-go:hover { background: #FFD75A; }
 .rating { margin: 1.1em 0 0; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
 .stars { display: inline-flex; gap: 1px; margin-top: -4px; }
 .stars svg { width: 20px; height: 20px; fill: var(--yellow-down); }
+.owner { margin: 0.35em 0 0; }
 .hero-scene { position: relative; }
 .hero-scene img { width: 100%; aspect-ratio: 4 / 3.3; object-fit: cover; }
 .hero-scene .signs { position: absolute; right: 24px; bottom: -34px; flex-wrap: nowrap; max-width: none; }

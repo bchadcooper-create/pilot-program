@@ -2,7 +2,7 @@
 /**
  * Plugin Name: DFW Crashpads Core
  * Description: Application form, lead storage, e-signed agreements, email and Google Sheet notifications, availability API for the phone app, and photo privacy (strips hidden location data from uploads). Companion to the DFW Crashpads theme.
- * Version: 1.10.0
+ * Version: 1.10.1
  * Author: DFW Crashpads, LLC
  * Requires at least: 6.0
  * Requires PHP: 7.4
@@ -207,7 +207,7 @@ function dfw_core_form_shortcode() {
 	$v      = function ( $key ) use ( $old ) { return isset( $old[ $key ] ) ? esc_attr( $old[ $key ] ) : ''; };
 
 	if ( isset( $_GET['applied'] ) ) {
-		return '<div class="form-success"><h3>' . esc_html__( 'Application received.', 'dfw-crashpads-core' ) . '</h3><p>' . esc_html__( 'Thanks. We will text you within a day to set up a short call.', 'dfw-crashpads-core' ) . '</p></div>';
+		return '<div class="form-success"><h3>' . esc_html__( 'Application received.', 'dfw-crashpads-core' ) . '</h3><p>' . esc_html__( 'Thanks. We will text you as soon as we can, within a day at the latest, to set up a short call.', 'dfw-crashpads-core' ) . '</p></div>';
 	}
 
 	ob_start();
@@ -453,7 +453,7 @@ function dfw_core_form_shortcode() {
 				});
 			})();
 			</script>
-			<p class="form-note full">We text you within a day to set up a short call. <?php echo dfw_core_from_number(); ?> <a href="<?php echo esc_url( home_url( '/privacy/' ) ); ?>">Privacy</a></p>
+			<p class="form-note full">We text you as soon as we can to set up a short call. <?php echo dfw_core_from_number(); ?> <a href="<?php echo esc_url( home_url( '/privacy/' ) ); ?>">Privacy</a></p>
 		</div>
 	</form>
 	<?php
@@ -776,7 +776,7 @@ function dfw_core_activate() {
 			'post_status'  => 'publish',
 			'post_title'   => 'Thank you',
 			'post_name'    => 'thank-you',
-			'post_content' => "<!-- wp:paragraph --><p><strong>Your application is in.</strong> We will text you within a day to set up a short call. If you want to talk sooner, [dfw_phone label=\"call or text us\"].</p><!-- /wp:paragraph -->\n<!-- wp:paragraph --><p>What happens next: a quick phone call, then a short online agreement and a $150 reservation fee to hold your bed. After that you get door access on your phone, and your bed is made when you arrive.</p><!-- /wp:paragraph -->",
+			'post_content' => "<!-- wp:paragraph --><p><strong>Your application is in.</strong> We will text you as soon as we can, within a day at the latest, to set up a short call. If you want to talk sooner, [dfw_phone label=\"call or text us\"].</p><!-- /wp:paragraph -->\n<!-- wp:paragraph --><p>What happens next: a quick phone call, then a short online agreement and a $150 reservation fee to hold your bed. After that you get door access on your phone, and your bed is made when you arrive.</p><!-- /wp:paragraph -->",
 		) );
 		if ( $id && ! get_option( 'dfw_core_thankyou_page' ) ) {
 			update_option( 'dfw_core_thankyou_page', $id );

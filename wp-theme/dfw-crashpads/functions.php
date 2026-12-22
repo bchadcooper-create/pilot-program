@@ -9,7 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'DFW_THEME_VERSION', '2.1.0' );
+define( 'DFW_THEME_VERSION', '2.1.1' );
 
 /*
  * How wide each photo actually appears, so the browser can pick the smaller
@@ -54,7 +54,7 @@ function dfw_defaults() {
 			'dfw_avail_top' => 'now', 'dfw_avail_bottom' => 'now', 'dfw_avail_semi' => 'now', 'dfw_avail_private' => 'now',
 			'dfw_fee' => 150,
 			'dfw_who_for' => 'Male airline pilots and crew who commute into DFW and keep a permanent home elsewhere.',
-			'dfw_apply_intro' => 'We will text you within a day to set up a short call. Prefer to talk first? Call or text us.',
+			'dfw_apply_intro' => 'We will text you as soon as we can to set up a short call. Prefer to talk first? Call or text us.',
 		);
 	}
 	return $d;

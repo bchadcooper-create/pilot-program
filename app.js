@@ -2234,6 +2234,11 @@ function lastMajorSessions(limit) {
 function getRecommendedNext() {
   if (ST.goal === 'walking') return walkingFirstNext();
   if (ST.goal === 'runner') return runnerNext().group;
+  // Nobody has told us a goal or level, and nothing harder has been logged:
+  // stay with the short beginner session. The default plan used to answer a
+  // first 10 minutes in a hotel room with an eight-exercise "Intermediate"
+  // leg day in a commercial gym.
+  if (!ST.goalPicked && !lastMajorSessions(200).some(x => x.muscle_group !== 'Starter Strength')) return 'Starter Strength';
   const order = (GOALS[ST.goal] || GOALS.longevity).order;
   const majors = order.filter(g => !NON_ROTATING_GROUPS.has(g));
   if (!majors.length) return order[0];
@@ -5692,7 +5697,10 @@ function applyProfileToState(profile) {
   // never saved or hydrated, so step 2 of the setup card un-ticked itself on
   // every reload. goal and level both have defaults, so nothing else can tell
   // a deliberate pick from one nobody has touched.
-  if (profile.goalPicked)                   ST.goalPicked = true;
+  // Dec 22 2026: most members picked a goal or level before that flag existed
+  // and were still told "Pick your mission and level". A saved value other
+  // than the default can only have come from a choice.
+  if (profile.goalPicked || (profile.goal && profile.goal !== 'longevity') || (profile.level && profile.level !== 'intermediate')) ST.goalPicked = true;
   if (profile.sex)                          ST.sex = profile.sex;
   // BUG FIX (reported: weight/height "not remembering" — confirmed real,
   // but not the field the report assumed. weight_lbs/height_in are dead
@@ -5875,7 +5883,13 @@ function applyScheduleEnvironmentSuggestion() {
   ST.scheduleEnvNote = null;
   if (localStorage.getItem(ENV_PIN_KEY) === new Date().toDateString()) return;
   const events = getActiveSchedule().events;
-  if (!events || !events.length) return;
+  if (!events || !events.length) {
+    // No schedule to go by: the place they trained last beats a guess. It was
+    // always "Commercial Gym", even for someone who only trains in their room.
+    const last = lastMajorSessions(1)[0];
+    if (!ST.workout && last && WORKOUTS[last.env]) { ST.env = last.env; ST.scheduleEnvNote = 'Set to where you trained last time.'; }
+    return;
+  }
   const layover = inferCurrentLayover(events);
   if (layover) {
     if (ST.env !== 'hotel' && ST.env !== 'room') ST.env = 'hotel';
@@ -15033,7 +15047,7 @@ async function renderPreflight(p) {
     parts.push('<div class="card mb12" style="border-color:var(--gold);background:linear-gradient(160deg, rgba(201,168,76,0.08), var(--bg3))">');
     parts.push('<div style="font-family:var(--mono);font-size:0.625rem;color:var(--gold);letter-spacing:0.1em;margin-bottom:6px">TODAY\'S MISSION</div>');
     parts.push('<div style="font-size:1.1875rem;font-weight:800;margin-bottom:4px">'+planName+'</div>');
-    parts.push('<div style="font-size:0.75rem;color:var(--muted);margin-bottom:14px">'+planSummary+(ST.activeCustomProfileId?'':' · '+levelLabel+(ST.fatigue!=='go'?' / '+fatigueLabel:''))+'</div>');
+    parts.push('<div style="font-size:0.75rem;color:var(--muted);margin-bottom:14px">'+planSummary+(ST.activeCustomProfileId||ST.muscleGroup==='Starter Strength'?'':' · '+levelLabel+(ST.fatigue!=='go'?' / '+fatigueLabel:''))+'</div>');
     parts.push('<button class="btn btn-gold" onclick="engageWorkout()">'+(ST.workout ? '↩ RETURN TO WORKOUT' : '⚡ ENGAGE WORKOUT')+'</button>');
     parts.push('</div>');
   } else {
@@ -15051,7 +15065,7 @@ async function renderPreflight(p) {
     parts.push('<div class="alert alert-info mb12"><div class="alert-icon">🏃</div><div><b>' + (rn.kind === 'long' ? 'Long run day' : 'Easy run') + '.</b> ' + rn.note + '</div></div>');
   }
   parts.push('<div class="edit-row-fb" style="display:flex;justify-content:space-between;align-items:center;padding:8px 2px;font-size:0.75rem;color:var(--muted)" onclick="ST.showChangePlan=!ST.showChangePlan;renderPage()">');
-  parts.push('<span>'+(ST.scheduleEnvNote || (ST.activeCustomProfileId ? 'Custom routine, used as saved.' : (isNewUser ? 'Built from your objective and level.' : 'Same as your usual plan.')))+'</span>');
+  parts.push('<span>'+(ST.scheduleEnvNote || (ST.activeCustomProfileId ? 'Custom routine, used as saved.' : (isNewUser && ST.goalPicked ? 'Built from your objective and level.' : 'Change the workout, time or place.')))+'</span>');
   parts.push('<span style="font-family:var(--mono);font-size:0.75rem;font-weight:700;color:var(--gold);cursor:pointer;padding:8px 14px;border:1.5px solid var(--gold);border-radius:8px;background:rgba(201,168,76,0.1);white-space:nowrap">'+(showPlan?'HIDE ▴':'CHANGE PLAN ▾')+'</span>');
   parts.push('</div>');
 
@@ -25698,7 +25712,18 @@ function buildTodayBriefing(ctx) {
       action:{ label:'Start a workout', fn:"switchTab('preflight')" } };
   }
 
-  // 9. Fallback — still actionable, never a dead end.
+  // 9. Fallback — still actionable, never a dead end. With history it says
+  // what was last and what comes next, instead of asking for a schedule the
+  // checklist right below already asks for.
+  const past = memberSessions(), lastOne = past[past.length - 1], lastMajor = lastMajorSessions(1)[0];
+  if (lastOne) {
+    const next = getRecommendedNext();
+    const inPlan = !ST.activeCustomProfileId && WORKOUTS.comm[next] && (!lastMajor || WORKOUTS.comm[lastMajor.muscle_group]);
+    const was = 'Your last workout was ' + lastWorkoutWhen(lastOne.date, ctx.now) + ': ' + crewEsc(String(lastOne.muscle_group || 'Workout')) + '.';
+    return { tone:'neutral', headline: inPlan ? 'Next up: ' + next : hour < 11 ? 'Good morning' : hour < 17 ? 'Afternoon check-in' : 'Evening check-in',
+      body: was + (inPlan && next !== 'Walk' && next !== 'Run' ? ' Short on time? Pick the minutes you have on the next screen.' : ''),
+      action:{ label:'Start a workout', fn: inPlan ? "selectMissionProfile('" + next + "');switchTab('preflight')" : "switchTab('preflight')" } };
+  }
   return { tone:'neutral', headline: hour < 11 ? 'Good morning' : hour < 17 ? 'Afternoon check-in' : 'Evening check-in',
     body: ST.flightSchedule ? 'Nothing pressing on the schedule right now.' : 'Upload your crew schedule in Data & Import/Export and this gets a lot more specific.',
     action:{ label:'Start a workout', fn:"switchTab('preflight')" } };
@@ -25739,6 +25764,24 @@ function buildTodayGaps(ctx) {
 // see updateOuraTopSection() below. The "still open" gaps section
 // deliberately stays out of this: it's schedule/logging-state driven,
 // not something a fresh Oura reading changes.
+// This week's workouts, Monday to Sunday, for anyone who has logged one.
+// Trends had this and Today did not, so opening the app never showed what a
+// member had already done. A runner has a week bar of their own just below.
+function trainingWeekHtml(now) {
+  const list = memberSessions();
+  if (!list.length || isRunner()) return '';
+  const start = weekStartStr(now), today = localDateStr(now), days = new Set(list.map(x => localDateStr(new Date(x.date))));
+  const week = [0, 1, 2, 3, 4, 5, 6].map(i => shiftDateStr(start, i));
+  const n = list.filter(x => { const d = localDateStr(new Date(x.date)); return d >= start && d <= today; }).length;
+  const line = n ? n + (n === 1 ? ' workout' : ' workouts') + ' this week' : 'This week';
+  return '<div id="trainingWeek" class="fb" role="button" tabindex="0" aria-label="' + line + '. Open Trends" onclick="switchTab(\'trends\')" style="cursor:pointer;gap:12px;align-items:center;margin:-4px 0 14px;min-height:44px">' +
+    '<span style="font-size:0.8125rem;color:var(--text)">' + line + '</span>' +
+    '<span aria-hidden="true" style="display:flex;gap:5px">' + week.map((d, i) => {
+      const hit = days.has(d);
+      return '<span style="width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:0.625rem;' +
+        (hit ? 'background:var(--green-fill);color:var(--on-green);font-weight:700' : 'color:var(--muted);border:1px solid ' + (d === today ? 'var(--gold)' : 'var(--border)')) + '">' + (hit ? '✓' : 'MTWTFSS'[i]) + '</span>';
+    }).join('') + '</span></div>';
+}
 function buildOuraTopSectionHTML(ctx) {
   const brief = buildTodayBriefing(ctx);
   const toneColor = { go:'var(--green)', ease:'var(--amber)', rest:'var(--blue)', neutral:'var(--muted)' }[brief.tone];
@@ -25750,6 +25793,7 @@ function buildOuraTopSectionHTML(ctx) {
   if (ctx.oura.steps !== null && !activeStepGoal()) parts.push('<span onclick="openStepGoal()" style="cursor:pointer;font-family:var(--mono);font-size:0.75rem;color:var(--text)">'+ctx.oura.steps.toLocaleString()+' <span style="font-size:0.5625rem;color:var(--muted);letter-spacing:.1em">STEPS</span></span>');
   parts.push('</div>');
   noteStepsToday(ctx.oura.steps);
+  parts.push(trainingWeekHtml(ctx.now));
   parts.push(runWeekProgressHtml());
   parts.push(stepGoalProgressHtml(ctx.oura.steps));
 
@@ -26165,7 +26209,40 @@ function firstVisitQuiet(now) {
   const born = Date.parse(ST.user.created_at || '');
   return born > 0 && (now || Date.now()) - born < 24 * 3600 * 1000;
 }
-function firstFlightWorkout(where) {
+// `done` is how many of these short sessions they have finished. Every other
+// one is the second version, so the next workout is never the same five moves
+// again, and from the third on each main move gets one more set.
+function firstFlightWorkout(where, done) {
+  const wk = done % 2 ? secondFlightMoves(where) : firstFlightMoves(where);
+  if (wk && done >= 2) ['takeoff', 'enroute'].forEach(ph => { wk[ph] = wk[ph].map(e => Object.assign({}, e, { sets: 3, target: String(e.target).replace(/^2(?=\s*[x\u00d7])/i, '3') })); });
+  return wk;
+}
+function secondFlightMoves(where) {
+  const as = (id, target, note) => starterFrom(id, target, 2, note);
+  if (where === 'room') return {
+    taxi: [SS_MARCH],
+    takeoff: [
+      as('r_lb_er4', '2\u00d76/leg', 'Step back, lower the back knee toward the floor, push through the front heel to stand. Easier: hold the desk or a wall and take a shorter step.'),
+      as('r_up_er4', '2\u00d720s', 'Forearms on the floor, straight line from head to heels. Easier: knees down, or hands on the edge of the bed.'),
+    ],
+    enroute: [as('r_lg_er4', '2\u00d78/side', 'On hands and knees, reach one arm forward and the opposite leg back, pause, and swap. Keep your hips level.')],
+    landing: [SS_CALF_STRETCH],
+  };
+  if (where === 'gym') return {
+    taxi: [SS_MARCH],
+    takeoff: [
+      as('c_lg_to1', '2\u00d710', 'Hold one light dumbbell at your chest, sit down between your hips, stand up tall. Start lighter than you think.'),
+      as('h_up_to2', '2\u00d710', 'Two light dumbbells, or one held in both hands. Press from your shoulders to overhead, lower slowly. Sit on the bench if that feels steadier.'),
+    ],
+    enroute: [
+      as('h_lb_to2', '2\u00d710', 'Dumbbells in front of your thighs, soft knees. Push your hips back until you feel your hamstrings, then stand up. Keep your back flat.'),
+      as('r_up_er4', '2\u00d720s', 'Forearms on the floor or a mat, straight line from head to heels. Easier: knees down.'),
+    ],
+    landing: [SS_CALF_STRETCH],
+  };
+  return null;
+}
+function firstFlightMoves(where) {
   const find = (env, mg, name) => ['taxi', 'takeoff', 'enroute', 'landing'].map(ph => (WORKOUTS[env][mg][ph] || []).find(e => e.name === name)).find(Boolean);
   const as = (e, target, sets, note) => Object.assign({}, e, { target, sets, note });
   if (where === 'room') return {
@@ -26195,7 +26272,7 @@ function startFirstFlight(where) {
   haptic('light');
   firstFlightNote(where);
   if (where === 'walk') { startQuickCardio('Walk'); return; }
-  const wk = firstFlightWorkout(where);
+  const wk = firstFlightWorkout(where, starterSessionsDone());
   if (!wk || ST.workout) { engageWorkout(); return; }
   if (!ST._quickPrevMg) ST._quickPrevMg = ST.muscleGroup;
   ST.muscleGroup = 'Starter Strength';
@@ -26206,27 +26283,66 @@ function startFirstFlight(where) {
 }
 // Which door people take, so the next change is made from numbers too.
 function firstFlightNote(where) {
-  try { SB.from('app_diag').insert({ user_id: ST.user.id, kind: 'first_flight', data: { where, v: FCF_VERSION } }).then(() => {}, () => {}); } catch (e) { /* never in the way */ }
+  try { SB.from('app_diag').insert({ user_id: ST.user.id, kind: 'first_flight', data: { where, n: memberSessions().length, v: FCF_VERSION } }).then(() => {}, () => {}); } catch (e) { /* never in the way */ }
 }
 function hideFirstFlight() {
   try { localStorage.setItem(firstFlightHiddenKey(), '1'); } catch (e) {}
   firstFlightNote('hidden');
   renderPage();
 }
-function firstFlightHtml() {
-  if (!firstFlightVisible()) return '';
-  const row = (where, icon, title, sub) =>
-    '<button class="btn btn-outline mb8" style="display:flex;align-items:center;gap:14px;text-align:left;text-transform:none;letter-spacing:0;padding:14px 16px;min-height:64px" onclick="startFirstFlight(\'' + where + '\')">' +
+function firstFlightRow(where, icon, title, sub) {
+  return '<button class="btn btn-outline mb8" style="display:flex;align-items:center;gap:14px;text-align:left;text-transform:none;letter-spacing:0;padding:14px 16px;min-height:64px" onclick="startFirstFlight(\'' + where + '\')">' +
     '<span style="font-size:1.375rem;line-height:1">' + icon + '</span><span style="flex:1;min-width:0"><span style="display:block;font-size:0.9375rem;font-weight:600">' + title + '</span>' +
     '<span style="display:block;font-size:0.75rem;font-weight:400;color:var(--muted);margin-top:2px;line-height:1.4">' + sub + '</span></span><span style="color:var(--muted)">›</span></button>';
+}
+const FIRST_FLIGHT_ROOM = 'In a hotel room or at home', FIRST_FLIGHT_GYM = 'At a gym', FIRST_FLIGHT_WALK = 'Heading out for a walk';
+function firstFlightHtml() {
+  if (!firstFlightVisible()) return '';
+  const row = firstFlightRow;
   return '<div class="card mb12" id="firstFlightCard" style="border-color:var(--gold)">' +
     '<div style="font-size:1.25rem;font-weight:700;margin-bottom:4px">Where are you right now?</div>' +
     '<div style="font-size:0.8125rem;color:var(--muted);line-height:1.55;margin-bottom:14px">Tap one and start. No setup needed.</div>' +
-    row('room', '🏨', 'In a hotel room or at home', 'About 10 minutes, no equipment') +
-    row('gym', '🏋️', 'At a gym', 'About 15 minutes, a bench and one dumbbell') +
-    row('walk', '🚶', 'Heading out for a walk', routeRecorderAvailable() ? 'Any length, with your route on a map' : 'Any length, timed as you go') +
+    row('room', '🏨', FIRST_FLIGHT_ROOM, 'About 10 minutes, no equipment') +
+    row('gym', '🏋️', FIRST_FLIGHT_GYM, 'About 15 minutes, a bench and one dumbbell') +
+    row('walk', '🚶', FIRST_FLIGHT_WALK, routeRecorderAvailable() ? 'Any length, with your route on a map' : 'Any length, timed as you go') +
     '<div class="fb" style="gap:12px;margin-top:4px"><button class="btn-ghost" style="font-size:0.8125rem;padding:10px 0" onclick="haptic(\'light\');openGuidedSetup()">Set up my full plan</button>' +
     '<button class="btn-ghost" style="font-size:0.8125rem;color:var(--muted);padding:10px 0" onclick="hideFirstFlight()">Look around first</button></div></div>';
+}
+// ── THE NEXT ONE ───────────────────────────────────────────────────────────
+// Dec 22 2026, from the numbers: half of everyone who logged a workout logged
+// exactly one. Coming back showed them a page that did not know they had ever
+// trained ("Afternoon check-in", 0 of 5 set up) and a workout far harder than
+// the one they had done. Until they pick a goal, the first few visits after a
+// workout ask the same one question, say what they did last, and start
+// something new in one tap.
+const NEXT_FLIGHT_MAX = 6;
+function memberSessions() { return (ST.sessionCache || []).filter(x => x && x.date && !x.importedFromOura && !isNaN(new Date(x.date).getTime())).sort((a, b) => new Date(a.date) - new Date(b.date)); }
+function starterSessionsDone() { return memberSessions().filter(x => x.muscle_group === 'Starter Strength').length; }
+function nextFlightVisible(now) {
+  if (!ST.user || ST.workout || ST.trainingFor || ST.isTrainer || ST.goalPicked || !ST.sessionsKnown) return false;
+  const list = memberSessions();
+  if (!list.length || list.length > NEXT_FLIGHT_MAX) return false;
+  if (list.some(x => isSessionOnLocalDay(x, now || new Date()))) return false;   // done for today
+  return !list.some(x => isRotationStep(x) && x.muscle_group !== 'Starter Strength');
+}
+// "yesterday", "on Sunday", "on Dec 2": how a person says when.
+function lastWorkoutWhen(iso, now) {
+  const d = new Date(iso), n = now || new Date();
+  const days = Math.round((new Date(n.getFullYear(), n.getMonth(), n.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
+  return days <= 0 ? 'today' : days === 1 ? 'yesterday' : days < 7 ? 'on ' + d.toLocaleDateString('en-US', { weekday: 'long' }) : 'on ' + d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+function nextFlightHtml() {
+  if (!nextFlightVisible()) return '';
+  const list = memberSessions(), last = list[list.length - 1], done = starterSessionsDone();
+  const mins = done >= 2 ? 15 : 10;
+  const sub = where => { const w = firstFlightWorkout(where, done); return 'About ' + (where === 'gym' ? mins + 5 : mins) + ' minutes: ' + [...w.takeoff, ...w.enroute].slice(0, 3).map(e => e.name.replace(/\s*\([^)]*\)/g, '').toLowerCase().replace(/^(db|kettlebell|dumbbell) /, '').replace('romanian', 'Romanian')).join(', '); };
+  return '<div class="card mb12" id="nextFlightCard" style="border-color:var(--gold)">' +
+    '<div style="font-size:1.25rem;font-weight:700;margin-bottom:4px">Ready for number ' + (list.length + 1) + '?</div>' +
+    '<div style="font-size:0.8125rem;color:var(--muted);line-height:1.55;margin-bottom:14px">Your last workout was ' + lastWorkoutWhen(last.date) + ': ' + crewEsc(String(last.muscle_group || 'Workout')) + '. Where are you now?</div>' +
+    firstFlightRow('room', '🏨', FIRST_FLIGHT_ROOM, sub('room')) +
+    firstFlightRow('gym', '🏋️', FIRST_FLIGHT_GYM, sub('gym')) +
+    firstFlightRow('walk', '🚶', FIRST_FLIGHT_WALK, routeRecorderAvailable() ? 'Any length, with your route on a map' : 'Any length, timed as you go') +
+    '<button class="btn-ghost" style="font-size:0.8125rem;padding:10px 0;margin-top:4px" onclick="haptic(\'light\');openGuidedSetup()">Pick a goal and get a full plan</button></div>';
 }
 // After the first workout, and only then: the one bit of setup that makes
 // the next workout theirs.
@@ -26311,7 +26427,9 @@ function renderToday(p) {
   parts.push(firstFlight);
   // Its own "Start a workout" button would compete with the card above, and
   // without a ring or Apple Health there is nothing else in it yet.
-  const topIsBare = firstFlight && !ST.ouraConnected && !ST.healthReadiness && !ST.healthkit?.granted;
+  const nextFlight = nextFlightHtml();
+  parts.push(nextFlight);
+  const topIsBare = (firstFlight || nextFlight) && !ST.ouraConnected && !ST.healthReadiness && !ST.healthkit?.granted;
   parts.push('<div id="ouraTopSection"' + (topIsBare ? ' style="display:none"' : '') + '>'+buildOuraTopSectionHTML(ctx)+'</div>');
   if (!firstFlight) parts.push(buildSetupChecklistHTML());
   parts.push(roleCardHtml());
@@ -26342,7 +26460,7 @@ function renderToday(p) {
   const hasAnySchedule = ST.flightSchedule?.length || ST.calendarEvents?.length;
   // While the Preflight Checklist is up it already carries "Upload your
   // schedule"; the same ask a third time pushed food and water off screen.
-  if (!hasAnySchedule && !firstFlight && !buildSetupChecklistHTML()) {
+  if (!hasAnySchedule && !firstFlight && !nextFlight && !buildSetupChecklistHTML()) {
     const isNative = typeof FCFBridge !== 'undefined' && FCFBridge.isNative;
     if (isNative && !ST.calendarGranted) {
       parts.push('<div class="card mb12"><div style="font-size:1.0625rem;font-weight:600;letter-spacing:-.01em;margin-bottom:7px">📅 Connect your calendar</div><div style="font-size:0.8125rem;color:var(--muted);line-height:1.65;margin-bottom:14px">Grant calendar access and FCF will automatically detect your flights, layovers, and free time. No manual upload needed.</div><button class="btn btn-outline" onclick="if(typeof FCFBridge!==\'undefined\')FCFBridge.requestCalendar(ST.baseTimezone)">Connect Calendar</button></div>');

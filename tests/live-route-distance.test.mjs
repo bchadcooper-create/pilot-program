@@ -32,7 +32,7 @@ function walk(targetMi, speed, stale) {
   if (seg.length >= 2) d = app.merge(d, { success: true, points: seg }, 'r') || d;
   return { true: dist / MI, got: app.miles(d) };
 }
-for (const speed of [0.6, 1.0, 1.35, 3]) for (const mi of [0.5, 3, 6]) {
+for (const speed of [0.6, 1.0, 1.35, 3, 4.5]) for (const mi of [0.5, 3, 6]) {
   const r = walk(mi, speed, false);
   check(`${mi} mi at ${speed} m/s reads within 4%`, Math.abs(r.got - r.true) / r.true < 0.04, r);
 }

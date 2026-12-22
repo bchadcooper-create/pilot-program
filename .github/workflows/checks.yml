@@ -34,7 +34,7 @@ jobs:
       - name: Quick walk run (WebKit)
         run: node tests/e2e/quick-walk.js
       - name: Live route run (WebKit)
-        run: node tests/e2e/live-route.js
+        run: node tests/e2e/live-route.js && node tests/e2e/live-route.js Run
       - name: Keep the screenshot of a failure
         if: failure()
         uses: actions/upload-artifact@v4

@@ -4,7 +4,8 @@
 // should draw the walk as it goes by asking for the route every few seconds
 // (Stop then Start), join the pieces, and still hand back one whole route
 // when the walk is stopped.
-//   node tests/e2e/live-route.js
+//   node tests/e2e/live-route.js        (a walk)
+//   node tests/e2e/live-route.js Run    (the same checks on a run)
 const { webkit, devices } = require('playwright');
 const { spawn } = require('child_process');
 const path = require('path');
@@ -12,7 +13,8 @@ const { fakeBackend } = require('./fake-backend');
 const fixtures = JSON.parse(JSON.stringify(require('./fixtures/weak-signal')));
 
 const ROOT = path.resolve(__dirname, '..', '..');
-const PORT = 4334;
+const KIND = process.argv[2] === 'Run' ? 'Run' : 'Walk';
+const PORT = KIND === 'Run' ? 4335 : 4334;
 let fail = 0, pass = 0;
 const check = (n, c, got) => { if (c) { pass++; console.log('PASS ' + n); } else { fail++; console.log('FAIL ' + n + (got !== undefined ? '  got ' + JSON.stringify(got).slice(0, 300) : '')); } };
 
@@ -54,7 +56,7 @@ function nativeStub() {
     await page.evaluate(([k, v]) => { localStorage.setItem(k, v); localStorage.setItem('fcf_disclaimer_accepted', '1'); }, [s.key, s.value]);
     await page.goto(url + '/?e2e=' + Date.now());
     await page.waitForFunction(() => { try { return _bootRenderDone && ST.authed; } catch (e) { return false; } }, null, { timeout: 30000 });
-    await page.evaluate(() => startQuickCardio('Walk'));
+    await page.evaluate(k => startQuickCardio(k), KIND);
     await page.waitForTimeout(500);
     const id = await page.evaluate(() => ST.workout.enroute[0].id);
     check('before Start there is no live map', !(await page.evaluate(i => !!document.getElementById('routeLive_' + i), id)));
@@ -116,7 +118,14 @@ function nativeStub() {
     await page.screenshot({ path: path.join(__dirname, 'live-route-dragged.png') }).catch(() => {});
     await page.click('#routeRecenter'); await page.waitForTimeout(200);
     const back = await center();
-    check('Recenter brings the route back and hides itself', Math.abs(back[1] - (-111.64)) < 2e-4 && !(await btnShown()), back);
+    const dot = () => page.evaluate(() => { const h = _routeLive.here.getLatLng(); return [h.lat, h.lng, _routeLive.map.getZoom()]; });
+    const near = (a, b) => Math.abs(a[0] - b[0]) < 5e-5 && Math.abs(a[1] - b[1]) < 5e-5;
+    check('Recenter goes to him, close up, and hides itself', near(back, await dot()) && (await dot())[2] === 17 && !(await btnShown()), [back, await dot()]);
+    await page.evaluate(() => { window.__step(3); routeLivePeek(); }); await page.waitForTimeout(300);
+    check('and the map follows him on the next update', near(await center(), await dot()), [await center(), await dot()]);
+    await page.click('#routeWhole'); await page.waitForTimeout(200);
+    check('Whole route shows start and finish together', await page.evaluate(() => _routeLive.map.getBounds().contains(_routeLive.line.getBounds()) && getComputedStyle(document.getElementById('routeWhole')).display === 'none'));
+    await page.click('#routeRecenter');
 
     // Phone locked: no handovers; the recorder keeps the steps.
     await page.evaluate(() => window.__step(5));
@@ -124,7 +133,7 @@ function nativeStub() {
     await page.evaluate(i => stopStopwatch(i, null), id);
     await page.waitForTimeout(400);
     const fin = await page.evaluate(i => ({ d: routeDraft(i), mi: ST.sets[i][0].miles, live: !!document.getElementById('routeLive_' + i), rec: window.__rec.exId }), id);
-    check('Stop hands back one whole route, every piece included (29 fixes)', fin.d && fin.d.pts.length === 29, fin.d && fin.d.pts.length);
+    check('Stop hands back one whole route, every piece included (32 fixes)', fin.d && fin.d.pts.length === 32, fin.d && fin.d.pts.length);
     check('the distance fills from the whole route', parseFloat(fin.mi) > 0.15, fin.mi);
     check('after Stop the live block gives way to the saved route', !fin.live);
     check('the recorder is off after Stop', fin.rec === null);
@@ -163,6 +172,14 @@ function nativeStub() {
     await page.evaluate(i => document.getElementById('routeLive_' + i).scrollIntoView({ block: 'center' }), id);
     await page.evaluate(() => document.querySelectorAll('#fcf-big-toast,#fcf-big-toast-bg,.toast').forEach(e => e.remove()));
     await page.screenshot({ path: path.join(__dirname, 'live-route-gap.png') }).catch(() => {});
+    // A treadmill has time but no route.
+    await page.evaluate(() => { discardWorkout(); });
+    await page.waitForTimeout(300);
+    await page.evaluate(() => { const tm = JSON.parse(JSON.stringify(WORKOUTS.comm['Run'].enroute[0])); tm.id = 'c_ca_er1'; tm.name = 'Treadmill Zone 2 Run'; engageWorkout({ taxi: [], takeoff: [], enroute: [tm], landing: [] }); ST.expanded.c_ca_er1 = true; window.__rec.log = []; startStopwatch('c_ca_er1', null, null); ST.stopwatch.startTs -= 65000; });
+    await page.waitForTimeout(1300);
+    const tread = await page.evaluate(() => ({ map: !!document.getElementById('routeLive_c_ca_er1'), gps: window.__rec.log.includes('start'), min: document.getElementById('wkMin_c_ca_er1').value, ro: document.getElementById('wkMi_c_ca_er1').readOnly }));
+    check('a treadmill run has no map and leaves GPS off', !tread.map && !tread.gps, tread);
+    check('its time still counts up and its distance can be typed', parseFloat(tread.min) >= 1 && !tread.ro, tread);
     check('no script errors', errors.length === 0, errors);
   } catch (e) { fail++; console.log('FAIL run crashed: ' + e.message); }
   await browser.close(); server.kill();

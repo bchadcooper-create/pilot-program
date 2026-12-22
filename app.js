@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.113.4 / 20261222_07
+ * Version/build: fcf-v5.113.5 / 20261222_08
  */
 
-const FCF_VERSION = 'fcf-v5.113.4';
-const FCF_BUILD   = '20261222_07';
+const FCF_VERSION = 'fcf-v5.113.5';
+const FCF_BUILD   = '20261222_08';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -10180,9 +10180,18 @@ function routeDraftMiles(d) {
   if (!d) return 0;
   return typeof d.mi === 'number' ? Math.round(d.mi * 100) / 100 : routeDistanceMiles(d.pts);
 }
-function routeLiveOn(exId) {
+// A walk or run is being timed (indoors or out).
+function walkTimingOn(exId) {
   return !!(ST.stopwatch && ST.stopwatch.active && !ST.stopwatch.side && ST.stopwatch.exId === exId &&
     (findWorkoutEx(exId) || {}).exItem?.inputType === 'timed_distance');
+}
+// Walks and outdoor runs have a route; a treadmill goes nowhere, and GPS
+// drifting around indoors would invent one.
+function routeHasPath(exItem) {
+  return !!exItem && exItem.inputType === 'timed_distance' && !/treadmill/i.test(exItem.name || '');
+}
+function routeLiveOn(exId) {
+  return walkTimingOn(exId) && routeHasPath((findWorkoutEx(exId) || {}).exItem);
 }
 function routeLivePeek() {
   if (typeof document !== 'undefined' && document.hidden) return false;
@@ -10231,11 +10240,11 @@ function walkLiveValues(exId) {
   return { min: min === '' ? '' : min.toFixed(1), dist: dist > 0 ? dist.toFixed(2) : '' };
 }
 function walkLiveFill(exId) {
-  if (typeof document === 'undefined' || !routeLiveOn(exId)) return;
+  if (typeof document === 'undefined' || !walkTimingOn(exId)) return;
   const v = walkLiveValues(exId);
   const a = document.getElementById('wkMin_' + exId), b = document.getElementById('wkMi_' + exId);
   if (a) a.value = v.min;
-  if (b && v.dist) b.value = v.dist;
+  if (b && v.dist && routeLiveOn(exId)) b.value = v.dist;
 }
 function routeLiveStats(miles, seconds) {
   const km = typeof unitDist === 'function' && unitDist() === 'km';
@@ -10256,10 +10265,26 @@ function routeLiveHtml(exId) {
 }
 let _routeLive = null;
 let _routeDeniedRec = null;
-function routeLiveFit() {
+// What the live map shows: 'me' follows him, 'all' keeps the whole route in
+// view, 'user' is wherever he dragged or zoomed it.
+const ROUTE_FOLLOW_ZOOM = 17;
+function routeLiveButtons() {
   const r = _routeLive; if (!r) return;
+  r.btnMe.style.display = r.mode === 'me' ? 'none' : '';
+  r.btnAll.style.display = r.mode === 'all' ? 'none' : '';
+}
+function routeLiveMode(mode) {
+  if (!_routeLive) return;
+  _routeLive.mode = mode; routeLiveButtons(); routeLiveFit();
+}
+function routeLiveFit() {
+  const r = _routeLive; if (!r || r.mode === 'user') return;
   r.auto = true;
-  try { r.map.fitBounds(r.line.getBounds(), { padding: [24, 24], maxZoom: 17, animate: false }); } finally { r.auto = false; }
+  try {
+    r.map.stop();
+    if (r.mode === 'all') r.map.fitBounds(r.line.getBounds(), { padding: [24, 24], maxZoom: 17, animate: false });
+    else r.map.setView(r.here.getLatLng(), ROUTE_FOLLOW_ZOOM, { animate: false });
+  } finally { r.auto = false; }
 }
 async function routeLiveDraw(exId) {
   const el = document.getElementById('routeLive_' + exId);
@@ -10288,21 +10313,30 @@ async function routeLiveDraw(exId) {
       // Chad's recording, Dec 22 2026: he dragged the map to look ahead and
       // the next update pulled it back. Once he moves or zooms it himself it
       // stays put, and a Recenter button brings the route back.
-      const btn = document.createElement('button');
-      btn.type = 'button'; btn.id = 'routeRecenter'; btn.textContent = 'Recenter';
-      btn.style.cssText = 'display:none;position:absolute;left:8px;bottom:8px;z-index:2;min-height:44px;padding:0 14px;border-radius:22px;border:1px solid var(--border);background:var(--bg2);color:var(--text);font-size:0.8125rem;font-weight:600';
-      btn.onclick = () => { if (!_routeLive) return; _routeLive.user = false; btn.style.display = 'none'; routeLiveFit(); };
-      el.appendChild(btn);
+      // Recording two, 12:24: Recenter zoomed out to the whole route and he
+      // pinched back in to find himself. The map now follows him up close;
+      // Recenter returns to him, Whole route shows it all.
+      const bar = document.createElement('div');
+      bar.style.cssText = 'position:absolute;left:8px;top:8px;z-index:2;display:flex;gap:6px';
+      const mkBtn = (bid, label, mode) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.id = bid; b.textContent = label;
+        b.style.cssText = 'min-height:44px;padding:0 14px;border-radius:22px;border:1px solid var(--border);background:var(--bg2);color:var(--text);font-size:0.8125rem;font-weight:600';
+        b.onclick = () => routeLiveMode(mode);
+        bar.appendChild(b); return b;
+      };
+      const btnMe = mkBtn('routeRecenter', 'Recenter', 'me'), btnAll = mkBtn('routeWhole', 'Whole route', 'all');
+      el.appendChild(bar);
       const old = _routeLive;
-      _routeLive = { el, exId, map, line, gap, here, btn, user: false, auto: false };
+      _routeLive = { el, exId, map, line, gap, here, btnMe, btnAll, mode: 'me', auto: false, recId: rec.id };
       const mine = _routeLive;
       // The page was redrawn while he was looking elsewhere: same view.
-      if (old && old.exId === exId && old.recId === rec.id && old.user) {
-        mine.auto = true; map.setView(old.map.getCenter(), old.map.getZoom(), { animate: false }); mine.auto = false;
-        mine.user = true; btn.style.display = '';
+      if (old && old.exId === exId && old.recId === rec.id) {
+        mine.mode = old.mode;
+        mine.auto = true; try { map.setView(old.map.getCenter(), old.map.getZoom(), { animate: false }); } finally { mine.auto = false; }
       }
-      mine.recId = rec.id;
-      map.on('movestart zoomstart', () => { if (!mine.auto) { mine.user = true; btn.style.display = ''; } });
+      routeLiveButtons();
+      map.on('movestart zoomstart', () => { if (!mine.auto && mine.mode !== 'user') { mine.mode = 'user'; routeLiveButtons(); } });
       if (old) { try { old.map.remove(); } catch (e) {} }
     } else {
       const parts = routeParts(pts);
@@ -10312,7 +10346,7 @@ async function routeLiveDraw(exId) {
     }
     const note = document.getElementById('routeLiveNote_' + exId);
     if (note) note.textContent = routeParts(pts).gaps.length ? ROUTE_GAP_NOTE : '';
-    if (!_routeLive.user) routeLiveFit();
+    routeLiveFit();
   } catch (e) { console.warn('live route could not be drawn', e); }
 }
 // The block under a run or walk in the workout: the map and its switch.
@@ -17878,20 +17912,22 @@ function buildExCard(exItem, phaseKey) {
       // actually populate as the walk progresses." While the stopwatch runs
       // these two boxes are read-outs (locked, so a tick never fights his
       // typing); Stop & Fill writes the real values as before.
-      const liveNow = routeLiveOn(exItem.id);
+      const liveNow = walkTimingOn(exItem.id);
+      // Without a route (treadmill, or a browser) the distance is his to type.
+      const liveDist = routeLiveOn(exItem.id) && routeRecorderAvailable();
       const liveVals = liveNow ? walkLiveValues(exItem.id) : null;
       const valMin = liveVals ? liveVals.min : (sets[0]?.seconds ? Math.round((parseFloat(sets[0].seconds)/60)*10)/10 : '');
-      const valMi = liveVals ? liveVals.dist : distInputVal(sets[0]?.miles);
+      const valMi = liveDist ? liveVals.dist : distInputVal(sets[0]?.miles);
       const liveAttr = liveNow ? ' readonly style="color:var(--gold)"' : '';
       // While the walk is timed, its live map comes first, where Oura has it.
-      if (liveNow) { parts.push(routeLiveHtml(exItem.id)); setTimeout(() => routeLiveDraw(exItem.id), 0); }
+      if (routeLiveOn(exItem.id)) { parts.push(routeLiveHtml(exItem.id)); setTimeout(() => routeLiveDraw(exItem.id), 0); }
       parts.push('<div class="timed-box '+(valMin&&!liveNow?'ok':'')+'" id="tb_'+exItem.id+'">');
       parts.push('<div style="display:flex;gap:8px">');
       parts.push('<div style="flex:1"><div style="font-family:var(--mono);font-size:0.625rem;color:var(--muted);letter-spacing:0.08em;margin-bottom:8px">TIME</div>');
       parts.push('<input class="timed-inp" id="wkMin_'+exItem.id+'"'+liveAttr+' type="text" inputmode="decimal" placeholder="0" value="'+valMin+'" oninput="liveSetValMin(\''+exItem.id+'\',0,\'seconds\',this.value);document.getElementById(\'tb_'+exItem.id+'\').className=\'timed-box\'+(this.value?\' ok\':\'\');">');
       parts.push('<div style="font-size:0.6875rem;color:var(--muted);margin-top:6px">min</div></div>');
       parts.push('<div style="flex:1"><div style="font-family:var(--mono);font-size:0.625rem;color:var(--muted);letter-spacing:0.08em;margin-bottom:8px">DISTANCE</div>');
-      parts.push('<input class="timed-inp" id="wkMi_'+exItem.id+'"'+liveAttr+' type="text" inputmode="decimal" placeholder="0" value="'+valMi+'" oninput="ensureSetEntry(\''+exItem.id+'\',0);ST.sets[\''+exItem.id+'\'][0].miles=distFromInput(this.value);persistWorkoutState();updateExDoneIndicator(\''+exItem.id+'\')">');
+      parts.push('<input class="timed-inp" id="wkMi_'+exItem.id+'"'+(liveDist ? liveAttr : '')+' type="text" inputmode="decimal" placeholder="0" value="'+valMi+'" oninput="ensureSetEntry(\''+exItem.id+'\',0);ST.sets[\''+exItem.id+'\'][0].miles=distFromInput(this.value);persistWorkoutState();updateExDoneIndicator(\''+exItem.id+'\')">');
       parts.push('<div style="font-size:0.6875rem;color:var(--muted);margin-top:6px">'+unitDist()+'</div></div>');
       parts.push('</div></div>');
       // Runs and walks had no stopwatch (every other timed card does). Timing
@@ -18780,7 +18816,7 @@ function startStopwatch(exId, side, targetSec) {
   // and a run or walk's stopwatch starts one.
   routeRecorderSend('stop', '', true);
   const swFound = findWorkoutEx(exId);
-  if (swFound && swFound.exItem.inputType === 'timed_distance' && !side && routeRecorderSend('start', exId)) routeRecBegin(exId);
+  if (swFound && routeHasPath(swFound.exItem) && !side && routeRecorderSend('start', exId)) routeRecBegin(exId);
   ST.stopwatch = { active: true, seconds: 0, exId, side: side||null, interval: null, startTs: Date.now(), targetSec: targetSec||null, chimed: false };
   persistTimerState();
   renderFlight(document.getElementById('mainPage'));

@@ -163,7 +163,7 @@ document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ checkUp
 // ---------- self-update ----------
 // GitHub Pages lets phones keep the page for 10 minutes. On open and on return to the app,
 // ask for the latest copy directly; if the version differs, reload onto it.
-const APP_VERSION = '2026.12.22-2';
+const APP_VERSION = '2026.12.22-3';
 async function checkUpdate(){
   try{
     const r = await fetch(location.pathname+'?check='+Date.now(), { cache:'no-store' });
@@ -700,6 +700,7 @@ function vMore(){
     ${pushCard('more')}
     ${ttlockCard()}
     ${groupmeCard()}
+    ${googleCard()}
     <h3>Settings <span class="small muted" style="text-transform:none;letter-spacing:0">· app version ${APP_VERSION}</span></h3>
     <div class="card stack">
       <label class="f">WordPress API key (for the website hookup)<input id="st-wp" value="${esc(d.settings.wp_api_key||'')}"></label>
@@ -741,6 +742,35 @@ function nightlyCard(){
     <div class="small muted" style="margin:2px 0 8px">Unique tenants who unlocked the front door each day, averaged by month. Housekeeping and family excluded.</div>
     ${n.map(r=>`<div class="row small" style="margin:3px 0"><span style="width:56px">${monthLabel(new Date(r.month+'T12:00:00')).replace(' 20',' ')}</span><div class="bar grow"><i style="width:${100*Number(r.avg_guests)/max}%"></i></div><span class="mono" style="width:76px;text-align:right">${Number(r.avg_guests).toFixed(1)} <span class="muted">/ ${r.max_guests}</span></span></div>`).join('')}
     <div class="small muted" style="margin-top:6px">Right column: average / busiest day. ${n[0].days<28?`${monthLabel(new Date(n[0].month+'T12:00:00'))} so far: ${n[0].days} days.`:''}</div></div>`;
+}
+
+// ---------- Google rating on the website ----------
+const G = { st:null, busy:false };
+async function gCall(body){
+  const { data:{ session } } = await sb.auth.getSession(); if(!session) throw new Error('Sign in again.');
+  const r = await fetch(SUPABASE_URL+'/functions/v1/crashpads-reviews', { method:'POST', headers:{ 'content-type':'application/json', 'authorization':'Bearer '+session.access_token, 'apikey':SUPABASE_KEY }, body:JSON.stringify(body) });
+  let out={}; try{ out=await r.json(); }catch(e){}
+  if(!r.ok || !out.ok) throw new Error(out.message || 'That did not work. Try again.');
+  G.st=out; return out;
+}
+function googleCard(){
+  if(!G.st && !G.busy){ G.busy=true; gCall({action:'status'}).then(()=>{ const el=$('g-card'); if(el){ el.innerHTML=googleInner(); wire(); } }).catch(e=>{ const el=$('g-card'); if(el) el.textContent=e.message; }).finally(()=>{ G.busy=false; }); }
+  return `<h3>Google rating on the website</h3><div class="card stack" id="g-card">${G.st?googleInner():'<div class="small muted">Loading…</div>'}</div>`;
+}
+function googleInner(){
+  const g=G.st; const when=g.checked_at?new Date(g.checked_at).toLocaleDateString('en-US',{month:'short',day:'numeric'}):'';
+  const now=`<div><b>${Number(g.rating||0).toFixed(1)}</b> from <b>${Number(g.count||0)}</b> reviews${when?`<span class="small muted"> · updated ${when}</span>`:''}</div>`;
+  const err=g.error?`<div class="small" style="color:var(--bad)">${esc(g.error)}</div>`:'';
+  const key=`<label class="f">Google key<input id="g-key" type="password" autocomplete="off"></label><button class="btn pri" data-act="gkey" data-id="x">Connect Google</button>`;
+  if(g.connected) return now+err+`<div class="small muted">Checked with Google every morning.</div><button class="btn" data-act="gcheck" data-id="x">Check now</button><details><summary class="small muted">Change the key</summary><div class="stack" style="margin-top:8px">${key}</div></details>`;
+  return now+err+`<div class="row"><label class="f grow">Reviews<input id="g-count" type="number" inputmode="numeric" min="1" value="${Number(g.count||0)}"></label><label class="f grow">Stars<input id="g-stars" type="number" inputmode="decimal" min="1" max="5" step="0.1" value="${Number(g.rating||5).toFixed(1)}"></label></div>
+    <button class="btn" data-act="gset" data-id="x">Update the website</button>
+    <details><summary class="small muted">Make this automatic</summary><div class="stack" style="margin-top:8px"><div class="small muted">Paste the key from your Google Cloud project. It is saved on the server only.</div>${key}</div></details>`;
+}
+async function gDo(el,body,done){
+  const was=el.textContent; el.disabled=true; el.textContent='Working…';
+  try{ await gCall(body); $('g-card').innerHTML=googleInner(); wire(); toast(done()); }
+  catch(e){ el.disabled=false; el.textContent=was; toast(e.message||String(e)); }
 }
 
 // ---------- GroupMe ----------
@@ -797,6 +827,9 @@ const PAY_METHODS = ['Venmo','Zelle','Apple Pay','Cash App','PayPal','Cash','Oth
 // Move-in month prorated at rent / 30 per day, move-in date through month end (never more than the rent).
 function prorated(rent, moveIn){ if(!rent||!moveIn) return null; const d=new Date(moveIn+'T12:00:00'); const last=new Date(d.getFullYear(),d.getMonth()+1,0).getDate(); const days=last-d.getDate()+1; return { amt:Math.min(rent,Math.round(rent*days/30)), days }; }
 const ACT = {
+  gset:(id,el)=>gDo(el,{action:'set',count:$('g-count').value,rating:$('g-stars').value},()=>`The website now says ${G.st.count} reviews`),
+  gkey:(id,el)=>gDo(el,{action:'save',key:$('g-key').value.trim()},()=>`Connected. Google says ${G.st.count} reviews`),
+  gcheck:(id,el)=>gDo(el,{action:'check'},()=>`Google says ${G.st.count} reviews`),
   pushon:async()=>{
     try{
       // The permission question has to come straight from the tap.

@@ -6,9 +6,11 @@ import { lift } from './lift-from-app.mjs';
 let pass = 0, fail = 0;
 const t = (n, c, got) => { c ? (pass++, console.log('  ok   ' + n)) : (fail++, console.log('  FAIL ' + n + (got !== undefined ? '  got ' + JSON.stringify(got) : ''))); };
 
-const fns = ['getTripBounds', 'fmtLocalForAI', 'tripDayLabel', 'tripPlanTitle', 'tripPlanRelabel', 'isDutyFreeRow', 'scheduleRowAllDay', 'nextScheduleEvent', 'scheduleGapLabel', 'nextDutyLabel'];
+const fns = ['airportTimezone', 'flightRoute', 'eventTz', 'clock24', 'tripDayDuty', 'getTripBounds', 'fmtLocalForAI', 'tripDayLabel', 'tripPlanTitle', 'tripPlanRelabel', 'isDutyFreeRow', 'scheduleRowAllDay', 'nextScheduleEvent', 'scheduleGapLabel', 'nextDutyLabel'];
 const have = fns.filter(f => { try { lift(f); return true; } catch (e) { return false; } });
-const api = new Function(have.map(lift).join('\n') + '\nreturn {' + have.join(',') + '};')();
+const appSrc = (await import('node:fs')).readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+const consts = [/^const AIRPORT_TZ_PACKED = .*$/m, /^const ROUTE_RE = .*$/m, /^const TURN_MAX_MIN = .*$/m].map(r => r.exec(appSrc)[0]).join('\n') + '\nlet _airportTzMap = null;\n';
+const api = new Function(consts + have.map(lift).join('\n') + '\nreturn {' + have.join(',') + '};')();
 
 const ev = (type, summary, start, end) => ({ type, summary, title: summary, start, end });
 const sched = [

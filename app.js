@@ -1,10 +1,10 @@
  /**
  * Flight Crew Fitness — app.js
- * Version/build: fcf-v5.115.3 / 20261222_15
+ * Version/build: fcf-v5.115.4 / 20261223_01
  */
 
-const FCF_VERSION = 'fcf-v5.115.3';
-const FCF_BUILD   = '20261222_15';
+const FCF_VERSION = 'fcf-v5.115.4';
+const FCF_BUILD   = '20261223_01';
 // The App Store listing, with Chad's campaign tag so App Store Connect
 // counts installs that came from this website (Nov 14 2026).
 const APP_STORE_URL = 'https://apps.apple.com/app/apple-store/id6807968764?pt=129388803&amp;ct=Website&amp;mt=8';
@@ -7301,13 +7301,46 @@ function scheduleRowAllDay(e) {
   const ms = new Date(e.end) - new Date(e.start);
   return ms >= 23 * 3600000 && !['flight', 'layover'].includes(e.type);
 }
+// Chad, Dec 23 2026, in Redmond: "We're an hour off somewhere". The saved times
+// were right; they were all shown in the phone's zone, so a 17:07 landing in
+// Phoenix read 16:07. Crew schedules give each end of a leg in that airport's
+// own time, so that is what is shown. Null (the phone's zone) when the airport
+// is not known, or when the file only had wall-clock times to begin with.
+function eventTz(e, atEnd) {
+  if (!e || e.localFromDescription) return null;
+  if (e.type === 'layover') return airportTimezone(e.airport || e.destination || e.origin);
+  const r = flightRoute(e);
+  return airportTimezone(atEnd ? r.destination : r.origin);
+}
+function clock24(ms, tz) {
+  return new Date(ms).toLocaleTimeString('en-US', Object.assign({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }, tz ? { timeZone: tz } : {}));
+}
+function clock12(ms, tz) {
+  return new Date(ms).toLocaleTimeString('en-US', Object.assign({ hour: 'numeric', minute: '2-digit' }, tz ? { timeZone: tz } : {}));
+}
+function eventClockRange(e) { return clock24(e.start, eventTz(e)) + '\u2013' + clock24(e.end, eventTz(e, true)); }
+// The zone of the airport a leg leaves or lands at, from the moment alone.
+function stationTz(ms) {
+  const legs = (getActiveSchedule().events || []).filter(e => e.type === 'flight');
+  const lands = legs.find(e => new Date(e.end).getTime() === ms);
+  if (lands) return eventTz(lands, true);
+  const leaves = legs.find(e => new Date(e.start).getTime() === ms);
+  return leaves ? eventTz(leaves) : null;
+}
+// Said under the schedule when its rows are not all on one clock.
+function stationTimeNote(rows) {
+  const offs = new Set();
+  rows.filter(e => !scheduleRowAllDay(e)).forEach(e => [[e.start, eventTz(e)], [e.end, eventTz(e, true)]].forEach(([at, tz]) => {
+    const d = new Date(at); offs.add(tz ? tzOffsetHours(tz, d) : -d.getTimezoneOffset() / 60);
+  }));
+  return offs.size > 1 ? '<div style="font-size:0.6875rem;color:var(--muted);line-height:1.5;padding-top:4px">Each time is local to its airport.</div>' : '';
+}
 // "FLT 3495, tomorrow at 17:45": the next duty after a day off.
 function nextDutyLabel(events, nowMs) {
   const ev = nextScheduleEvent((events || []).filter(e => !isDutyFreeRow(e)), nowMs);
   if (!ev) return null;
   const base = scheduleGapLabel(ev, nowMs);
-  const t = new Date(ev.start).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false });
-  return base + ' at ' + t;
+  return base + ' at ' + clock24(ev.start, eventTz(ev));
 }
 function scheduleGapLabel(ev, nowMs) {
   if (!ev) return null;
@@ -12341,14 +12374,16 @@ function cancelWorkoutReminderNative() {
 // wall-clock times — a 1:28 PM local departure got described back to the
 // user as 8:28 PM. Anything the model reasons about time with has to be
 // pre-converted to local and clearly labelled as such.
-function fmtLocalForAI(d) {
+// With an airport's zone the answer carries its name ("5:07 PM MST"), since one
+// day's legs can be on different clocks.
+function fmtLocalForAI(d, tz) {
   if (!d) return null;
   const dt = (d instanceof Date) ? d : new Date(d);
   if (isNaN(dt.getTime())) return null;
-  return dt.toLocaleString('en-US', {
+  return dt.toLocaleString('en-US', Object.assign({
     weekday: 'short', month: 'short', day: 'numeric',
     hour: 'numeric', minute: '2-digit', hour12: true,
-  });
+  }, tz ? { timeZone: tz, timeZoneName: 'short' } : {}));
 }
 
 // The user's IANA timezone, sent alongside formatted times so the model can
@@ -12608,7 +12643,7 @@ async function loadProgressionAnalytics() {
       // the calendar can answer without the user annotating anything.
       out.workingThatDay = flightsThatDay.length > 0 || !!layoverThatDay;
       if (flightsThatDay.length) {
-        out.dutyHoursThatDay = Math.round(flightsThatDay.reduce((sum, e) =>
+        out.flightHoursThatDay = Math.round(flightsThatDay.reduce((sum, e) =>
           sum + (new Date(e.end) - new Date(e.start)) / 3600000, 0) * 10) / 10;
       }
       // Which day of that trip it was, using the same trip-partitioning
@@ -12718,8 +12753,8 @@ async function loadFuelLogistics() {
       .map(e => ({
         type: e.type || 'flight',
         route: (e.origin && e.destination) ? e.origin + '→' + e.destination : null,
-        startsLocal: fmtLocalForAI(e.start),
-        endsLocal: fmtLocalForAI(e.end),
+        startsLocal: fmtLocalForAI(e.start, eventTz(e)),
+        endsLocal: fmtLocalForAI(e.end, eventTz(e, true)),
         alreadyPast: new Date(e.end).getTime() < now.getTime(),
       }));
 
@@ -12836,8 +12871,8 @@ async function loadFatigueCalibration(ctx) {
       .filter(e => e.type === 'flight')
       .map(e => ({
         route: (e.origin && e.destination) ? e.origin + '→' + e.destination : (e.title || 'flight'),
-        departsLocal: fmtLocalForAI(e.start),
-        arrivesLocal: fmtLocalForAI(e.end),
+        departsLocal: fmtLocalForAI(e.start, eventTz(e)),
+        arrivesLocal: fmtLocalForAI(e.end, eventTz(e, true)),
         alreadyFlown: new Date(e.end).getTime() < now.getTime(),
       }));
     const context = {
@@ -12868,7 +12903,7 @@ async function loadFatigueCalibration(ctx) {
       // minutes and no flag saying the pilot was mid-duty in a terminal.
       betweenLegsOnDuty: betweenLegsOnDuty(sched),
       todaysFlights,
-      dutyEndsLocal: fmtLocalForAI(sched.dutyEndsToday),
+      dutyEndsLocal: fmtLocalForAI(sched.dutyEndsToday, stationTz(sched.dutyEndsToday)),
       currentlyAtLayoverAirport: sched.layoverAirport || null,
       // Where they actually sleep tonight (the layover covering midnight),
       // which is the CURRENT layover when they are already in an overnight.
@@ -21349,14 +21384,14 @@ async function exportCSV() {
     const s = e.start ? new Date(e.start) : null, en = e.end ? new Date(e.end) : null;
     const hrs = (s && en) ? ((en - s)/3600000).toFixed(2) : '';
     return [
-      s ? s.toLocaleDateString('en-US') : '', e.type || '',
+      s ? s.toLocaleDateString('en-US', eventTz(e) ? { timeZone: eventTz(e) } : {}) : '', e.type || '',
       e.summary || '', e.airport || '',
-      s ? s.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',hour12:false}) : '',
-      en ? en.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',hour12:false}) : '',
+      s ? clock24(s, eventTz(e)) : '',
+      en ? clock24(en, eventTz(e, true)) : '',
       hrs,
     ];
   });
-  section('FLIGHT SCHEDULE (scheduled, device-local times)', ['Date','Type','Summary','Airport','Start','End','Scheduled Hours'], sched);
+  section('FLIGHT SCHEDULE (scheduled, local time at each airport)', ['Date','Type','Summary','Airport','Start','End','Scheduled Hours'], sched);
 
   // Medications and supplements: the current list, then every logged dose.
   // The log references the medication by name as well as id so a renamed
@@ -25337,6 +25372,29 @@ function currentTripContext(schedule, now) {
 // periods have no fixed structure to plan around, so if the active trip is
 // reserve rather than scheduled flights, this returns null and the caller
 // shows nothing rather than guessing at a plan.
+// One trip day's duty, from report to the last arrival. A layover ends at
+// report, so report is known on every day but the first; without it duty is
+// counted from the first departure. A sit past TURN_MAX_MIN is rest, not duty.
+function tripDayDuty(trip, flights, dayStartMs, dayEndMs) {
+  const hrs = ms => Math.round(ms / 360000) / 10;
+  const out = { firstReportLocal: null, firstDepartureLocal: null, lastDutyEndLocal: null, dutyHours: 0, flightHours: 0 };
+  if (!flights.length) return out;
+  out.flightHours = hrs(flights.reduce((n, f) => n + (f.en - f.s), 0));
+  const own = flights.filter(f => f.s >= dayStartMs && f.s <= dayEndMs).sort((a, b) => a.s - b.s);
+  const legs = own.length ? own : flights;
+  const reportFor = f => { const l = trip.find(e => e.type === 'layover' && e.en <= f.s && f.s - e.en <= 3 * 3600000); return l ? l.en : null; };
+  const first = legs[0], last = legs.reduce((a, f) => f.en > a.en ? f : a), report = reportFor(first);
+  let from = report || first.s, end = first.en, duty = 0;
+  legs.slice(1).forEach(f => {
+    if (f.s - end > TURN_MAX_MIN * 60000) { duty += end - from; from = reportFor(f) || f.s; }
+    end = Math.max(end, f.en);
+  });
+  out.dutyHours = hrs(duty + end - from);
+  out.firstDepartureLocal = fmtLocalForAI(new Date(first.s), eventTz(first));
+  if (report) out.firstReportLocal = fmtLocalForAI(new Date(report), eventTz(first));
+  out.lastDutyEndLocal = fmtLocalForAI(new Date(last.en), eventTz(last, true));
+  return out;
+}
 function getTripBounds(schedule, now) {
   const t = now.getTime();
   const DUTYFREE_GAP_MS = 20 * 3600000;
@@ -25403,11 +25461,9 @@ function getTripBounds(schedule, now) {
       date: dayStart.toISOString().slice(0, 10),
       dayOfWeek: dayStart.toLocaleDateString('en-US', { weekday: 'long' }),
       flightCount: flightsThatDay.length,
-      firstReportLocal: flightsThatDay.length ? fmtLocalForAI(new Date(Math.min(...flightsThatDay.map(f => f.s)))) : null,
-      lastDutyEndLocal: flightsThatDay.length ? fmtLocalForAI(new Date(Math.max(...flightsThatDay.map(f => f.en)))) : null,
-      dutyHours: flightsThatDay.length
-        ? Math.round(flightsThatDay.reduce((sum, f) => sum + (f.en - f.s) / 3600000, 0) * 10) / 10
-        : 0,
+      // BUG FIX (Dec 23 2026: "trip ends after a 6.6hr duty day" about 6.6
+      // hours in the air and 8.8 on duty). dutyHours was flight time summed.
+      ...tripDayDuty(activeTrip, flightsThatDay, dayStartMs, dayEndMs),
       layoverAirport: layoverThatDay ? (layoverThatDay.airport || layoverThatDay.destination || null) : null,
       layoverHours: layoverThatDay ? Math.round((layoverThatDay.en - layoverThatDay.s) / 3600000 * 10) / 10 : null,
       isPast: dayEndMs < t,
@@ -25568,10 +25624,11 @@ const TURN_MAX_MIN = 360;
 // as tonight.
 function fmtDutyEnd(ts) {
   if (!ts) return null;
-  const d = new Date(ts);
-  const time = d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
-  if (d.toDateString() === new Date().toDateString()) return time;
-  return d.toLocaleDateString('en-US',{weekday:'long'}) + ' ' + time;
+  const tz = stationTz(ts), zone = tz ? { timeZone: tz } : {};
+  const time = clock12(ts, tz);
+  const day = x => new Date(x).toLocaleDateString('en-US', zone);
+  if (day(ts) === day(Date.now())) return time;
+  return new Date(ts).toLocaleDateString('en-US', Object.assign({ weekday: 'long' }, zone)) + ' ' + time;
 }
 
 // The done-flying card's lines. Product judgment, not research values,
@@ -25782,7 +25839,7 @@ function buildTodayBriefing(ctx) {
 
     // Late landing: duty ends after 10pm — no session, restaurants closing
     const dutyEndMs = sched.dutyEndsToday;
-    const dutyEndHour = dutyEndMs ? new Date(dutyEndMs).getHours() : null;
+    const dutyEndHour = dutyEndMs ? parseInt(clock24(dutyEndMs, stationTz(dutyEndMs)), 10) : null;
     const isLateLanding = dutyEndHour !== null && (dutyEndHour >= 22 || dutyEndHour < 3);
 
     let body = ord + ' leg done, ' + legWord + (dutyEnd ? ', off at ' + dutyEnd + '.' : '.') + ' ';
@@ -25880,7 +25937,7 @@ function buildTodayBriefing(ctx) {
   if (flownToday || justOver) {
     const endMs = flownToday && sched.lastDutyEndedAt ? sched.lastDutyEndedAt : sched.dutyEndsAt;
     const doneHead = sched.hereAirport ? 'Layover in ' + sched.hereAirport : 'Done flying for the day';
-    const endStr = endMs ? new Date(endMs).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}) : null;
+    const endStr = endMs ? clock12(endMs, stationTz(endMs)) : null;
     const legs = sched.legsTodayCompleted || 0;
     const sleep = oura.sleep;
     const heavyDay = legs >= DONE_FLYING_HEAVY_LEGS;
@@ -25893,7 +25950,7 @@ function buildTodayBriefing(ctx) {
     const why = [legs ? legs + ' leg' + (legs === 1 ? '' : 's') : '', poorSleep && sleep != null ? 'a ' + sleep + ' sleep score' : ''].filter(Boolean).join(' and ');
     const landed = (endStr ? 'Last leg landed at ' + endStr + (why ? ' after ' + why : '') + '. ' : (why ? 'After ' + why + '. ' : ''));
     if (earlyReport) {
-      const rt = new Date(reportMs).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+      const rt = clock12(reportMs, stationTz(reportMs));
       return { tone:'rest', headline: doneHead,
         body: landed + 'First leg tomorrow at ' + rt + ', so tonight is about sleep: eat, wind down, and get to bed. Train on a later day.',
         action:null };
@@ -25924,9 +25981,8 @@ function buildTodayBriefing(ctx) {
 
   // 7. Evening with an early report tomorrow — sleep is the highest-value move.
   if (sched.tomorrowFirstDuty && hour >= 19) {
-    const rt = new Date(sched.tomorrowFirstDuty.start);
     return { tone:'rest', headline:'Early report tomorrow',
-      body:'First leg at '+rt.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})+'. Sleep is the highest-return thing left on today\'s list.',
+      body:'First leg at '+clock12(sched.tomorrowFirstDuty.start, eventTz(sched.tomorrowFirstDuty))+'. Sleep is the highest-return thing left on today\'s list.',
       action:null };
   }
 
@@ -26852,8 +26908,7 @@ function renderToday(p) {
         const tbRow = isTripBlock(e) ? tripBlockToday([e], new Date()) : null;
         const timeStr = tbRow && tbRow.totalDays > 1 ? 'Day ' + tbRow.dayNumber + ' of ' + tbRow.totalDays :
           e.isAllDay ? 'All day' :
-          s.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',hour12:false}) + '–' +
-          en.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',hour12:false});
+          eventClockRange(e);
         const fltNo = e.type === 'flight' ? flightNumberOf(e) : '';
         const label = e.origin && e.destination ? (fltNo ? fltNo + ' · ' : '') + e.origin + ' → ' + e.destination : (tbRow ? 'Trip ' + (tbRow.title || e.title) + (tbRow.tonightLayover ? ', layover ' + tbRow.tonightLayover : '') : e.title);
         parts.push('<div class="fb" style="padding:7px 0;border-bottom:1px solid var(--border)">');
@@ -26861,6 +26916,7 @@ function renderToday(p) {
         parts.push('<span style="font-size:0.75rem;flex:1;text-align:right">'+icon+' '+label+'</span>');
         parts.push('</div>');
       });
+      parts.push(stationTimeNote(calToday.slice(0, 6)));
       parts.push('</div>');
       drewScheduleCard = true;
     }
@@ -26875,10 +26931,11 @@ function renderToday(p) {
       const s = new Date(e.start), en = new Date(e.end);
       const isNow = ctx.sched.current && e.uids.includes(ctx.sched.current.uid);
       parts.push('<div class="fb" style="padding:7px 0;'+(isNow?'':'opacity:.72')+'">');
-      parts.push('<span style="font-family:var(--mono);font-size:0.6875rem;color:'+(isNow?'var(--gold)':'var(--muted)')+'">'+(scheduleRowAllDay(e) ? 'All day' : s.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',hour12:false})+'–'+en.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',hour12:false}))+'</span>');
+      parts.push('<span style="font-family:var(--mono);font-size:0.6875rem;color:'+(isNow?'var(--gold)':'var(--muted)')+'">'+(scheduleRowAllDay(e) ? 'All day' : eventClockRange(e))+'</span>');
       parts.push('<span style="font-size:0.75rem;text-align:right">'+crewEsc(icsTodayLabel(e))+'</span>');
       parts.push('</div>');
     });
+    parts.push(stationTimeNote(icsRows));
     // A day off says what is next, so the trip plan card makes sense.
     const nextDuty = icsRows.length && icsRows.every(isDutyFreeRow) ? nextDutyLabel(activeSchedule.events, Date.now()) : null;
     if (nextDuty) parts.push('<div style="font-size:0.6875rem;color:var(--muted);line-height:1.5;padding-top:4px">Next up: ' + crewEsc(nextDuty) + '.</div>');

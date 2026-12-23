@@ -40,7 +40,7 @@ function dfw_customize_register( $wp_customize ) {
 	/* ---------- Google reviews ---------- */
 	$wp_customize->add_section( 'dfw_reviews', array( 'title' => __( 'Google rating and reviews', 'dfw-crashpads' ), 'panel' => $panel ) );
 	dfw_text( $wp_customize, 'dfw_google_rating', __( 'Google rating (for example 5.0)', 'dfw-crashpads' ), '5.0', 'dfw_reviews' );
-	dfw_text( $wp_customize, 'dfw_google_count', __( 'Number of Google reviews', 'dfw-crashpads' ), '14', 'dfw_reviews', 'absint' );
+	dfw_text( $wp_customize, 'dfw_google_count', __( 'Number of Google reviews', 'dfw-crashpads' ), '18', 'dfw_reviews', 'absint' );
 	dfw_text( $wp_customize, 'dfw_google_url', __( 'Link to your Google reviews (optional)', 'dfw-crashpads' ), '', 'dfw_reviews', 'esc_url_raw' );
 	$defaults = array(
 		array( 'Hands down the best CrashPad in the DFW area! Chad\'s place is clean, well maintained, he\'s responsive, and the clients he keeps were all great to be around. Highly recommend!!!', 'Jeff L., Google review' ),

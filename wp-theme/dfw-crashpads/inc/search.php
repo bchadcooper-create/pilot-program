@@ -239,6 +239,8 @@ add_action( 'admin_init', function () {
 	if ( DFW_THEME_VERSION !== get_option( 'dfw_llms_for' ) ) {
 		update_option( 'dfw_llms_for', DFW_THEME_VERSION, false );
 		dfw_llms_queue();
+		// Some browsers and crawlers only ever ask for /favicon.ico, and it was a 404.
+		@copy( get_template_directory() . '/assets/img/favicon.ico', ABSPATH . 'favicon.ico' );
 	}
 } );
 

@@ -9,7 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'DFW_THEME_VERSION', '2.1.1' );
+define( 'DFW_THEME_VERSION', '2.1.2' );
 
 /*
  * How wide each photo actually appears, so the browser can pick the smaller
@@ -38,7 +38,7 @@ function dfw_defaults() {
 			'dfw_intro' => 'A quiet, clean house for male airline pilots who commute. Every bed is a cold bed, made up before you arrive. One month minimum, then month to month.',
 			'dfw_meta_description' => 'Clean, quiet crashpad for commuting airline pilots and crew, 7.5 miles from DFW Airport. Cold beds from $330 a month, linens provided, one-month minimum.',
 			'dfw_google_rating' => '5.0',
-			'dfw_google_count' => 14,
+			'dfw_google_count' => 18,
 			'dfw_google_url' => '',
 			'dfw_review_1_text' => 'Hands down the best CrashPad in the DFW area! Chad\'s place is clean, well maintained, he\'s responsive, and the clients he keeps were all great to be around. Highly recommend!!!',
 			'dfw_review_1_name' => 'Jeff L., Google review',
@@ -211,6 +211,27 @@ function dfw_one_site_icon( $tags ) {
 	return $out;
 }
 add_filter( 'site_icon_meta_tags', 'dfw_one_site_icon' );
+
+/**
+ * The icon in browser tabs, on phones and next to the site in Google.
+ *
+ * It ships with the theme so it always matches the header sign, and it replaces
+ * whatever is set under Settings > General. The address never changes, which is
+ * what Google asks for. To change the icon, replace the files.
+ */
+function dfw_site_icon( $url, $size ) {
+	return get_template_directory_uri() . '/assets/img/icon-' . ( $size > 192 ? '512' : '192' ) . '.png';
+}
+add_filter( 'get_site_icon_url', 'dfw_site_icon', 10, 2 );
+
+/* Google reads the business logo from here. Yoast still had the old one. */
+add_filter( 'wpseo_schema_organization', function ( $org ) {
+	$url         = get_template_directory_uri() . '/assets/img/icon-512.png';
+	$id          = home_url( '/#/schema/logo/image/' );
+	$org['logo'] = array( '@type' => 'ImageObject', '@id' => $id, 'url' => $url, 'contentUrl' => $url, 'width' => 512, 'height' => 512, 'caption' => 'DFW Crashpads' );
+	$org['image'] = array( '@id' => $id );
+	return $org;
+} );
 
 /**
  * The Google rating and review count.

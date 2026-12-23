@@ -92,7 +92,7 @@ For anything in a package, check added sugar and protein on the back. The [label
 
 ## At the hotel breakfast
 
-Walk past the waffle iron and look at the hot trays first. Take eggs, two or three, and sausage or yogurt. Add fruit or oatmeal. If you still want the waffle, have it.
+Walk past the waffle iron and look at the hot trays first. Take eggs, two or three, and sausage or yogurt. Add fruit or oatmeal. If you still want the waffle, have it. If you worry about the yolks, [are eggs bad for your cholesterol](/blog/are-eggs-bad-for-cholesterol-crew.html) covers what the egg studies found.
 
 The video above is a real one: pastries, waffles, biscuits, sausage, and boiled eggs in the fridge where nobody looks. A yogurt, a protein bar and a drink from the bag made up the difference.
 

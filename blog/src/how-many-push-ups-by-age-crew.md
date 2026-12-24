@@ -115,7 +115,7 @@ Two things follow for a crew bag.
 
 First, a resistance band turns push-ups into heavy work once bodyweight gets easy. Loop it across your upper back and pin the ends under your hands.
 
-Second, you do not need heavy load at all if you take sets close to failure. Schoenfeld and colleagues found similar muscle growth from light and heavy loads when sets were pushed near failure. A set of push-ups that ends with one or two reps left in you counts.
+Second, you do not need heavy load at all if you take sets close to failure. Schoenfeld and colleagues found similar muscle growth from light and heavy loads when sets were pushed near failure. A set of push-ups that ends with one or two reps left in you counts. For how much of your body weight each version lifts, and how to make push-ups heavier without weights, see [how much weight is a push-up](/blog/how-much-weight-is-a-push-up-crew.html).
 
 ## A simple plan to raise your number
 

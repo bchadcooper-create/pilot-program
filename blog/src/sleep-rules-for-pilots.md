@@ -137,7 +137,7 @@ Train when it does not cost you sleep. The FAA says no hard exercise in the two 
 - In at 6 p.m. with an early show: light dinner, a short walk, bed.
 - In at 10 p.m.: sleep.
 
-The [layover length guide](/blog/short-layover-workout-or-sleep-crew.html) covers the cases in between, and [training after a short night](/blog/workout-after-short-night-sleep-pilots.html) covers the morning after.
+The [layover length guide](/blog/short-layover-workout-or-sleep-crew.html) covers the cases in between, and [training after a short night](/blog/workout-after-short-night-sleep-pilots.html) covers the morning after. Over a month of trips, regular [strength training helps sleep](/blog/does-strength-training-help-sleep-crew.html) more than cardio did in one year-long trial.
 
 ## When it is more than the schedule
 

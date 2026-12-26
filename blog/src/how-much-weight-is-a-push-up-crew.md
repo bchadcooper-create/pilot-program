@@ -142,7 +142,7 @@ You do not need push-ups every day. Two or three sessions a week is enough. Here
 
 On a reserve day or a day off, the same three sets fit around anything else you train. If your upper body is still sore from the first hotel session, train anyway at an easier step. The [soreness guide](/blog/muscle-soreness-after-workout-pilots.html) explains why that is fine.
 
-For a full session that pairs push-ups with legs and a hip hinge, see the [no-equipment hotel room workout](/blog/hotel-room-workout-no-equipment.html). To find out where your count sits for your age, use the [push-up test for crew](/blog/how-many-push-ups-by-age-crew.html). And if a heavy month leaves you with one session a week, the [minimum training guide](/blog/minimum-training-that-works-for-pilots.html) covers how little keeps your strength.
+For a full session that pairs push-ups with legs and a hip hinge, see the [no-equipment hotel room workout](/blog/hotel-room-workout-no-equipment.html). To find out where your count sits for your age, use the [push-up test for crew](/blog/how-many-push-ups-by-age-crew.html). And if a heavy month leaves you with one session a week, the [minimum training guide](/blog/minimum-training-that-works-for-pilots.html) covers how little keeps your strength. If you add chair dips for the triceps, the [chair dip guide](/blog/are-chair-dips-bad-for-shoulders-crew.html) covers how deep to go.
 
 ## Where the app fits
 
